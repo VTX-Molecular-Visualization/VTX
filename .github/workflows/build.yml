@@ -59,10 +59,10 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - windows-2022
-          - ubuntu-22.04
-          - windows-latest
-          - ubuntu-latest
+          # - windows-2022
+          # - ubuntu-22.04
+          # - windows-latest
+          # - ubuntu-latest
           # - macos-15-intel
           - windows-11-arm
           - ubuntu-22.04-arm
