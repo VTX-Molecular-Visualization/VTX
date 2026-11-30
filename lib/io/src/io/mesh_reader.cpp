@@ -5,6 +5,7 @@
 #include <core/struct/mesh.hpp>
 #include <util/constants.hpp>
 #include <util/exceptions.hpp>
+#include <util/logger.hpp>
 #include <utility>
 
 namespace VTX::IO
@@ -107,6 +108,7 @@ namespace VTX::IO
 			}
 			if ( hasMissingNormals )
 			{
+				VTX_WARNING( "Missing normals in mesh '{}'", _filePath.string() );
 				// mesh.computeNormals();
 			}
 

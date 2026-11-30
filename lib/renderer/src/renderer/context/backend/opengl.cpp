@@ -621,7 +621,7 @@ namespace VTX::Renderer::Context::Backend
 						// Fullscreen quad draw.
 						PayloadDraw pDraw { { .program	= hProgram,
 											  .pipeline = _vertexArrays.handle( Desc::Key { QUAD } ) } };
-						pDraw.primitive = static_cast<uint32_t>( toUnderlying( E_PRIMITIVE::TRIANGLES ) );
+						pDraw.primitive = static_cast<uint32_t>( toUnderlying( E_PRIMITIVE::TRIANGLE_STRIP ) );
 						pDraw.first		= 0;
 						pDraw.count		= 4;
 						p_commands.push<E_COMMAND::DRAW>( pDraw );

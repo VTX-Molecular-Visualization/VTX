@@ -421,7 +421,8 @@ namespace VTX::Renderer::Context::Executor
 			{
 			case E_PRIMITIVE::POINTS: return GL_POINTS;
 			case E_PRIMITIVE::LINES: return GL_LINES;
-			case E_PRIMITIVE::TRIANGLES: return GL_TRIANGLE_STRIP;
+			case E_PRIMITIVE::TRIANGLES: return GL_TRIANGLES;
+			case E_PRIMITIVE::TRIANGLE_STRIP: return GL_TRIANGLE_STRIP;
 			case E_PRIMITIVE::PATCHES: return GL_PATCHES;
 			default: assert( false ); return GL_INVALID_INDEX;
 			}

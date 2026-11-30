@@ -98,6 +98,7 @@ namespace VTX::Renderer::Desc
 		LINES,
 		TRIANGLES,
 		PATCHES,
+		TRIANGLE_STRIP,
 	};
 
 	/**
