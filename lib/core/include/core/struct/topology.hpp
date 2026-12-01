@@ -137,6 +137,12 @@ namespace VTX::Core::Struct
 
 		Index getResidueCount() const noexcept { return static_cast<Index>( residueSymbols.size() ); }
 
+		Index getOriginalResidueCount() const noexcept
+		{
+			return residueIndexesFromOriginal ? static_cast<Index>( residueIndexesFromOriginal->size() )
+											  : getResidueCount();
+		}
+
 		Index getAtomCount() const noexcept { return static_cast<Index>( atomSymbols.size() ); }
 
 		Index getBondCount() const noexcept { return static_cast<Index>( bondOrders.size() ); }
