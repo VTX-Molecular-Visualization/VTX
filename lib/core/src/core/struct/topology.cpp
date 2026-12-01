@@ -33,6 +33,7 @@ namespace VTX::Core::Struct
 		residueSecondaryStructureTypes.resize( p_count, ChemDB::SecondaryStructure::TYPE::UNKNOWN );
 		residueNames.resize( p_count );
 		residueCategories.resize( p_count, ChemDB::Category::TYPE::UNKNOWN );
+		residueIndexesFromOriginal.reset();
 	}
 
 	void Topology::initAtoms( const Index p_count )
@@ -84,6 +85,10 @@ namespace VTX::Core::Struct
 		if ( p_sys.atomIndexesFromOriginal )
 		{
 			out += sizeof( Index ) * p_sys.atomIndexesFromOriginal->size();
+		}
+		if ( p_sys.residueIndexesFromOriginal )
+		{
+			out += sizeof( Index ) * p_sys.residueIndexesFromOriginal->size();
 		}
 		out += sizeof( ChemDB::Bond::ORDER ) * p_sys.bondOrders.size();
 		out += sizeof( Index ) * p_sys.bondPairAtomIndexes.size();

@@ -17,6 +17,9 @@ namespace VTX::App::System
 	 * @brief Custom data structure for storing key-value pairs of various types.
 	 */
 	struct Property
-	{ std::unordered_map<std::string, CustomValues> atoms; };
+	{
+		std::unordered_map<std::string, CustomValues> atoms;
+		std::unordered_map<std::string, CustomValues> residues;
+	};
 
 } // namespace VTX::App::System

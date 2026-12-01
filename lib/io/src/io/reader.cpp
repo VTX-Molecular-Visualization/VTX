@@ -439,6 +439,7 @@ namespace VTX::IO
 			std::vector<Residue>				   residues;
 			std::unordered_map<std::string, Index> chainNameToIndex;
 			std::vector<Index>					   oldAtomToNewAtom( _currentFrame.size(), INVALID_INDEX );
+			std::vector<Index>					   oldResidueToNewResidue( _residues->size(), INVALID_INDEX );
 			Topology							   topology;
 
 			chains.reserve( _residues->size() );
@@ -596,6 +597,7 @@ namespace VTX::IO
 					else
 					{
 						_fillResidue( p_categories, residue.sourceResidueIndex, targetResidueIndex, topology );
+						oldResidueToNewResidue[ residue.sourceResidueIndex ] = targetResidueIndex;
 					}
 
 					for ( const Index sourceAtomIndex : residue.atomIndexes )
@@ -617,8 +619,9 @@ namespace VTX::IO
 			_recomputeMissingData( topology, _firstFrame, p_atomGrid );
 			p_topology = std::move( topology );
 			// Keep track of original atom indexes for trajectory remapping.
-			p_topology.atomOriginalIndexes	   = _atomOriginalIndexes;
-			p_topology.atomIndexesFromOriginal = std::move( oldAtomToNewAtom );
+			p_topology.atomOriginalIndexes		  = _atomOriginalIndexes;
+			p_topology.atomIndexesFromOriginal	  = std::move( oldAtomToNewAtom );
+			p_topology.residueIndexesFromOriginal = std::move( oldResidueToNewResidue );
 		}
 
 		void _remapFirstFrame()

@@ -76,6 +76,10 @@ namespace VTX::Core::Struct
 		 */
 		std::vector<Index> residueOriginalIds;
 		/**
+		 * @brief Mapping from current residue index to original source residue index.
+		 */
+		std::optional<std::vector<Index>> residueIndexesFromOriginal;
+		/**
 		 * @brief Indexes of the first of the atoms that compose each residues.
 		 * All atoms with index between vector[N] and vector[N+1] are considered part of the residue N.
 		 */
@@ -195,6 +199,15 @@ namespace VTX::Core::Struct
 
 		Index getResidueOriginalId( const Index p_residueIndex ) const noexcept
 		{ return residueOriginalIds[ p_residueIndex ]; }
+
+		Index getResidueIndexFromOriginal( const Index p_originalResidueIndex ) const noexcept
+		{
+			if ( not residueIndexesFromOriginal )
+			{
+				return p_originalResidueIndex;
+			}
+			return ( *residueIndexesFromOriginal )[ p_originalResidueIndex ];
+		}
 
 		Index getResidueFirstAtom( const Index p_residueIndex ) const noexcept
 		{ return residueFirstAtomIndexes[ p_residueIndex ]; }
