@@ -1,0 +1,26 @@
+{
+	"metadata": {
+		"name": "fields",
+		"version": 1
+	},
+	"charges": [ 0.1, -0.3, 0.2 ],
+	"ids": [ 1, 2, 3 ],
+	"labels": [ "a", "b", "c" ],
+	"intStrings": [ "1", "2", "3" ],
+	"floatStrings": [ "1.5", "2", "-3e2" ],
+	"bigIntegers": [ 1, 3000000000, 2 ],
+	"mixed": [ 1, "a", null ],
+	"empty": [],
+	"matrix": [ [ 1, 2 ], [ 3, 4 ] ],
+	"nested": {
+		"deep": {
+			"values": [ 1.5, 2.5, 3.5 ]
+		}
+	},
+	"atoms": [
+		{ "name": "CA", "charge": 0.1, "bfactor": 12.0, "extra": { "x": 1 } },
+		{ "name": "CB", "charge": -0.3, "bfactor": 15.2 },
+		{ "name": "N", "charge": 0.2, "occupancy": 1.0 }
+	],
+	"a/b": [ 1, 2, 3 ]
+}

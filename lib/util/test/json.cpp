@@ -9,6 +9,7 @@
 #include <util/filesystem.hpp>
 #include <util/json.hpp>
 #include <util/types.hpp>
+#include <vector>
 
 namespace VTX::Test::Json
 {
@@ -217,4 +218,191 @@ TEST_CASE( "Util::Json::File", "[unit]" )
 
 	std::filesystem::remove_all( dir );
 	CHECK( std::filesystem::exists( dir ) == false );
+}
+
+TEST_CASE( "Util::Json::Fields", "[unit]" )
+{
+	using VTX::Util::Json::Document;
+
+	const VTX::FilePath path	 = VTX::Util::Filesystem::getExecutableDir() / "data" / "fields.json";
+	const Document		document = VTX::Util::Json::read( path );
+
+	CHECK( VTX::Util::Json::isValueArray( document.at( "charges" ) ) );
+	CHECK( VTX::Util::Json::isValueArray( document.at( "ids" ) ) );
+	CHECK( VTX::Util::Json::isValueArray( document.at( "labels" ) ) );
+	CHECK( VTX::Util::Json::isValueArray( document.at( "mixed" ) ) );
+	CHECK( not VTX::Util::Json::isValueArray( document.at( "empty" ) ) );
+	CHECK( not VTX::Util::Json::isValueArray( document.at( "matrix" ) ) );
+	CHECK( not VTX::Util::Json::isValueArray( document.at( "atoms" ) ) );
+	CHECK( not VTX::Util::Json::isValueArray( document.at( "metadata" ) ) );
+
+	CHECK( VTX::Util::Json::isObjectArray( document.at( "atoms" ) ) );
+	CHECK( not VTX::Util::Json::isObjectArray( document.at( "charges" ) ) );
+	CHECK( not VTX::Util::Json::isObjectArray( document.at( "empty" ) ) );
+
+	const Document & atoms = document.at( "atoms" );
+	const std::vector<std::string> expectedFields { "name", "charge", "bfactor", "extra", "occupancy" };
+	CHECK( VTX::Util::Json::getObjectFields( atoms ) == expectedFields );
+	CHECK( VTX::Util::Json::isValueField( atoms, "charge" ) );
+	CHECK( VTX::Util::Json::isValueField( atoms, "occupancy" ) );
+	CHECK( not VTX::Util::Json::isValueField( atoms, "extra" ) );
+	CHECK( not VTX::Util::Json::isValueField( atoms, "missing" ) );
+}
+
+TEST_CASE( "Util::Json::FieldPath", "[unit]" )
+{
+	using VTX::Util::Json::Document;
+	using VTX::Util::Json::FieldPath;
+
+	const VTX::FilePath path	 = VTX::Util::Filesystem::getExecutableDir() / "data" / "fields.json";
+	const Document		document = VTX::Util::Json::read( path );
+
+	// Parse.
+	const FieldPath charges = VTX::Util::Json::parseFieldPath( "/charges" );
+	CHECK( charges.pointer.to_string() == "/charges" );
+	CHECK( not charges.key.has_value() );
+
+	const FieldPath atomCharges = VTX::Util::Json::parseFieldPath( "/atoms/*/charge" );
+	CHECK( atomCharges.pointer.to_string() == "/atoms" );
+	CHECK( atomCharges.key == "charge" );
+
+	const FieldPath rootArray = VTX::Util::Json::parseFieldPath( "/*/charge" );
+	CHECK( rootArray.pointer.empty() );
+	CHECK( rootArray.key == "charge" );
+
+	CHECK_THROWS_AS( VTX::Util::Json::parseFieldPath( "/atoms/*/a/b" ), VTX::VTXException );
+	CHECK_THROWS_AS( VTX::Util::Json::parseFieldPath( "/atoms/*" ), VTX::VTXException );
+	CHECK_THROWS( VTX::Util::Json::parseFieldPath( "charges" ) );
+
+	// To string.
+	CHECK( VTX::Util::Json::toString( charges ) == "/charges" );
+	CHECK( VTX::Util::Json::toString( atomCharges ) == "/atoms/*/charge" );
+
+	const FieldPath escaped { Document::json_pointer( "/atoms" ), "x/y" };
+	CHECK( VTX::Util::Json::toString( escaped ) == "/atoms/*/x~1y" );
+	CHECK( VTX::Util::Json::parseFieldPath( VTX::Util::Json::toString( escaped ) ).key == "x/y" );
+
+	// Last key.
+	CHECK( VTX::Util::Json::getLastKey( charges ) == "charges" );
+	CHECK( VTX::Util::Json::getLastKey( atomCharges ) == "charge" );
+	CHECK( VTX::Util::Json::getLastKey( VTX::Util::Json::parseFieldPath( "/nested/deep/values" ) ) == "values" );
+	CHECK( VTX::Util::Json::getLastKey( VTX::Util::Json::parseFieldPath( "/a~1b" ) ) == "a/b" );
+	CHECK( VTX::Util::Json::getLastKey( VTX::Util::Json::parseFieldPath( "" ) ).empty() );
+
+	// Resolve.
+	CHECK( VTX::Util::Json::resolve( document, charges ).size() == 3 );
+	CHECK( &VTX::Util::Json::resolve( document, atomCharges ) == &document.at( "atoms" ) );
+	CHECK( VTX::Util::Json::resolve( document, VTX::Util::Json::parseFieldPath( "/nested/deep/values" ) ).size() == 3 );
+	CHECK( VTX::Util::Json::resolve( document, VTX::Util::Json::parseFieldPath( "/a~1b" ) ).size() == 3 );
+	CHECK_THROWS_AS(
+		VTX::Util::Json::resolve( document, VTX::Util::Json::parseFieldPath( "/missing" ) ), VTX::VTXException
+	);
+	CHECK_THROWS_AS(
+		VTX::Util::Json::resolve( document, VTX::Util::Json::parseFieldPath( "/metadata" ) ), VTX::VTXException
+	);
+	CHECK_THROWS_AS(
+		VTX::Util::Json::resolve( document, VTX::Util::Json::parseFieldPath( "/empty" ) ), VTX::VTXException
+	);
+	CHECK_THROWS_AS(
+		VTX::Util::Json::resolve( document, VTX::Util::Json::parseFieldPath( "/atoms/*/extra" ) ), VTX::VTXException
+	);
+	CHECK_THROWS_AS(
+		VTX::Util::Json::resolve( document, VTX::Util::Json::parseFieldPath( "/charges/*/value" ) ),
+		VTX::VTXException
+	);
+
+	// Field values.
+	const Document & chargeValues = VTX::Util::Json::resolve( document, charges );
+	REQUIRE( VTX::Util::Json::getFieldValue( chargeValues[ 1 ], charges.key ) != nullptr );
+	CHECK( VTX::Util::Json::getFieldValue( chargeValues[ 1 ], charges.key )->get<double>() == -0.3 );
+
+	const Document & atoms = VTX::Util::Json::resolve( document, atomCharges );
+	REQUIRE( VTX::Util::Json::getFieldValue( atoms[ 2 ], atomCharges.key ) != nullptr );
+	CHECK( VTX::Util::Json::getFieldValue( atoms[ 2 ], atomCharges.key )->get<double>() == 0.2 );
+	CHECK( VTX::Util::Json::getFieldValue( atoms[ 0 ], std::string( "occupancy" ) ) == nullptr );
+	REQUIRE( VTX::Util::Json::getFieldValue( atoms[ 2 ], std::string( "occupancy" ) ) != nullptr );
+	CHECK( VTX::Util::Json::getFieldValue( atoms[ 2 ], std::string( "occupancy" ) )->get<double>() == 1.0 );
+}
+
+TEST_CASE( "Util::Json::FieldRead", "[unit]" )
+{
+	using VTX::Util::Json::Document;
+	using VTX::Util::Json::FieldAnalysis;
+
+	const VTX::FilePath path	 = VTX::Util::Filesystem::getExecutableDir() / "data" / "fields.json";
+	const Document		document = VTX::Util::Json::read( path );
+
+	const auto field = []( const std::string_view p_path ) { return VTX::Util::Json::parseFieldPath( p_path ); };
+
+	// Analyze.
+	const FieldAnalysis ids = VTX::Util::Json::analyzeField( document, field( "/ids" ) );
+	CHECK( ids.allNumbers );
+	CHECK( ids.allIntegers );
+	CHECK( not ids.allStrings );
+
+	const FieldAnalysis charges = VTX::Util::Json::analyzeField( document, field( "/charges" ) );
+	CHECK( charges.allNumbers );
+	CHECK( not charges.allIntegers );
+
+	const FieldAnalysis bigIntegers = VTX::Util::Json::analyzeField( document, field( "/bigIntegers" ) );
+	CHECK( bigIntegers.allNumbers );
+	CHECK( not bigIntegers.allIntegers );
+
+	const FieldAnalysis labels = VTX::Util::Json::analyzeField( document, field( "/labels" ) );
+	CHECK( labels.allStrings );
+	CHECK( not labels.allNumbers );
+	CHECK( not labels.allIntStrings );
+	CHECK( not labels.allFloatStrings );
+
+	const FieldAnalysis intStrings = VTX::Util::Json::analyzeField( document, field( "/intStrings" ) );
+	CHECK( intStrings.allStrings );
+	CHECK( intStrings.allIntStrings );
+	CHECK( intStrings.allFloatStrings );
+
+	const FieldAnalysis floatStrings = VTX::Util::Json::analyzeField( document, field( "/floatStrings" ) );
+	CHECK( floatStrings.allStrings );
+	CHECK( not floatStrings.allIntStrings );
+	CHECK( floatStrings.allFloatStrings );
+
+	const FieldAnalysis mixed = VTX::Util::Json::analyzeField( document, field( "/mixed" ) );
+	CHECK( not mixed.allNumbers );
+	CHECK( not mixed.allStrings );
+
+	const FieldAnalysis atomCharges = VTX::Util::Json::analyzeField( document, field( "/atoms/*/charge" ) );
+	CHECK( atomCharges.allNumbers );
+	CHECK( not atomCharges.allIntegers );
+
+	const FieldAnalysis occupancy = VTX::Util::Json::analyzeField( document, field( "/atoms/*/occupancy" ) );
+	CHECK( not occupancy.allNumbers );
+	CHECK( not occupancy.allStrings );
+
+	// Read.
+	CHECK( VTX::Util::Json::readField<int>( document, field( "/ids" ) ) == std::vector<int> { 1, 2, 3 } );
+	CHECK(
+		VTX::Util::Json::readField<float>( document, field( "/ids" ) ) == std::vector<float> { 1.f, 2.f, 3.f }
+	);
+	CHECK(
+		VTX::Util::Json::readField<double>( document, field( "/charges" ) ) == std::vector<double> { 0.1, -0.3, 0.2 }
+	);
+	CHECK(
+		VTX::Util::Json::readField<double>( document, field( "/atoms/*/charge" ) ) == std::vector<double> { 0.1, -0.3, 0.2 }
+	);
+	CHECK( VTX::Util::Json::readField<int>( document, field( "/intStrings" ) ) == std::vector<int> { 1, 2, 3 } );
+	CHECK(
+		VTX::Util::Json::readField<double>( document, field( "/floatStrings" ) )
+		== std::vector<double> { 1.5, 2.0, -300.0 }
+	);
+	CHECK(
+		VTX::Util::Json::readField<std::string>( document, field( "/mixed" ) )
+		== std::vector<std::string> { "1", "a", "null" }
+	);
+	CHECK(
+		VTX::Util::Json::readField<std::string>( document, field( "/atoms/*/occupancy" ) )
+		== std::vector<std::string> { "", "", "1.0" }
+	);
+
+	CHECK_THROWS_AS( VTX::Util::Json::readField<double>( document, field( "/atoms/*/occupancy" ) ), VTX::VTXException );
+	CHECK_THROWS_AS( VTX::Util::Json::readField<int>( document, field( "/labels" ) ), std::invalid_argument );
+	CHECK_THROWS_AS( VTX::Util::Json::readField<int>( document, field( "/metadata" ) ), VTX::VTXException );
+	CHECK_THROWS_AS( VTX::Util::Json::analyzeField( document, field( "/missing" ) ), VTX::VTXException );
 }

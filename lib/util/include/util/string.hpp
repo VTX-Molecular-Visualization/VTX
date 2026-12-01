@@ -122,12 +122,12 @@ namespace VTX::Util::String
 	[[nodiscard]] std::string floatToStr( float p_value, int p_nbDecimals );
 
 	/**
-	 * Convert a string to an unsigned integer.
+	 * Convert a string to a number.
 	 */
 	template<typename T>
 	[[nodiscard]] T strToNumber( const std::string & p_str )
 	{
-		static_assert( std::is_integral_v<T> );
+		static_assert( std::is_arithmetic_v<T> );
 
 		T value {};
 
@@ -139,6 +139,22 @@ namespace VTX::Util::String
 		}
 
 		return value;
+	}
+
+	/**
+	 * Check if a string is a number.
+	 */
+	template<typename T>
+	[[nodiscard]] bool isNumber( const std::string_view p_str ) noexcept
+	{
+		static_assert( std::is_arithmetic_v<T> );
+
+		T value {};
+
+		const char * const end = p_str.data() + p_str.size();
+		const auto [ ptr, ec ] = std::from_chars( p_str.data(), end, value );
+
+		return not p_str.empty() && ec == std::errc {} && ptr == end;
 	}
 
 	/**
@@ -174,9 +190,7 @@ namespace VTX::Util::String
 	 * @brief Data needed to fmt::format.
 	 */
 	struct FormattedDuration
-	{
-		float durationInMs {};
-	};
+	{ float durationInMs {}; };
 
 	/**
 	 * Convert a duration to a string.
