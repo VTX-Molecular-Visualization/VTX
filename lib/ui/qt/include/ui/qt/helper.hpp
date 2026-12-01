@@ -37,6 +37,11 @@ namespace VTX::UI::QT::Helper
 	void duplicateScript( const FilePath & );
 
 	/**
+	 * @brief Handle different file types.
+	 */
+	void openFile( const FilePath & );
+
+	/**
 	 * @brief Create a push button from custom action.
 	 */
 	QPushButton * makeActionButton( QAction &, QWidget * );

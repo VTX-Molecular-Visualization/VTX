@@ -1,12 +1,17 @@
 #include "ui/qt/helper.hpp"
+#include "ui/qt/dialog/trajectory_association.hpp"
 #include "ui/qt/events.hpp"
 #include <QAction>
 #include <QPointer>
 #include <QPushButton>
 #include <QWidget>
+#include <app/action/io.hpp>
 #include <app/helper/script.hpp>
+#include <app/helper/trajectory.hpp>
 #include <app/services.hpp>
 #include <exception>
+#include <io/file_format.hpp>
+#include <util/action_manager.hpp>
 #include <util/event_hub.hpp>
 #include <util/logger.hpp>
 
@@ -34,6 +39,19 @@ namespace VTX::UI::QT::Helper
 		catch ( const std::exception & p_e )
 		{
 			VTX_ERROR( "Unable to copy script {}: {}", p_path.string(), p_e.what() );
+		}
+	}
+
+	void openFile( const FilePath & p_path )
+	{
+		if ( VTX::IO::isTrajectoryFileFormat( p_path ) && App::Helper::Trajectory::hasSystemAcceptingTrajectory() )
+		{
+			Dialog::TrajectoryAssociation dialog( p_path );
+			dialog.exec();
+		}
+		else
+		{
+			App::ACTION().execute<App::Action::IO::Open>( p_path );
 		}
 	}
 
