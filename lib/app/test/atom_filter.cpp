@@ -1,5 +1,5 @@
 
-#include <app/system/atom_filter.hpp>
+#include <app/helper/atom_filter.hpp>
 #include <app/system/selection.hpp>
 #include <app/system/visibility.hpp>
 #include <catch2/benchmark/catch_benchmark.hpp>
@@ -11,7 +11,7 @@ TEST_CASE( "VTX_APP - AtomFilter - Visible", "[atomFilter][Visible]" )
 	Visibility vis { VTX::Util::Math::BitSet { 10 } };
 	vis.atoms.set( 2 );
 	vis.atoms.set( 7 );
-	const atomFilters::Visible filter( vis );
+	const auto filter = VTX::App::Helper::AtomFilter::visible( vis );
 
 	CHECK( filter( 1 ) == false );
 	CHECK( filter( 2 ) == true );
@@ -25,7 +25,7 @@ TEST_CASE( "VTX_APP - AtomFilter - Selected", "[atomFilter][Selected]" )
 	Selection vis { VTX::Util::Math::BitSet { 10 } };
 	vis.atoms.set( 2 );
 	vis.atoms.set( 7 );
-	const atomFilters::Selected filter( vis );
+	const auto filter = VTX::App::Helper::AtomFilter::selected( vis );
 
 	CHECK( filter( 1 ) == false );
 	CHECK( filter( 2 ) == true );

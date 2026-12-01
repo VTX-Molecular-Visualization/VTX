@@ -5,6 +5,7 @@
 #include "app/extractor/system.hpp"
 #include "app/helper/io.hpp"
 #include "app/helper/script.hpp"
+#include "app/helper/writer.hpp"
 #include <util/action_manager.hpp>
 #if VTX_PYTHON_BINDING
 #include "app/python_binding/interpretor.hpp"
@@ -12,7 +13,6 @@
 #include "app/arguments.hpp"
 #include "app/services.hpp"
 #include "app/session.hpp"
-#include "app/system/writer.hpp"
 #include <filesystem>
 #include <fmt/format.h>
 #include <io/file_format.hpp>
@@ -86,14 +86,12 @@ namespace VTX::App::Action::IO
 
 	void WriteSelection::execute( FilePath p_path )
 	{
-		System::SelectionWriter writer( std::move( p_path ) );
-		writer();
+		Helper::Writer::writeSelection( std::move( p_path ) );
 	}
 
 	void WriteVisible::execute( FilePath p_path )
 	{
-		System::VisibleWriter writer( std::move( p_path ) );
-		writer();
+		Helper::Writer::writeVisible( std::move( p_path ) );
 	}
 
 	AssociateTrajectory::AssociateTrajectory( Util::Thread::ThreadData p_threadData ) :

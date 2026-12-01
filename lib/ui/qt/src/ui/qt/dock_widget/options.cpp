@@ -23,8 +23,11 @@
 #include <app/services.hpp>
 #include <app/session.hpp>
 #include <app/setting/accessibility.hpp>
+#include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <ui/qt/widget/sequence.hpp>
 #include <util/action_manager.hpp>
 #include <util/enum.hpp>
@@ -483,12 +486,25 @@ namespace VTX::UI::QT::DockWidget
 		const QString &	 p_title
 	) const
 	{
-		const QDir			dir( p_path );
-		const QFileInfoList list = dir.entryInfoList();
-		size_t				size = 0;
-		for ( const auto & info : list )
+		size_t			size = 0;
+		std::error_code error;
+		for ( auto it_entry = std::filesystem::recursive_directory_iterator(
+				  p_path, std::filesystem::directory_options::skip_permission_denied, error
+			  );
+			  not error && it_entry != std::filesystem::recursive_directory_iterator();
+			  it_entry.increment( error ) )
 		{
-			size += info.size();
+			std::error_code entryError;
+			if ( not it_entry->is_regular_file( entryError ) )
+			{
+				continue;
+			}
+
+			const std::uintmax_t fileSize = it_entry->file_size( entryError );
+			if ( not entryError )
+			{
+				size += fileSize;
+			}
 		}
 
 		p_labelSize->setText(
