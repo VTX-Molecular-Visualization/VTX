@@ -70,6 +70,8 @@ class VTXRecipe(ConanFile):
             raise ConanInvalidConfiguration("tool_example currently requires Qt UI. Disable tool_example or enable ui_qt.")
         if not self.options.ui_qt and self.options.tool_mdprep:
             raise ConanInvalidConfiguration("tool_mdprep currently requires Qt UI. Disable tool_mdprep or enable ui_qt.")
+        if not self.options.ui_qt and self.options.tool_structalign:
+            raise ConanInvalidConfiguration("tool_structalign currently requires Qt UI. Disable tool_structalign or enable ui_qt.")
         if not self.options.ui_qt and self.options.tool_topology_editor:
             raise ConanInvalidConfiguration("tool_topology_editor currently requires Qt UI. Disable tool_topology_editor or enable ui_qt.")
 
@@ -136,7 +138,7 @@ class VTXRecipe(ConanFile):
         tc.cache_variables["VTX_VERSION_PATCH"] = str(versionPatch) 
         tc.cache_variables["VTX_TOOL_EXAMPLE"] = "1" if self.options.tool_example else "0"
         tc.cache_variables["VTX_TOOL_MDPREP"] = "1" if self.options.tool_mdprep else "0"
-        tc.cache_variables["VTX_TOOL_STRUCTALIGN"] = 1 if self.options.tool_structalign else 0
+        tc.cache_variables["VTX_TOOL_STRUCTALIGN"] = "1" if self.options.tool_structalign else "0"
         tc.cache_variables["VTX_TOOL_TOPOLOGY_EDITOR"] = "1" if self.options.tool_topology_editor else "0"
         tc.cache_variables["VTX_UI_QT"] = "1" if self.options.ui_qt else "0"
         tc.cache_variables["VTX_RENDERER"] = "1" if self.options.renderer else "0"

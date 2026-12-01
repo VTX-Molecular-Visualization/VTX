@@ -1,4 +1,6 @@
+#include <tool/structalign/shared.hpp>
 #include <tool/structalign/structalign.hpp>
+#include <tool/structalign/ui/qt/screen_form.hpp>
 #include <ui/qt/action_registry.hpp>
 #include <ui/qt/dock_widget/base_dock_widget.hpp>
 #include <ui/qt/services.hpp>
@@ -29,11 +31,11 @@ namespace VTX::Tool::Structalign
 			inline static const QSize PREFERRED_SIZE { 500, 720 };
 
 		  private:
-			VTX::Tool::Mdprep::Gateway::MdParameters		  _parameters;
-			std::optional<VTX::Tool::Mdprep::ui::ScreenForms> _screen;
+			StructureAlignmentParameters						   _paramaeters;
+			std::optional<VTX::Tool::Structalign::ui::ScreenForms> _screen;
 
 		  public:
-			MainWindow( QWidget * const p_parent ) : BaseDockWidget( p_parent, "Molecular Dynamics Preparation" )
+			MainWindow( QWidget * const p_parent ) : BaseDockWidget( p_parent, "Structure Alignment" )
 			{
 				this->setWindowIcon( QIcon( ":/sprite/structural_alignment_icon.png" ) );
 
