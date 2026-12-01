@@ -1,6 +1,7 @@
 #pragma once
 
 #include "util/math/range.hpp"
+#include "util/memory.hpp"
 #include <algorithm>
 #include <concepts>
 #include <span>
@@ -478,10 +479,7 @@ namespace VTX::Util::Math
 		 */
 		constexpr size_t currentSize() const noexcept
 		{
-			size_t totalSize = sizeof( RangeList<T> );
-			totalSize += _ranges.size() * sizeof( Range<T> );
-
-			return totalSize;
+			return sizeof( RangeList<T> ) + Memory::dynamicMemoryUsage( _ranges );
 		}
 
 		/**
