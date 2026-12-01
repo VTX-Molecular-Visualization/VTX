@@ -5,14 +5,13 @@
 #include <QVariant>
 #include <app/action/io.hpp>
 #include <app/ecs.hpp>
+#include <app/helper/scene.hpp>
 #include <app/helper/trajectory.hpp>
 #include <app/services.hpp>
 #include <core/struct/trajectory.hpp>
 #include <io/metadata.hpp>
 #include <qboxlayout.h>
 #include <util/action_manager.hpp>
-
-Q_DECLARE_METATYPE( VTX::Entity ) // used to allow QVariant conversion
 
 namespace VTX::UI::QT::Dialog
 {
@@ -33,13 +32,10 @@ namespace VTX::UI::QT::Dialog
 				continue;
 			}
 
-			const auto & metadata = systems.get<IO::Metadata>( it_entity );
-
-			const QString systemName = ( metadata.pdbIDCode == IO::PDB_ID_CODE_DEFAULT )
-										   ? QString::fromStdString( metadata.path.stem().string() )
-										   : QString::fromStdString( metadata.pdbIDCode );
-
-			_cbSystem->addItem( systemName, QVariant::fromValue( it_entity ) );
+			_cbSystem->addItem(
+				QString::fromStdString( App::Helper::Scene::getSystemName( systems.get<IO::Metadata>( it_entity ) ) ),
+				QVariant::fromValue( it_entity )
+			);
 		}
 		_cbSystem->addItem( "New structure", QVariant::fromValue( VTX::Entity( entt::null ) ) );
 

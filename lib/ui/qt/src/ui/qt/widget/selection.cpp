@@ -8,6 +8,7 @@
 #include <QUrl>
 #include <algorithm>
 #include <app/action/system.hpp>
+#include <app/helper/scene.hpp>
 #include <app/helper/system.hpp>
 #include <app/services.hpp>
 #include <app/system/selection.hpp>
@@ -167,9 +168,7 @@ namespace VTX::UI::QT::Widget
 
 			const auto & metadata = reg.get<IO::Metadata>( entity );
 
-			const QString systemName = ( metadata.pdbIDCode == IO::PDB_ID_CODE_DEFAULT )
-										   ? QString::fromStdString( metadata.path.stem().string() )
-										   : QString::fromStdString( metadata.pdbIDCode );
+			const QString systemName = QString::fromStdString( App::Helper::Scene::getSystemName( metadata ) );
 
 			const auto systemState = App::Helper::System::getSelectionState( { entity, E_SYSTEM_ITEM::SYSTEM } );
 			if ( systemState == App::System::E_SELECTION_STATE::FULL )

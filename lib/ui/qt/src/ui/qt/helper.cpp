@@ -1,4 +1,5 @@
 #include "ui/qt/helper.hpp"
+#include "ui/qt/dialog/import_properties.hpp"
 #include "ui/qt/dialog/trajectory_association.hpp"
 #include "ui/qt/events.hpp"
 #include <QAction>
@@ -6,11 +7,13 @@
 #include <QPushButton>
 #include <QWidget>
 #include <app/action/io.hpp>
+#include <app/ecs.hpp>
 #include <app/helper/script.hpp>
 #include <app/helper/trajectory.hpp>
 #include <app/services.hpp>
 #include <exception>
 #include <io/file_format.hpp>
+#include <io/metadata.hpp>
 #include <util/action_manager.hpp>
 #include <util/event_hub.hpp>
 #include <util/logger.hpp>
@@ -48,6 +51,24 @@ namespace VTX::UI::QT::Helper
 		{
 			Dialog::TrajectoryAssociation dialog( p_path );
 			dialog.exec();
+		}
+		else if ( VTX::IO::isDataFileFormat( p_path ) )
+		{
+			if ( App::REG().view<IO::Metadata>().empty() )
+			{
+				VTX_ERROR( "Unable to import properties from {}: no system loaded", p_path.string() );
+				return;
+			}
+
+			try
+			{
+				Dialog::ImportProperties dialog( p_path );
+				dialog.exec();
+			}
+			catch ( const std::exception & p_e )
+			{
+				VTX_ERROR( "Unable to import properties from {}: {}", p_path.string(), p_e.what() );
+			}
 		}
 		else
 		{
