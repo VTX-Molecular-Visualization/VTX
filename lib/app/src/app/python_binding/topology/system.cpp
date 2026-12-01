@@ -1,5 +1,6 @@
 #include "app/action/system.hpp"
 #include "app/action/io.hpp"
+#include "app/action/property.hpp"
 #include "app/action/scene.hpp"
 #include "app/action/selection.hpp"
 #include "app/helper/aabb.hpp"
@@ -142,12 +143,15 @@ namespace VTX::App::PythonBinding::Topology
 
 	void bindSystem( Module & p_vtxModule, pybind11::module_ & p_module )
 	{
-		bindIdentity(
-			bindState<SystemItem::SYSTEM>( bindStyle(
-				py::class_<System>( p_module, "System", "Handle to a loaded system.", py::module_local() ),
-				[]( const System & p_system ) { return Target { p_system.entity, SystemItem::SYSTEM, RangeList() }; }
-			) )
-		)
+		py::class_<System> binding( p_module, "System", "Handle to a loaded system.", py::module_local() );
+		bindStyle(
+			binding,
+			[]( const System & p_system ) { return Target { p_system.entity, SystemItem::SYSTEM, RangeList() }; }
+		);
+		bindState<SystemItem::SYSTEM>( binding );
+		bindIdentity( binding );
+
+		binding
 			.def(
 				"associateTrajectory",
 				[]( const System & p_system, const FilePath & p_path )
@@ -157,6 +161,16 @@ namespace VTX::App::PythonBinding::Topology
 				},
 				"Load a trajectory for this system and wait until it is associated.",
 				py::arg( "path" )
+			)
+			.def(
+				"importProperties",
+				[]( const System & p_system, const FilePath & p_path, const std::vector<std::string> & p_fields )
+				{ executeSystemAction<App::Action::Property::Import>( p_system.entity, p_path, p_fields ); },
+				"Import per-atom or per-residue properties from a JSON file. Each field is a JSON pointer to an array "
+				"of values, or to a key of each object of an array with \"*\" (e.g. \"/atoms/*/charge\"). The scope is "
+				"chosen from the array size, the name from the last key.",
+				py::arg( "path" ),
+				py::arg( "fields" )
 			)
 			.def(
 				"clearSelection",

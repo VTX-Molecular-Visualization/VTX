@@ -1,8 +1,10 @@
 #pragma once
 
 #include "app/python_binding/topology/types.hpp"
+#include <app/system/property.hpp>
 #include <app/system/selection.hpp>
 #include <app/system/visibility.hpp>
+#include <map>
 #include <optional>
 #include <string>
 
@@ -13,6 +15,9 @@ namespace VTX::App::PythonBinding::Topology
 	 */
 	const Core::Struct::Topology & getTopology( Entity p_entity );
 
+	/**
+	 *  @brief Throw exception if invalid.
+	 */
 	void validateSystem( Entity p_entity );
 
 	/**
@@ -37,5 +42,15 @@ namespace VTX::App::PythonBinding::Topology
 	);
 	bool isSelected( Entity p_entity, SystemItem p_item, std::optional<Index> p_index );
 	bool isFullySelected( Entity p_entity, SystemItem p_item, std::optional<Index> p_index );
+
+	/**
+	 * @brief Get the properties of a system.
+	 */
+	std::map<std::string, App::System::PropertyValue> getProperties( Entity, SystemItem, Index );
+
+	/**
+	 * @brief Get a property of a system.
+	 */
+	App::System::PropertyValue getProperty( Entity, SystemItem, Index, const std::string & );
 
 } // namespace VTX::App::PythonBinding::Topology

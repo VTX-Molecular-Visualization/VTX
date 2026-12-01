@@ -1,4 +1,5 @@
 #include "app/python_binding/topology/helpers.hpp"
+#include "app/helper/property.hpp"
 #include "app/helper/scene.hpp"
 #include "app/helper/system.hpp"
 #include "app/python_binding/module.hpp"
@@ -80,4 +81,32 @@ namespace VTX::App::PythonBinding::Topology
 
 	bool isFullySelected( const Entity p_entity, const SystemItem p_item, const std::optional<Index> p_index )
 	{ return getSelectionState( p_entity, p_item, p_index ) == App::System::E_SELECTION_STATE::FULL; }
+
+	std::map<std::string, App::System::PropertyValue> getProperties(
+		const Entity	 p_entity,
+		const SystemItem p_item,
+		const Index		 p_index
+	)
+	{
+		getTopology( p_entity );
+		return Helper::Property::getValues( p_entity, p_item, p_index );
+	}
+
+	App::System::PropertyValue getProperty(
+		const Entity		p_entity,
+		const SystemItem	p_item,
+		const Index			p_index,
+		const std::string & p_name
+	)
+	{
+		getTopology( p_entity );
+
+		std::optional<App::System::PropertyValue> value
+			= Helper::Property::getValue( p_entity, p_item, p_index, p_name );
+		if ( not value )
+		{
+			throw py::key_error( "Unknown property: " + p_name );
+		}
+		return std::move( *value );
+	}
 } // namespace VTX::App::PythonBinding::Topology

@@ -52,13 +52,16 @@ namespace VTX::App::PythonBinding::Topology
 
 	void bindChain( pybind11::module_ & p_module )
 	{
-		bindIdentity(
-			bindState<SystemItem::CHAIN>( bindStyle(
-				py::class_<Chain>( p_module, "Chain", "Handle to a chain of a system.", py::module_local() ),
-				[]( const Chain & p_chain )
-				{ return Target { p_chain.entity, SystemItem::CHAIN, RangeList( p_chain.index ) }; }
-			) )
-		)
+		py::class_<Chain> binding( p_module, "Chain", "Handle to a chain of a system.", py::module_local() );
+		bindStyle(
+			binding,
+			[]( const Chain & p_chain )
+			{ return Target { p_chain.entity, SystemItem::CHAIN, RangeList( p_chain.index ) }; }
+		);
+		bindState<SystemItem::CHAIN>( binding );
+		bindIdentity( binding );
+
+		binding
 			.def_property_readonly(
 				"index", []( const Chain & p_chain ) { return p_chain.index; }, "Index in the system."
 			)
