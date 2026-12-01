@@ -45,6 +45,7 @@ namespace VTX::UI::QT::Style
 	constexpr int HUE_SCRIPTS		  = 100;
 	constexpr int HUE_CAMERA		  = 180;
 	constexpr int HUE_SYSTEM		  = 215;
+	constexpr int HUE_MESH			  = 60;
 
 	constexpr std::array<int, 5> LIGHTNESS_SYSTEM = { 128, 80, 176, 56, 200 };
 

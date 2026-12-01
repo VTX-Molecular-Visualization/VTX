@@ -5,6 +5,7 @@
 #include "ui/qt/widget/tree/camera.hpp"
 #include "ui/qt/widget/tree/color_layout_presets.hpp"
 #include "ui/qt/widget/tree/graphics_config_presets.hpp"
+#include "ui/qt/widget/tree/meshes.hpp"
 #include "ui/qt/widget/tree/representation_presets.hpp"
 #include "ui/qt/widget/tree/scripts.hpp"
 #include "ui/qt/widget/tree/system.hpp"
@@ -43,6 +44,7 @@ namespace VTX::UI::QT::DockWidget
 		QPointer<Widget::Tree::RepresentationPresets> _treeRepresentationPresets;
 		QPointer<Widget::Tree::Scripts>				  _treeScripts;
 		QPointer<Widget::Tree::Camera>				  _treeCamera;
+		QPointer<Widget::Tree::Meshes>				  _treeMeshes;
 
 		/**
 		 * @brief System trees.

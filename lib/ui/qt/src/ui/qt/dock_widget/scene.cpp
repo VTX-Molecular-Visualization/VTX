@@ -62,6 +62,11 @@ namespace VTX::UI::QT::DockWidget
 		selection.add( _treeRepresentationPresets->selectionModel(), E_SELECTION_GROUP::REPRESENTATION );
 		selection.add( _treeScripts->selectionModel(), E_SELECTION_GROUP::SCRIPT );
 
+		_treeMeshes = Helper::makeQObject<Widget::Tree::Meshes>( this );
+		_treeMeshes->setTint( Style::HUE_MESH );
+		_layout->addWidget( _treeMeshes );
+		selection.add( _treeMeshes->selectionModel(), E_SELECTION_GROUP::MESH );
+
 		_filler = Helper::makeQObject<QWidget>( this );
 		_filler->setSizePolicy( QSizePolicy::Preferred, QSizePolicy::Expanding );
 		_layout->addWidget( _filler );
@@ -97,7 +102,7 @@ namespace VTX::UI::QT::DockWidget
 		_treeCamera = Helper::makeQObject<Widget::Tree::Camera>( p_e, this );
 		_treeCamera->setTint( Style::HUE_CAMERA );
 		SELECTION().add( _treeCamera->selectionModel(), E_SELECTION_GROUP::CAMERA );
-		_layout->insertWidget( _layout->indexOf( _filler ), _treeCamera );
+		_layout->insertWidget( _layout->indexOf( _treeMeshes ), _treeCamera );
 		_setSelectionEnabled( _treeCamera, not UI_ACTIONS().isChecked( Action::Selection::LOCK ) );
 	}
 
@@ -112,7 +117,7 @@ namespace VTX::UI::QT::DockWidget
 
 		assert( not _mapSystemTreeWidgets.contains( entity ) );
 		_mapSystemTreeWidgets.emplace( entity, tree );
-		_layout->insertWidget( _layout->indexOf( _filler ), tree );
+		_layout->insertWidget( _layout->indexOf( _treeMeshes ), tree );
 
 		if ( App::Helper::Trajectory::hasMultiFrameTrajectory( p_e.system ) )
 		{
@@ -163,6 +168,7 @@ namespace VTX::UI::QT::DockWidget
 		_setSelectionEnabled( _treeRepresentationPresets, selectionEnabled );
 		_setSelectionEnabled( _treeScripts, selectionEnabled );
 		_setSelectionEnabled( _treeCamera, selectionEnabled );
+		_setSelectionEnabled( _treeMeshes, selectionEnabled );
 	}
 
 	void Scene::_onTreeViewModeChanged( const Events::TreeViewModeChanged & p_event )

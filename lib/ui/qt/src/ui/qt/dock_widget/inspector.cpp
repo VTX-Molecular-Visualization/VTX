@@ -9,6 +9,7 @@
 #include "ui/qt/widget/camera.hpp"
 #include "ui/qt/widget/controller.hpp"
 #include "ui/qt/widget/library/read_only_notice.hpp"
+#include "ui/qt/widget/mesh.hpp"
 #include "ui/qt/widget/selection.hpp"
 #include "ui/qt/widget/tree/scripts.hpp"
 #include <QDesktopServices>
@@ -233,6 +234,17 @@ namespace VTX::UI::QT::DockWidget
 					}
 
 					_layout->insertWidget( _layout->indexOf( _filler ), runButton );
+					break;
+				}
+				case E_SELECTION_GROUP::MESH:
+				{
+					_clear();
+					if ( hasPreset )
+					{
+						_layout->insertWidget(
+							_layout->indexOf( _filler ), Helper::makeQObject<Widget::Mesh>( preset, this )
+						);
+					}
 					break;
 				}
 				default: break;
