@@ -6,8 +6,10 @@
 #include <QObject>
 #include <QString>
 #include <QtGlobal>
+#include <app/system/property.hpp>
 #include <concepts>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <type_traits>
@@ -42,11 +44,6 @@ namespace VTX::UI::QT::Helper
 	void openFile( const FilePath & );
 
 	/**
-	 * @brief Create a push button from custom action.
-	 */
-	QPushButton * makeActionButton( QAction &, QWidget * );
-
-	/**
 	 * @brief Format number with current locale.
 	 */
 	template<typename T>
@@ -71,6 +68,21 @@ namespace VTX::UI::QT::Helper
 			return QLocale().toString( static_cast<qulonglong>( p_value ) );
 		}
 	}
+
+	/**
+	 * @brief Convert a property value to a QString.
+	 */
+	QString toQString( const App::System::PropertyValue & );
+
+	/**
+	 * @brief Convert a QString to a property value.
+	 */
+	std::optional<App::System::PropertyValue> toPropertyValue( const QString &, const App::System::PropertyValue & );
+
+	/**
+	 * @brief Create a push button from custom action.
+	 */
+	QPushButton * makeActionButton( QAction &, QWidget * );
 
 	/**
 	 * @brief QObject factory, returning a non-owning pointer.

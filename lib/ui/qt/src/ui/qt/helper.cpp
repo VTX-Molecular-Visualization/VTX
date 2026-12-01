@@ -14,12 +14,38 @@
 #include <exception>
 #include <io/file_format.hpp>
 #include <io/metadata.hpp>
+#include <limits>
+#include <type_traits>
 #include <util/action_manager.hpp>
 #include <util/event_hub.hpp>
 #include <util/logger.hpp>
+#include <variant>
 
 namespace VTX::UI::QT::Helper
 {
+	namespace
+	{
+		template<typename T>
+		std::optional<T> parseNumber( const QString & p_text, const QLocale & p_locale )
+		{
+			bool ok = false;
+			T	 value {};
+			if constexpr ( std::is_same_v<T, int> )
+			{
+				value = p_locale.toInt( p_text, &ok );
+			}
+			else if constexpr ( std::is_same_v<T, float> )
+			{
+				value = p_locale.toFloat( p_text, &ok );
+			}
+			else
+			{
+				value = p_locale.toDouble( p_text, &ok );
+			}
+			return ok ? std::optional<T>( value ) : std::nullopt;
+		}
+	} // namespace
+
 	void centerWidget( QWidget & p_widget, const QRect & p_rect )
 	{
 		const int x = ( p_rect.width() - p_widget.width() ) / 2;
@@ -74,6 +100,58 @@ namespace VTX::UI::QT::Helper
 		{
 			App::ACTION().execute<App::Action::IO::Open>( p_path );
 		}
+	}
+
+	QString toQString( const App::System::PropertyValue & p_value )
+	{
+		return std::visit(
+			[]( const auto & p_typedValue ) -> QString
+			{
+				using Value = std::remove_cvref_t<decltype( p_typedValue )>;
+
+				if constexpr ( std::is_same_v<Value, std::string> )
+				{
+					return QString::fromStdString( p_typedValue );
+				}
+				else if constexpr ( std::is_floating_point_v<Value> )
+				{
+					return formatNumber( p_typedValue, 'g', std::numeric_limits<Value>::digits10 );
+				}
+				else
+				{
+					return formatNumber( p_typedValue );
+				}
+			},
+			p_value
+		);
+	}
+
+	std::optional<App::System::PropertyValue> toPropertyValue(
+		const QString &					   p_text,
+		const App::System::PropertyValue & p_reference
+	)
+	{
+		return std::visit(
+			[ &p_text ]( const auto & p_typedValue ) -> std::optional<App::System::PropertyValue>
+			{
+				using Value = std::remove_cvref_t<decltype( p_typedValue )>;
+
+				if constexpr ( std::is_same_v<Value, std::string> )
+				{
+					return App::System::PropertyValue( p_text.toStdString() );
+				}
+				else
+				{
+					std::optional<Value> value = parseNumber<Value>( p_text, QLocale() );
+					if ( not value )
+					{
+						value = parseNumber<Value>( p_text, QLocale::c() );
+					}
+					return value ? std::optional<App::System::PropertyValue>( *value ) : std::nullopt;
+				}
+			},
+			p_reference
+		);
 	}
 
 	QPushButton * makeActionButton( QAction & p_action, QWidget * const p_parent )
