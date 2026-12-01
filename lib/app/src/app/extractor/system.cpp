@@ -137,6 +137,24 @@ namespace VTX::App::Extractor
 				pendingData.atomGrid
 			);
 		}
+		else if ( pendingData.entity )
+		{
+			std::optional<std::vector<Index>> atomOriginalIndexes;
+			THREAD().synchronize(
+				[ entity = *pendingData.entity, &atomOriginalIndexes ]()
+				{
+					if ( const auto * const topology = REG().try_get<Core::Struct::Topology>( entity ) )
+					{
+						atomOriginalIndexes = topology->atomOriginalIndexes;
+					}
+				}
+			);
+
+			if ( atomOriginalIndexes )
+			{
+				pendingData.reader->setAtomOriginalIndexes( std::move( *atomOriginalIndexes ) );
+			}
+		}
 
 		if ( p_stopToken.stop_requested() )
 		{

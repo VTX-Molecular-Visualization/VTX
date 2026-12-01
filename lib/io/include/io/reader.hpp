@@ -40,11 +40,13 @@ namespace VTX::IO
 		 * @brief Read topology and metadata.
 		 */
 		void get( const VTX::Core::ChemDB::Category::Dictionary &, VTX::Core::Struct::Topology &, Metadata & );
-		void get( const VTX::Core::ChemDB::Category::Dictionary &,
-				  VTX::Core::Struct::Topology &,
-				  Metadata &,
-				  VTX::Util::Math::AABB &,
-				  VTX::Util::Math::Grid<Index> & );
+		void get(
+			const VTX::Core::ChemDB::Category::Dictionary &,
+			VTX::Core::Struct::Topology &,
+			Metadata &,
+			VTX::Util::Math::AABB &,
+			VTX::Util::Math::Grid<Index> &
+		);
 
 		/**
 		 * @brief Read position-related data.
@@ -57,6 +59,11 @@ namespace VTX::IO
 		void releaseTopologyData();
 
 		/**
+		 * @brief Set index mapping.
+		 */
+		void setAtomOriginalIndexes( std::vector<Index> );
+
+		/**
 		 * @brief Stop token.
 		 */
 		void set( const StopToken & ) noexcept;
@@ -65,9 +72,7 @@ namespace VTX::IO
 		struct Impl;
 
 		struct Del
-		{
-			void operator()( Impl * ) noexcept;
-		};
+		{ void operator()( Impl * ) noexcept; };
 
 		std::unique_ptr<Impl, Del> _impl = nullptr;
 	};

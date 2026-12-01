@@ -335,6 +335,26 @@ namespace VTX::IO
 			_hasSecondaryStructureData = false;
 		}
 
+		void setAtomOriginalIndexes( std::vector<Index> p_atomOriginalIndexes )
+		{
+			const size_t atomCount = _currentFrame.size();
+			if ( p_atomOriginalIndexes.size() != atomCount )
+			{
+				throw IOException(
+					"Atom count mismatch between trajectory ({}) and system ({})",
+					atomCount,
+					p_atomOriginalIndexes.size()
+				);
+			}
+
+			_atomOriginalIndexes = std::move( p_atomOriginalIndexes );
+
+			if ( not _firstFrame.empty() )
+			{
+				_remapFirstFrame();
+			}
+		}
+
 	  private:
 		void _init()
 		{
@@ -592,21 +612,24 @@ namespace VTX::IO
 			}
 
 			_fillBonds( topology, oldAtomToNewAtom );
-			{
-				Frame remappedFirstFrame;
-				remappedFirstFrame.resize( _atomOriginalIndexes.size() );
-				for ( Index atomIndex = 0; atomIndex < static_cast<Index>( _atomOriginalIndexes.size() ); ++atomIndex )
-				{
-					remappedFirstFrame[ atomIndex ] = _firstFrame[ _atomOriginalIndexes[ atomIndex ] ];
-				}
-				_firstFrame = std::move( remappedFirstFrame );
-			}
+			_remapFirstFrame();
 			_computeSpatialData( _firstFrame, p_aabb, p_atomGrid );
 			_recomputeMissingData( topology, _firstFrame, p_atomGrid );
 			p_topology = std::move( topology );
 			// Keep track of original atom indexes for trajectory remapping.
 			p_topology.atomOriginalIndexes	   = _atomOriginalIndexes;
 			p_topology.atomIndexesFromOriginal = std::move( oldAtomToNewAtom );
+		}
+
+		void _remapFirstFrame()
+		{
+			Frame remappedFirstFrame;
+			remappedFirstFrame.resize( _atomOriginalIndexes.size() );
+			for ( Index atomIndex = 0; atomIndex < static_cast<Index>( _atomOriginalIndexes.size() ); ++atomIndex )
+			{
+				remappedFirstFrame[ atomIndex ] = _firstFrame[ _atomOriginalIndexes[ atomIndex ] ];
+			}
+			_firstFrame = std::move( remappedFirstFrame );
 		}
 
 		static void _fillArtificialResidue( const Index p_targetResidueIndex, Topology & p_topology )
@@ -819,6 +842,9 @@ namespace VTX::IO
 	void SystemReader::get( Frame & p_f, const FrameIndex p_i ) { _impl->get( p_i, p_f ); }
 
 	void SystemReader::releaseTopologyData() { _impl->releaseTopologyData(); }
+
+	void SystemReader::setAtomOriginalIndexes( std::vector<Index> p_atomOriginalIndexes )
+	{ _impl->setAtomOriginalIndexes( std::move( p_atomOriginalIndexes ) ); }
 
 	void SystemReader::set( const StopToken & p_ ) noexcept { _impl->set( p_ ); }
 
