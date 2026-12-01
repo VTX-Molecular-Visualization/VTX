@@ -26,7 +26,6 @@ namespace VTX::Core::Struct
 		RESIDUE,
 		ATOM,
 		BOND
-
 	};
 	/**
 	 * @brief Element index ranges.
@@ -105,6 +104,10 @@ namespace VTX::Core::Struct
 		 * @brief Mapping from current atom index to original source atom index after retopology.
 		 */
 		std::optional<std::vector<Index>> atomOriginalIndexes;
+		/**
+		 * @brief Mapping from original source atom index to current atom index after retopology.
+		 */
+		std::optional<std::vector<Index>> atomIndexesFromOriginal;
 		/**
 		 * @brief Two consecutive atom indexes in this vector represent a bond.
 		 */
@@ -241,6 +244,15 @@ namespace VTX::Core::Struct
 				return std::nullopt;
 			}
 			return ( *atomOriginalIndexes )[ p_atomIndex ];
+		}
+
+		Index getAtomIndexFromOriginal( const Index p_originalAtomIndex ) const noexcept
+		{
+			if ( not atomIndexesFromOriginal )
+			{
+				return p_originalAtomIndex;
+			}
+			return ( *atomIndexesFromOriginal )[ p_originalAtomIndex ];
 		}
 
 		Index getAtomResidueIndex( const Index p_atomIndex ) const noexcept

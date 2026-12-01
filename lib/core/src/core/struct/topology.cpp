@@ -41,6 +41,7 @@ namespace VTX::Core::Struct
 		atomResidueIndexes.resize( p_count, INVALID_INDEX );
 		atomNames.resize( p_count );
 		atomOriginalIndexes.reset();
+		atomIndexesFromOriginal.reset();
 	}
 
 	void Topology::initBonds( const Index p_count )
@@ -79,6 +80,10 @@ namespace VTX::Core::Struct
 		if ( p_sys.atomOriginalIndexes )
 		{
 			out += sizeof( Index ) * p_sys.atomOriginalIndexes->size();
+		}
+		if ( p_sys.atomIndexesFromOriginal )
+		{
+			out += sizeof( Index ) * p_sys.atomIndexesFromOriginal->size();
 		}
 		out += sizeof( ChemDB::Bond::ORDER ) * p_sys.bondOrders.size();
 		out += sizeof( Index ) * p_sys.bondPairAtomIndexes.size();

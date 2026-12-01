@@ -605,7 +605,8 @@ namespace VTX::IO
 			_recomputeMissingData( topology, _firstFrame, p_atomGrid );
 			p_topology = std::move( topology );
 			// Keep track of original atom indexes for trajectory remapping.
-			p_topology.atomOriginalIndexes = _atomOriginalIndexes;
+			p_topology.atomOriginalIndexes	   = _atomOriginalIndexes;
+			p_topology.atomIndexesFromOriginal = std::move( oldAtomToNewAtom );
 		}
 
 		static void _fillArtificialResidue( const Index p_targetResidueIndex, Topology & p_topology )
