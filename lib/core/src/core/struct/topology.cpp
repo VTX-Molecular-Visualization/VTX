@@ -85,11 +85,11 @@ namespace VTX::Core::Struct
 		}
 		if ( p_sys.atomIndexesFromOriginal )
 		{
-			out += dynamicMemoryUsage( *p_sys.atomIndexesFromOriginal;
+			out += dynamicMemoryUsage( *p_sys.atomIndexesFromOriginal );
 		}
 		if ( p_sys.residueIndexesFromOriginal )
 		{
-			out += dynamicMemoryUsage( *p_sys.residueIndexesFromOriginal);
+			out += dynamicMemoryUsage( *p_sys.residueIndexesFromOriginal );
 		}
 
 		return out;
