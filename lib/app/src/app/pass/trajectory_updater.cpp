@@ -249,7 +249,21 @@ namespace VTX::App::Pass
 				{
 					if ( not availableFrames.contains( nextStep ) )
 					{
-						if ( mode == Trajectory::TRAJECTORY_BUFFER_MODE::CIRCULAR )
+						if ( loader.thread->hasFailed() )
+						{
+							VTX_WARNING( "Trajectory frame {} is unavailable, playback paused", nextStep );
+							REG().patch<Trajectory::Player>(
+								entity,
+								[]( Trajectory::Player & p_player )
+								{
+									p_player.player.jumpTo( p_player.currentFrameIndex );
+									p_player.requestedFrameIndex = p_player.currentFrameIndex;
+									p_player.frameElapsedTime	 = 0;
+									p_player.paused				 = true;
+								}
+							);
+						}
+						else if ( mode == Trajectory::TRAJECTORY_BUFFER_MODE::CIRCULAR )
 						{
 							requestFrameWindow( loader, trajectory, player, nextStep );
 						}
