@@ -25,29 +25,6 @@ namespace VTX::Tool::Mdprep::ui::form_advanced
 	using namespace VTX::UI::QT::Util;
 	using namespace VTX::Tool::Mdprep::Gateway;
 
-	namespace
-	{
-		/*
-		QDoubleSpinBox * addDoubleTextbox( QFormLayout *  p_dest,
-										   const char *	  p_label,
-										   const char *	  p_tooltip,
-										   const double & p_defaultValue,
-										   const double & p_step,
-										   const double & p_min,
-										   const double & p_max,
-										   const int &	  p_precision )
-		{
-			QDoubleSpinBox * out = VTX::UI::QT::Helper::makeQObject<QDoubleSpinBox>( p_dest->parentWidget() );
-			out->setDecimals( p_precision );
-			out->setSingleStep( p_step );
-			out->setRange( p_min, p_max );
-			out->setValue( p_defaultValue ); // set default here
-			// p_dest->addRow( VTX::UI::QT::Util::createLabelWithHelpTooltip( p_label, p_tooltip ), out );
-			return out;
-		}
-		*/
-	} // namespace
-
 	FormAdvanced::FormAdvanced(
 		QWidget *					 p_container,
 		SpecificFieldsPlacerCallback p_specificFieldGenerator,
