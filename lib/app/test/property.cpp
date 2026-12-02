@@ -30,6 +30,8 @@ TEST_CASE( "VTX_APP - Property - Default names", "[property]" )
 	CHECK( getDefaultNames( { "/charge_2", "/a/charge", "/b/charge" } ) == Names { "charge_2", "charge", "charge_3" } );
 	CHECK( getDefaultNames( { "/a~1b" } ) == Names { "a/b" } );
 	CHECK( getDefaultNames( { "", "" } ) == Names { "property", "property_2" } );
+	CHECK( getDefaultNames( { "/charge", "/ charge " } ) == Names { "charge", "charge_2" } );
+	CHECK( getDefaultNames( { "/ " } ) == Names { "property" } );
 }
 
 TEST_CASE( "VTX_APP - Property - Detect type", "[property]" )

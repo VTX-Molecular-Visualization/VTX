@@ -50,7 +50,7 @@ namespace VTX::App::Helper::Property
 
 		for ( const Util::Json::FieldPath & path : p_paths )
 		{
-			const std::string key = Util::Json::getLastKey( path );
+			const std::string key = Util::String::trim( Util::Json::getLastKey( path ) );
 			names.push_back( Util::String::generateUniqueName( key.empty() ? "property" : key, exists ) );
 		}
 

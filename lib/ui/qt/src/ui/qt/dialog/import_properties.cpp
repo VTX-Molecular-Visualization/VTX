@@ -17,6 +17,7 @@
 #include <optional>
 #include <util/action_manager.hpp>
 #include <util/logger.hpp>
+#include <util/string.hpp>
 
 namespace VTX::UI::QT::Dialog
 {
@@ -324,7 +325,7 @@ namespace VTX::UI::QT::Dialog
 				continue;
 			}
 
-			const std::string name = entry.item->text( COLUMN_NAME ).trimmed().toStdString();
+			const std::string name = Util::String::trim( entry.item->text( COLUMN_NAME ).toStdString() );
 			if ( name.empty() )
 			{
 				VTX_ERROR( "Property from {} has no name, skipped", Util::Json::toString( entry.fieldPath ) );

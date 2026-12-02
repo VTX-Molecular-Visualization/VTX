@@ -303,6 +303,13 @@ namespace VTX::IO
 			// Retopologized.
 			if ( not _atomOriginalIndexes.empty() )
 			{
+				if ( pos.size() != _atomOriginalIndexes.size() )
+				{
+					throw IOException(
+						"Frame {} has {} atoms, {} expected", p_frameIndex, pos.size(), _atomOriginalIndexes.size()
+					);
+				}
+
 				for ( size_t i = 0; i < pos.size(); ++i )
 				{
 					const Index sourceAtomIndex = _atomOriginalIndexes[ i ];

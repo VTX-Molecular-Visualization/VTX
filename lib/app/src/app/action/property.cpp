@@ -24,6 +24,14 @@ namespace VTX::App::Action::Property
 		}
 		const std::vector<std::string> names = Helper::Property::getDefaultNames( fieldPaths );
 
+		struct PendingProperty
+		{
+			Core::Struct::E_SYSTEM_ITEM scope;
+			App::System::PropertyValues values;
+		};
+		std::vector<PendingProperty> pendingProperties;
+		pendingProperties.reserve( fieldPaths.size() );
+
 		for ( size_t i = 0; i < fieldPaths.size(); ++i )
 		{
 			const std::string &				  path		 = p_paths[ i ];
@@ -56,11 +64,15 @@ namespace VTX::App::Action::Property
 				);
 			}
 
+			pendingProperties.push_back(
+				PendingProperty { scope, Helper::Property::readValues( document, fieldPath, *type ) }
+			);
+		}
+
+		for ( size_t i = 0; i < pendingProperties.size(); ++i )
+		{
 			Set().execute(
-				p_system,
-				names[ i ],
-				scope,
-				Helper::Property::readValues( document, fieldPath, *type )
+				p_system, names[ i ], pendingProperties[ i ].scope, std::move( pendingProperties[ i ].values )
 			);
 		}
 	}

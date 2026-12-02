@@ -62,6 +62,7 @@ namespace VTX::UI::QT::Widget
 
 		auto * const groupBox = Helper::makeQObject<QGroupBox>( p_title, this );
 		auto * const layout	  = Helper::makeQObject<QFormLayout>( groupBox );
+		layout->setRowWrapPolicy( QFormLayout::WrapAllRows );
 
 		for ( const auto & [ propertyName, value ] : values )
 		{
