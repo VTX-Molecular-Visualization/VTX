@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/action/color.hpp"
+#include "app/action/property.hpp"
 #include "app/action/representation.hpp"
 #include "app/action/selection.hpp"
 #include "app/action/visibility.hpp"
@@ -298,6 +299,44 @@ namespace VTX::App::PythonBinding::Topology
 				{ setRepresentation( p_getTarget( p_object ), p_preset ); },
 				"Apply a representation preset.",
 				py::arg( "preset" )
+			);
+
+		return p_class;
+	}
+
+	/**
+	 * @brief Bind custom properties of atoms and residues.
+	 */
+	template<SystemItem ITEM, typename T>
+	pybind11::class_<T> bindProperties( pybind11::class_<T> p_class )
+	{
+		namespace py = pybind11;
+
+		p_class
+			.def_property_readonly(
+				"properties",
+				synchronized( []( const T & p_object )
+							  { return getProperties( p_object.entity, ITEM, p_object.index ); } ),
+				"Custom properties, by name."
+			)
+			.def(
+				"getProperty",
+				synchronized( []( const T & p_object, const std::string & p_name )
+							  { return getProperty( p_object.entity, ITEM, p_object.index, p_name ); } ),
+				"Return a custom property value. Raises KeyError if it does not exist.",
+				py::arg( "name" )
+			)
+			.def(
+				"setProperty",
+				[]( const T & p_object, const std::string & p_name, const App::System::PropertyValue & p_value )
+				{
+					executeSystemAction<App::Action::Property::SetValue>(
+						p_object.entity, ITEM, p_object.index, p_name, p_value
+					);
+				},
+				"Set a custom property value. The value is converted to the property type.",
+				py::arg( "name" ),
+				py::arg( "value" )
 			);
 
 		return p_class;

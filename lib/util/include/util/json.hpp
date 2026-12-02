@@ -10,7 +10,9 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
+#include <vector>
 
 namespace VTX::Util::Json
 {
@@ -18,6 +20,30 @@ namespace VTX::Util::Json
 	 * @brief JSon document.
 	 */
 	using Document = nlohmann::ordered_json;
+
+	/**
+	 * @brief JSon field path.
+	 */
+	struct FieldPath
+	{
+		Document::json_pointer	   pointer;
+		std::optional<std::string> key;
+	};
+
+	/**
+	 * @brief JSon field results.
+	 */
+	struct FieldAnalysis
+	{
+		bool allNumbers	 = true;
+		bool allIntegers = true;
+		bool allStrings	 = true;
+	};
+
+	/**
+	 * @brief JSon wildcard.
+	 */
+	constexpr std::string_view WILDCARD = "*";
 
 	/**
 	 * @brief Read a JSon document from a file.
@@ -28,12 +54,69 @@ namespace VTX::Util::Json
 	 * @brief Write a JSon document to a file.
 	 */
 	void write( const FilePath & p_path, const Document & p_document, const int p_indent = 4 );
+
+	/**
+	 * @brief Check if a JSon document is an array of values.
+	 */
+	bool isValueArray( const Document & );
+
+	/**
+	 * @brief Check if a JSon document is an array of objects.
+	 */
+	bool isObjectArray( const Document & );
+
+	/**
+	 * @brief Get the fields of a JSon object.
+	 */
+	std::vector<std::string> getObjectFields( const Document & );
+
+	/**
+	 * @brief Check if a JSon document is an array of objects with a specific field.
+	 */
+	bool isValueField( const Document &, const std::string & );
+
+	/**
+	 * @brief Parse a JSon field path.
+	 */
+	FieldPath parseFieldPath( std::string_view );
+
+	/**
+	 * @brief Convert a JSon field path to a string.
+	 */
+	std::string toString( const FieldPath & );
+
+	/**
+	 * @brief Get the last key of a JSon field path.
+	 */
+	std::string getLastKey( const FieldPath & );
+
+	/**
+	 * @brief Resolve a JSon field path to a JSon document.
+	 */
+	const Document & resolve( const Document &, const FieldPath & );
+
+	/**
+	 * @brief Get the value of a JSon field in a JSon array.
+	 */
+	const Document * getFieldValue( const Document &, const std::optional<std::string> & );
+
+	/**
+	 * @brief Analyze a JSon field in a JSon array.
+	 */
+	FieldAnalysis analyzeField( const Document &, const FieldPath & );
+
+	/**
+	 * @brief Read a JSon field from a JSon document.
+	 */
+	template<typename T>
+	std::vector<T> readField( const Document &, const FieldPath & );
 } // namespace VTX::Util::Json
 
 namespace nlohmann
 { /**
    * @brief JSon serializer for std::optionnal.
    */
+
 	template<typename T>
 	struct adl_serializer<std::optional<T>>
 	{
@@ -212,7 +295,7 @@ namespace nlohmann
 		template<typename BasicJsonType>
 		static E _cast( const BasicJsonType & p_json )
 		{
-			const std::string	   name	 = p_json.template get<std::string>();
+			const std::string	   name		= p_json.template get<std::string>();
 			const std::optional<E> value	= magic_enum::enum_cast<E>( name );
 			bool				   sentinel = false;
 			if constexpr ( requires { E::COUNT; } )

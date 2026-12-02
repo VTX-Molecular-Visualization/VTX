@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <exception>
 #include <filesystem>
+#include <io/file_format.hpp>
 #include <optional>
 #include <renderer/color.hpp>
 #include <renderer/graphics_config.hpp>
@@ -276,7 +277,7 @@ namespace VTX::App::Action::Preset
 			std::vector<FilePath> files;
 			for ( const std::filesystem::directory_entry & entry : std::filesystem::directory_iterator( p_directory ) )
 			{
-				if ( entry.is_regular_file() && entry.path().extension() == ".json" )
+				if ( entry.is_regular_file() && VTX::IO::isPresetFileFormat( entry.path() ) )
 				{
 					files.push_back( entry.path() );
 				}

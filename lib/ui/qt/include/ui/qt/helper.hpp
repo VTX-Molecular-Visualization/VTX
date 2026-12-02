@@ -6,8 +6,10 @@
 #include <QObject>
 #include <QString>
 #include <QtGlobal>
+#include <app/system/property.hpp>
 #include <concepts>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <type_traits>
@@ -37,9 +39,9 @@ namespace VTX::UI::QT::Helper
 	void duplicateScript( const FilePath & );
 
 	/**
-	 * @brief Create a push button from custom action.
+	 * @brief Handle different file types.
 	 */
-	QPushButton * makeActionButton( QAction &, QWidget * );
+	void openFile( const FilePath & );
 
 	/**
 	 * @brief Format number with current locale.
@@ -66,6 +68,21 @@ namespace VTX::UI::QT::Helper
 			return QLocale().toString( static_cast<qulonglong>( p_value ) );
 		}
 	}
+
+	/**
+	 * @brief Convert a property value to a QString.
+	 */
+	QString toQString( const App::System::PropertyValue & );
+
+	/**
+	 * @brief Convert a QString to a property value.
+	 */
+	std::optional<App::System::PropertyValue> toPropertyValue( const QString &, const App::System::PropertyValue & );
+
+	/**
+	 * @brief Create a push button from custom action.
+	 */
+	QPushButton * makeActionButton( QAction &, QWidget * );
 
 	/**
 	 * @brief QObject factory, returning a non-owning pointer.

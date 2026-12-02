@@ -17,7 +17,6 @@
 
 namespace VTX::UI::QT::Dialog
 {
-	class TrajectoryAssociation;
 	class Progress;
 } // namespace VTX::UI::QT::Dialog
 

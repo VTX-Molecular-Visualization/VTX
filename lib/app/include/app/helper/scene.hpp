@@ -2,10 +2,18 @@
 
 #include "app/ecs.hpp"
 #include <optional>
+#include <string>
 #include <util/uid.hpp>
+
+namespace VTX::IO
+{
+	struct Metadata;
+} // namespace VTX::IO
 
 namespace VTX::App::Helper::Scene
 {
+	std::string getSystemName( const IO::Metadata & );
+
 	/**
 	 * @brief Retrieve a system with the corresponding name. Initially meant to be used for scripting purposes.
 	 */

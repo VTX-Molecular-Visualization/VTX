@@ -1,13 +1,17 @@
 #pragma once
 
 #include "ui/qt/widget/transform.hpp"
+#include <QLineEdit>
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <app/ecs.hpp>
+#include <core/struct/topology.hpp>
+#include <string>
 #include <util/event_hub.hpp>
+#include <vector>
 
 namespace VTX::UI::QT::Widget
 {
@@ -48,6 +52,20 @@ namespace VTX::UI::QT::Widget
 		 */
 		std::vector<Entity> _entities;
 
+		struct PropertyField
+		{
+			QPointer<QLineEdit>			edit;
+			Core::Struct::E_SYSTEM_ITEM scope;
+			Index						index;
+			std::string					name;
+		};
+
+		Entity					   _propertySystem = InvalidEntity;
+		std::vector<PropertyField> _propertyFields;
+
+		void _addPropertyGroup( const QString &, Entity, Core::Struct::E_SYSTEM_ITEM, Index );
+		void _propertyUpdated( Registry &, Entity );
+
 		/**
 		 * @brief Transform updated.
 		 */
@@ -63,5 +81,6 @@ namespace VTX::UI::QT::Widget
 		 */
 		VTX::Util::EventHub::ScopedConnection _connTransformChanged;
 		VTX::Util::EventHub::ScopedConnection _connMetadataChanged;
+		VTX::Util::EventHub::ScopedConnection _connPropertyChanged;
 	};
 } // namespace VTX::UI::QT::Widget

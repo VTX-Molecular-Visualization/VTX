@@ -3,6 +3,7 @@
 #include "types.hpp"
 #include <algorithm>
 #include <charconv>
+#include <functional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -122,7 +123,7 @@ namespace VTX::Util::String
 	[[nodiscard]] std::string floatToStr( float p_value, int p_nbDecimals );
 
 	/**
-	 * Convert a string to an unsigned integer.
+	 * Convert a string to a number.
 	 */
 	template<typename T>
 	[[nodiscard]] T strToNumber( const std::string & p_str )
@@ -174,13 +175,19 @@ namespace VTX::Util::String
 	 * @brief Data needed to fmt::format.
 	 */
 	struct FormattedDuration
-	{
-		float durationInMs {};
-	};
+	{ float durationInMs {}; };
 
 	/**
 	 * Convert a duration to a string.
 	 */
 	[[nodiscard]] std::string durationToStr( float p_durationInMS );
+
+	/**
+	 * •@brief Generate a unique name adding an incrementing suffix.
+	 */
+	[[nodiscard]] std::string generateUniqueName(
+		std::string_view								p_name,
+		const std::function<bool( std::string_view )> & p_exists
+	);
 
 } // namespace VTX::Util::String

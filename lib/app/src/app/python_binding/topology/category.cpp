@@ -30,18 +30,21 @@ namespace VTX::App::PythonBinding::Topology
 
 	void bindCategory( pybind11::module_ & p_module )
 	{
-		bindIdentity(
-			bindState<SystemItem::CATEGORY>( bindStyle(
-				py::class_<Category>(
-					p_module,
-					"Category",
-					"Handle to a residue category of a system (polymer, ligand, water...).",
-					py::module_local()
-				),
-				[]( const Category & p_category )
-				{ return Target { p_category.entity, SystemItem::CATEGORY, RangeList( p_category.index ) }; }
-			) )
-		)
+		py::class_<Category> binding(
+			p_module,
+			"Category",
+			"Handle to a residue category of a system (polymer, ligand, water...).",
+			py::module_local()
+		);
+		bindStyle(
+			binding,
+			[]( const Category & p_category )
+			{ return Target { p_category.entity, SystemItem::CATEGORY, RangeList( p_category.index ) }; }
+		);
+		bindState<SystemItem::CATEGORY>( binding );
+		bindIdentity( binding );
+
+		binding
 			.def_property_readonly(
 				"index", []( const Category & p_category ) { return p_category.index; }, "Index in the system."
 			)

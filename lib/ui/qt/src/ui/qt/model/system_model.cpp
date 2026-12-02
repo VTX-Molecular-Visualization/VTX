@@ -4,6 +4,7 @@
 #include "ui/qt/style/icons.hpp"
 #include "ui/qt/style/style_manager.hpp"
 #include <algorithm>
+#include <app/helper/scene.hpp>
 #include <app/helper/system.hpp>
 #include <io/reader.hpp>
 #include <iterator>
@@ -110,12 +111,9 @@ namespace VTX::UI::QT::Model
 			{
 			case E_SYSTEM_ITEM::SYSTEM:
 			{
-				const auto &  metadata	 = App::REG().get<IO::Metadata>( _system );
-				QString		  systemName = ( metadata.pdbIDCode == IO::PDB_ID_CODE_DEFAULT )
-											   ? QString::fromStdString( metadata.path.stem().string() )
-											   : QString::fromStdString( metadata.pdbIDCode );
-
-				return systemName;
+				return QString::fromStdString(
+					App::Helper::Scene::getSystemName( App::REG().get<IO::Metadata>( _system ) )
+				);
 			}
 			case E_SYSTEM_ITEM::CHAIN:
 			{

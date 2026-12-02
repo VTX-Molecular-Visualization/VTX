@@ -3,6 +3,7 @@
 #include "ui/qt/application.hpp"
 #include "ui/qt/resources.hpp"
 #include "ui/qt/style/codepoint_icon_engine.hpp"
+#include <QColor>
 #include <QFontDatabase>
 #include <QPalette>
 #include <app/tool/base_tool.hpp>
@@ -17,7 +18,6 @@ namespace VTX::UI::QT::Style
 	 */
 	enum struct E_THEME : uint8_t
 	{
-
 		SYSTEM,
 		LIGHT,
 		DARK,
@@ -84,7 +84,19 @@ namespace VTX::UI::QT::Style
 		 */
 		QIcon iconFromCodepoint( Codepoint );
 
+		/**
+		 * @brief Get the list of bundled fonts.
+		 */
 		const QStringList & getBundledFonts() const { return _bundledFonts; }
+
+		/**
+		 * @brief Get custom colors.
+		 */
+		QColor getErrorColor() const;
+		QColor getWarningColor() const;
+		QColor getDebugColor() const;
+		QColor getPythonInputColor() const;
+		QColor getPythonOutputColor() const;
 
 		/**
 		 * @brief Get the available fonts.
@@ -102,6 +114,14 @@ namespace VTX::UI::QT::Style
 		 */
 		std::array<QPalette, toUnderlying( E_THEME::COUNT )> _themePalettes;
 
+		/**
+		 * @brief Shipped fonts.
+		 */
 		QStringList _bundledFonts;
+
+		/**
+		 * @brief Check if the current theme is dark based on window lightness.
+		 */
+		bool _isDarkTheme() const;
 	};
 } // namespace VTX::UI::QT::Style

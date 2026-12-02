@@ -32,13 +32,15 @@ endif()
 
 # Tests.
 if(VTX_BUILD_TESTS)
-	file(GLOB_RECURSE TESTS "${CMAKE_CURRENT_LIST_DIR}/../test/*")
+	file(GLOB_RECURSE TESTS "${CMAKE_CURRENT_LIST_DIR}/../test/*.cpp")
 	add_executable(vtx_util_test ${TESTS})
 	set_property(TARGET vtx_util_test PROPERTY FOLDER "test")
 	vtx_configure_target(vtx_util_test NO_LINTER)
 
 	target_link_libraries(vtx_util_test PRIVATE vtx_util::vtx_util)
 	target_link_libraries(vtx_util_test PRIVATE Catch2::Catch2WithMain)
+
+	vtx_copy_directory(vtx_util_test "${CMAKE_CURRENT_LIST_DIR}/../test/data" "$<TARGET_FILE_DIR:vtx_util_test>/data")
 
 	include(CTest)
 	include(Catch)
