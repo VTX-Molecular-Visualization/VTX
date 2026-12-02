@@ -3,6 +3,7 @@
 #include "ui/qt/dialog/base_dialog.hpp"
 #include <QComboBox>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPointer>
 #include <QPushButton>
 #include <QTreeWidget>
@@ -36,6 +37,7 @@ namespace VTX::UI::QT::Dialog
 			size_t					  size = 0;
 			App::System::E_VALUE_TYPE type = App::System::E_VALUE_TYPE::STRING;
 			QPointer<QComboBox>		  cbScope;
+			QPointer<QLineEdit>		  editName;
 			bool					  enabled = false;
 		};
 
@@ -82,12 +84,7 @@ namespace VTX::UI::QT::Dialog
 		/**
 		 * @brief Add an entry for given JSON source.
 		 */
-		bool _addEntry(
-			QTreeWidgetItem *,
-			const QString &,
-			const Util::Json::Document &,
-			Util::Json::FieldPath
-		);
+		bool _addEntry( QTreeWidgetItem *, const QString &, const Util::Json::Document &, Util::Json::FieldPath );
 
 		/**
 		 * @brief Update all entries.
@@ -98,6 +95,11 @@ namespace VTX::UI::QT::Dialog
 		 * @brief Update the import button state.
 		 */
 		void _updateImportButton();
+
+		/**
+		 * @brief Indicate if an import will override existing properties.
+		 */
+		void _updateStatus();
 
 		/**
 		 * @brief Run.

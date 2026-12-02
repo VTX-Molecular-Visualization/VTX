@@ -132,4 +132,16 @@ namespace VTX::App::Helper::Property
 
 		return getValue( it->second, p_index );
 	}
+
+	bool hasProperty( const Entity p_system, const Core::Struct::E_SYSTEM_ITEM p_scope, const std::string_view p_name )
+	{
+		const auto * const property = REG().try_get<App::System::Property>( p_system );
+		if ( property == nullptr )
+		{
+			return false;
+		}
+
+		const auto & properties = p_scope == Core::Struct::E_SYSTEM_ITEM::ATOM ? property->atoms : property->residues;
+		return properties.contains( std::string( p_name ) );
+	}
 } // namespace VTX::App::Helper::Property

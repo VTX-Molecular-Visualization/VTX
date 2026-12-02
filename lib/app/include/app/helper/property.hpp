@@ -40,9 +40,17 @@ namespace VTX::App::Helper::Property
 	App::System::PropertyValue getValue( const App::System::PropertyValues &, size_t );
 
 	/**
-	 * @brief Gets a map of property names to values for a given system and scope.
+	 * @brief Gets a map of property names to values.
 	 */
 	std::map<std::string, App::System::PropertyValue> getValues( Entity, Core::Struct::E_SYSTEM_ITEM, Index );
 
+	/**
+	 * @briel Get the value of a property.
+	 */
 	std::optional<App::System::PropertyValue> getValue( Entity, Core::Struct::E_SYSTEM_ITEM, Index, std::string_view );
+
+	/**
+	 * @brief Checks if a property exists.
+	 */
+	bool hasProperty( Entity, Core::Struct::E_SYSTEM_ITEM, std::string_view );
 } // namespace VTX::App::Helper::Property

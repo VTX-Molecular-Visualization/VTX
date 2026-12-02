@@ -1,8 +1,12 @@
 #include "ui/qt/dialog/import_properties.hpp"
 #include "ui/qt/helper.hpp"
+#include "ui/qt/services.hpp"
+#include "ui/qt/style/style_manager.hpp"
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QLineEdit>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
 #include <QVariant>
 #include <algorithm>
@@ -15,6 +19,8 @@
 #include <io/metadata.hpp>
 #include <magic_enum/magic_enum.hpp>
 #include <optional>
+#include <string>
+#include <vector>
 #include <util/action_manager.hpp>
 
 namespace VTX::UI::QT::Dialog
@@ -25,7 +31,8 @@ namespace VTX::UI::QT::Dialog
 
 		constexpr int COLUMN_KEY   = 0;
 		constexpr int COLUMN_SCOPE = 2;
-		constexpr int COLUMN_NAME  = 3;
+		constexpr int COLUMN_NAME	= 3;
+		constexpr int COLUMN_STATUS = 4;
 
 		// Type to QString.
 		QString typeName( const App::System::E_VALUE_TYPE p_type )
@@ -82,9 +89,13 @@ namespace VTX::UI::QT::Dialog
 		layoutSystem->addWidget( _labelCounts.data() );
 
 		_tree = Helper::makeQObject<QTreeWidget>( this );
-		_tree->setHeaderLabels( { "Key", "Content", "Scope", "Name" } );
+		_tree->setHeaderLabels( { "Key", "Content", "Scope", "Name", "Status" } );
 		_tree->setEditTriggers( QAbstractItemView::NoEditTriggers );
-		_tree->header()->setSectionResizeMode( QHeaderView::ResizeToContents );
+		QHeaderView * const header = _tree->header();
+		header->setStretchLastSection( false );
+		header->setSectionResizeMode( QHeaderView::ResizeToContents );
+		header->setSectionResizeMode( COLUMN_SCOPE, QHeaderView::Fixed );
+		header->setSectionResizeMode( COLUMN_NAME, QHeaderView::Stretch );
 		layout->addWidget( _tree.data() );
 
 		auto * const buttonBox = Helper::makeQObject<QDialogButtonBox>(
@@ -120,7 +131,8 @@ namespace VTX::UI::QT::Dialog
 		const std::vector<std::string> names = PropertyHelper::getNames( fieldPaths );
 		for ( size_t i = 0; i < _entries.size(); ++i )
 		{
-			_entries[ i ].item->setText( COLUMN_NAME, QString::fromStdString( names[ i ] ) );
+			const QSignalBlocker blocker( _entries[ i ].editName );
+			_entries[ i ].editName->setText( QString::fromStdString( names[ i ] ) );
 		}
 
 		_refresh();
@@ -129,18 +141,14 @@ namespace VTX::UI::QT::Dialog
 		connect( buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject );
 		connect( this, &QDialog::accepted, this, [ this ]() { _import(); } );
 		connect( _cbSystem.data(), &QComboBox::currentIndexChanged, this, [ this ]() { _refresh(); } );
-		connect( _tree.data(), &QTreeWidget::itemChanged, this, [ this ]() { _updateImportButton(); } );
 		connect(
 			_tree.data(),
-			&QTreeWidget::itemDoubleClicked,
+			&QTreeWidget::itemChanged,
 			this,
-			[ this ]( QTreeWidgetItem * const p_item, const int p_column )
+			[ this ]()
 			{
-				if ( p_column == COLUMN_NAME && p_item->flags().testFlag( Qt::ItemIsEditable )
-					 && not p_item->isDisabled() )
-				{
-					_tree->editItem( p_item, COLUMN_NAME );
-				}
+				_updateImportButton();
+				_updateStatus();
 			}
 		);
 	}
@@ -178,6 +186,7 @@ namespace VTX::UI::QT::Dialog
 					auto * const fieldItem = new QTreeWidgetItem( item, { QString::fromStdString( field ), "nested" } );
 					fieldItem->setDisabled( true );
 					fieldItem->setToolTip( COLUMN_KEY, "Not importable" );
+					fieldItem->setText( COLUMN_STATUS, "Unsupported" );
 				}
 			}
 
@@ -205,6 +214,7 @@ namespace VTX::UI::QT::Dialog
 		auto * const  item	  = new QTreeWidgetItem( p_parent, { p_key, content } );
 		item->setDisabled( true );
 		item->setToolTip( COLUMN_KEY, "Not importable" );
+		item->setText( COLUMN_STATUS, "Unsupported" );
 		return false;
 	}
 
@@ -225,21 +235,28 @@ namespace VTX::UI::QT::Dialog
 		{
 			item->setDisabled( true );
 			item->setToolTip( COLUMN_KEY, "Not importable" );
+			item->setText( COLUMN_STATUS, "Unsupported" );
 			return false;
 		}
 
-		item->setFlags( item->flags() | Qt::ItemIsUserCheckable | Qt::ItemIsEditable );
+		item->setFlags( item->flags() | Qt::ItemIsUserCheckable );
 		item->setCheckState( COLUMN_KEY, Qt::Unchecked );
 
 		auto * const cbScope = Helper::makeQObject<QComboBox>( _tree.data() );
 		_tree->setItemWidget( item, COLUMN_SCOPE, cbScope );
+		connect( cbScope, &QComboBox::currentIndexChanged, this, [ this ]() { _updateStatus(); } );
+
+		auto * const editName = Helper::makeQObject<QLineEdit>( _tree.data() );
+		_tree->setItemWidget( item, COLUMN_NAME, editName );
+		connect( editName, &QLineEdit::textChanged, this, [ this ]() { _updateStatus(); } );
 
 		_entries.push_back(
 			Entry { .item	   = item,
 					.fieldPath = std::move( p_fieldPath ),
 					.size	   = p_array.size(),
 					.type	   = *type,
-					.cbScope   = cbScope }
+					.cbScope   = cbScope,
+					.editName  = editName }
 		);
 		return true;
 	}
@@ -262,6 +279,7 @@ namespace VTX::UI::QT::Dialog
 
 		for ( Entry & entry : _entries )
 		{
+			const QSignalBlocker blocker( entry.cbScope );
 			entry.cbScope->clear();
 			if ( entry.size == atomCount )
 			{
@@ -274,7 +292,8 @@ namespace VTX::UI::QT::Dialog
 
 			const bool enabled = entry.cbScope->count() > 0;
 			entry.item->setDisabled( not enabled );
-			entry.cbScope->setEnabled( enabled );
+			entry.cbScope->setEnabled( entry.cbScope->count() > 1 );
+			entry.editName->setEnabled( enabled );
 			entry.item->setToolTip(
 				COLUMN_KEY,
 				enabled ? QString()
@@ -297,7 +316,15 @@ namespace VTX::UI::QT::Dialog
 			entry.enabled = enabled;
 		}
 
+		int scopeWidth = _tree->header()->sectionSizeHint( COLUMN_SCOPE );
+		for ( const Entry & entry : _entries )
+		{
+			scopeWidth = std::max( scopeWidth, entry.cbScope->sizeHint().width() );
+		}
+		_tree->header()->resizeSection( COLUMN_SCOPE, scopeWidth );
+
 		_updateImportButton();
+		_updateStatus();
 	}
 
 	// Enable the import if at least one selected.
@@ -312,6 +339,50 @@ namespace VTX::UI::QT::Dialog
 		);
 	}
 
+	void ImportProperties::_updateStatus()
+	{
+		const QVariant system = _cbSystem->currentData();
+		if ( not system.isValid() )
+		{
+			return;
+		}
+
+		std::vector<size_t>				   indexes;
+		std::vector<Util::Json::FieldPath> paths;
+		std::vector<std::string>		   requestedNames;
+		for ( size_t i = 0; i < _entries.size(); ++i )
+		{
+			const Entry & entry = _entries[ i ];
+			if ( entry.enabled && entry.item->checkState( COLUMN_KEY ) == Qt::Checked )
+			{
+				indexes.push_back( i );
+				paths.push_back( entry.fieldPath );
+				requestedNames.push_back( entry.editName->text().toStdString() );
+			}
+		}
+		const std::vector<std::string> names = PropertyHelper::getNames( paths, requestedNames );
+
+		const QSignalBlocker blocker( _tree );
+		for ( const Entry & entry : _entries )
+		{
+			entry.item->setText( COLUMN_STATUS, entry.enabled ? "Skipped" : "Incompatible" );
+			entry.item->setData( COLUMN_STATUS, Qt::ForegroundRole, QVariant() );
+		}
+
+		for ( size_t i = 0; i < indexes.size(); ++i )
+		{
+			const Entry & entry	  = _entries[ indexes[ i ] ];
+			const auto	  scope	  = static_cast<Core::Struct::E_SYSTEM_ITEM>( entry.cbScope->currentData().toInt() );
+			const bool	  replace = PropertyHelper::hasProperty( system.value<Entity>(), scope, names[ i ] );
+
+			entry.item->setText( COLUMN_STATUS, replace ? "Override" : "New" );
+			if ( replace )
+			{
+				entry.item->setForeground( COLUMN_STATUS, STYLE().getWarningColor() );
+			}
+		}
+	}
+
 	void ImportProperties::_import() const
 	{
 		std::vector<App::Action::Property::ImportField> fields;
@@ -322,7 +393,7 @@ namespace VTX::UI::QT::Dialog
 				fields.push_back(
 					App::Action::Property::ImportField {
 						.path  = entry.fieldPath,
-						.name  = entry.item->text( COLUMN_NAME ).toStdString(),
+						.name  = entry.editName->text().toStdString(),
 						.scope = static_cast<Core::Struct::E_SYSTEM_ITEM>( entry.cbScope->currentData().toInt() ) }
 				);
 			}
