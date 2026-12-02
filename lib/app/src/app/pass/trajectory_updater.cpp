@@ -211,6 +211,8 @@ namespace VTX::App::Pass
 				auto & loader	  = REG().get<Trajectory::Loader>( entity );
 				auto & trajectory = REG().get<Core::Struct::Trajectory>( entity );
 
+				const bool loaderFailed = loader.thread->hasFailed();
+
 				if ( not player.paused )
 				{
 					PENDING_UPDATES().mark( E_PENDING_UPDATE::TRAJECTORY );
@@ -249,7 +251,7 @@ namespace VTX::App::Pass
 				{
 					if ( not availableFrames.contains( nextStep ) )
 					{
-						if ( loader.thread->hasFailed() )
+						if ( loaderFailed )
 						{
 							VTX_WARNING( "Trajectory frame {} is unavailable, playback paused", nextStep );
 							REG().patch<Trajectory::Player>(
