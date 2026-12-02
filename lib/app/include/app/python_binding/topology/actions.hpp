@@ -19,7 +19,6 @@
 #include <string>
 #include <tuple>
 #include <utility>
-#include <variant>
 
 namespace VTX::App::PythonBinding::Topology
 {
@@ -329,13 +328,10 @@ namespace VTX::App::PythonBinding::Topology
 			)
 			.def(
 				"setProperty",
-				[]( const T & p_object, const std::string & p_name, const std::variant<int, double, std::string> & p_value )
+				[]( const T & p_object, const std::string & p_name, const App::System::PropertyValue & p_value )
 				{
-					const App::System::PropertyValue value = std::visit(
-						[]( const auto & p_typedValue ) -> App::System::PropertyValue { return p_typedValue; }, p_value
-					);
 					executeSystemAction<App::Action::Property::SetValue>(
-						p_object.entity, ITEM, p_object.index, p_name, value
+						p_object.entity, ITEM, p_object.index, p_name, p_value
 					);
 				},
 				"Set a custom property value. The value is converted to the property type.",

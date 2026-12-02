@@ -1,7 +1,6 @@
 #include "util/json.hpp"
 #include "util/constants.hpp"
 #include "util/exceptions.hpp"
-#include "util/string.hpp"
 #include <algorithm>
 
 namespace VTX::Util::Json
@@ -157,25 +156,21 @@ namespace VTX::Util::Json
 
 			if ( value != nullptr && value->is_number() )
 			{
-				analysis.allStrings = false;
-				if ( analysis.allIntegers )
-				{
-					const double number = value->get<double>();
-					analysis.allIntegers
-						= value->is_number_integer() && number >= TypeMin<int> && number <= TypeMax<int>;
-				}
+				analysis.allStrings	 = false;
+				analysis.allIntegers = analysis.allIntegers && value->is_number_integer()
+									   && ( not value->is_number_unsigned()
+											|| value->get<uint64_t>() <= static_cast<uint64_t>( TypeMax<int64_t> ) );
 			}
 			else if ( value != nullptr && value->is_string() )
 			{
-				analysis.allNumbers		   = false;
-				const std::string & string = value->get_ref<const std::string &>();
-				analysis.allIntStrings	   = analysis.allIntStrings && String::isNumber<int>( string );
-				analysis.allFloatStrings   = analysis.allFloatStrings && String::isNumber<double>( string );
+				analysis.allNumbers	 = false;
+				analysis.allIntegers = false;
 			}
 			else
 			{
-				analysis.allNumbers = false;
-				analysis.allStrings = false;
+				analysis.allNumbers	 = false;
+				analysis.allIntegers = false;
+				analysis.allStrings	 = false;
 			}
 		}
 
@@ -194,36 +189,32 @@ namespace VTX::Util::Json
 		{
 			const Document * const value = getFieldValue( element, p_path.key );
 
+			bool valid = value != nullptr;
 			if constexpr ( std::is_same_v<T, std::string> )
 			{
-				if ( value == nullptr )
-				{
-					values.emplace_back();
-				}
-				else
-				{
-					values.push_back( value->is_string() ? value->get<std::string>() : value->dump() );
-				}
+				valid = valid && value->is_string();
+			}
+			else if constexpr ( std::is_integral_v<T> )
+			{
+				valid = valid && value->is_number_integer();
 			}
 			else
 			{
-				if ( value == nullptr )
-				{
-					throw VTXException( "Missing value at index {}", values.size() );
-				}
-
-				values.push_back(
-					value->is_string() ? String::strToNumber<T>( value->get_ref<const std::string &>() )
-									   : value->get<T>()
-				);
+				valid = valid && value->is_number();
 			}
+
+			if ( not valid )
+			{
+				throw VTXException( "Invalid value at index {}", values.size() );
+			}
+
+			values.push_back( value->get<T>() );
 		}
 
 		return values;
 	}
 
-	template std::vector<int>		  readField<int>( const Document &, const FieldPath & );
-	template std::vector<float>		  readField<float>( const Document &, const FieldPath & );
+	template std::vector<int64_t>	  readField<int64_t>( const Document &, const FieldPath & );
 	template std::vector<double>	  readField<double>( const Document &, const FieldPath & );
 	template std::vector<std::string> readField<std::string>( const Document &, const FieldPath & );
 } // namespace VTX::Util::Json

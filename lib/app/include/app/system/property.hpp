@@ -15,13 +15,11 @@ namespace VTX::App::System
 	enum struct E_VALUE_TYPE : uint8_t
 	{
 		INT,
-		FLOAT,
 		DOUBLE,
 		STRING
 	};
-	using PropertyValue = std::variant<int, float, double, std::string>;
-	using PropertyValues
-		= std::variant<std::vector<int>, std::vector<float>, std::vector<double>, std::vector<std::string>>;
+	using PropertyValue	 = std::variant<int64_t, double, std::string>;
+	using PropertyValues = std::variant<std::vector<int64_t>, std::vector<double>, std::vector<std::string>>;
 
 	/**
 	 * @brief Storage for property values (key-vector<value>).

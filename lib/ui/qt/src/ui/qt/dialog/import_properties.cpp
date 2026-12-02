@@ -26,8 +26,7 @@ namespace VTX::UI::QT::Dialog
 
 		constexpr int COLUMN_KEY   = 0;
 		constexpr int COLUMN_SCOPE = 2;
-		constexpr int COLUMN_TYPE  = 3;
-		constexpr int COLUMN_NAME  = 4;
+		constexpr int COLUMN_NAME  = 3;
 
 		// Type to QString.
 		QString typeName( const App::System::E_VALUE_TYPE p_type )
@@ -60,7 +59,7 @@ namespace VTX::UI::QT::Dialog
 	ImportProperties::ImportProperties( const FilePath & p_path ) : _document( Util::Json::read( p_path ) )
 	{
 		setWindowTitle( "Import properties" );
-		resize( 800, 500 );
+		resize( 1000, 600 );
 
 		auto * const layout = Helper::makeQObject<QVBoxLayout>( this );
 
@@ -84,7 +83,7 @@ namespace VTX::UI::QT::Dialog
 		layoutSystem->addWidget( _labelCounts.data() );
 
 		_tree = Helper::makeQObject<QTreeWidget>( this );
-		_tree->setHeaderLabels( { "Key", "Content", "Scope", "Type", "Name" } );
+		_tree->setHeaderLabels( { "Key", "Content", "Scope", "Name" } );
 		_tree->setEditTriggers( QAbstractItemView::NoEditTriggers );
 		_tree->header()->setSectionResizeMode( QHeaderView::ResizeToContents );
 		layout->addWidget( _tree.data() );
@@ -111,6 +110,18 @@ namespace VTX::UI::QT::Dialog
 		else
 		{
 			_addNode( _tree->invisibleRootItem(), "(root)", _document, Util::Json::Document::json_pointer() );
+		}
+
+		std::vector<Util::Json::FieldPath> fieldPaths;
+		fieldPaths.reserve( _entries.size() );
+		for ( const Entry & entry : _entries )
+		{
+			fieldPaths.push_back( entry.fieldPath );
+		}
+		const std::vector<std::string> names = PropertyHelper::getDefaultNames( fieldPaths );
+		for ( size_t i = 0; i < _entries.size(); ++i )
+		{
+			_entries[ i ].item->setText( COLUMN_NAME, QString::fromStdString( names[ i ] ) );
 		}
 
 		_refresh();
@@ -146,8 +157,7 @@ namespace VTX::UI::QT::Dialog
 		// Array of values: ok.
 		if ( Util::Json::isValueArray( p_value ) )
 		{
-			_addEntry( p_parent, p_key, p_value, Util::Json::FieldPath { p_pointer, std::nullopt } );
-			return true;
+			return _addEntry( p_parent, p_key, p_value, Util::Json::FieldPath { p_pointer, std::nullopt } );
 		}
 
 		// Array of objects: ok if each object has a value field.
@@ -161,10 +171,8 @@ namespace VTX::UI::QT::Dialog
 			{
 				if ( Util::Json::isValueField( p_value, field ) )
 				{
-					_addEntry(
-						item, QString::fromStdString( field ), p_value, Util::Json::FieldPath { p_pointer, field }
-					);
-					hasEntry = true;
+					const Util::Json::FieldPath fieldPath { p_pointer, field };
+					hasEntry = _addEntry( item, QString::fromStdString( field ), p_value, fieldPath ) || hasEntry;
 				}
 				else
 				{
@@ -201,40 +209,40 @@ namespace VTX::UI::QT::Dialog
 		return false;
 	}
 
-	void ImportProperties::_addEntry(
+	bool ImportProperties::_addEntry(
 		QTreeWidgetItem * const		 p_parent,
 		const QString &				 p_key,
 		const Util::Json::Document & p_array,
 		Util::Json::FieldPath		 p_fieldPath
 	)
 	{
-		const PropertyHelper::Detection detection = PropertyHelper::detectTypes( _document, p_fieldPath );
+		const std::optional<App::System::E_VALUE_TYPE> type = PropertyHelper::detectType( _document, p_fieldPath );
 
-		const QString content = QString( "%1[%2]" )
-									.arg( detection.mixed ? QString( "mixed" ) : typeName( detection.types.front() ) )
-									.arg( p_array.size() );
+		const QString content
+			= QString( "%1[%2]" ).arg( type ? typeName( *type ) : QString( "mixed" ) ).arg( p_array.size() );
 
-		auto * const item = new QTreeWidgetItem( p_parent, { p_key, content, QString(), QString(), p_key } );
+		auto * const item = new QTreeWidgetItem( p_parent, { p_key, content } );
+		if ( not type )
+		{
+			item->setDisabled( true );
+			item->setToolTip( COLUMN_KEY, "Not importable" );
+			return false;
+		}
+
 		item->setFlags( item->flags() | Qt::ItemIsUserCheckable | Qt::ItemIsEditable );
 		item->setCheckState( COLUMN_KEY, Qt::Unchecked );
 
 		auto * const cbScope = Helper::makeQObject<QComboBox>( _tree.data() );
 		_tree->setItemWidget( item, COLUMN_SCOPE, cbScope );
 
-		auto * const cbType = Helper::makeQObject<QComboBox>( _tree.data() );
-		for ( const App::System::E_VALUE_TYPE type : detection.types )
-		{
-			cbType->addItem( typeName( type ), static_cast<int>( type ) );
-		}
-		_tree->setItemWidget( item, COLUMN_TYPE, cbType );
-
 		_entries.push_back(
 			Entry { .item	   = item,
 					.fieldPath = std::move( p_fieldPath ),
 					.size	   = p_array.size(),
-					.cbScope   = cbScope,
-					.cbType	   = cbType }
+					.type	   = *type,
+					.cbScope   = cbScope }
 		);
+		return true;
 	}
 
 	void ImportProperties::_refresh()
@@ -268,7 +276,6 @@ namespace VTX::UI::QT::Dialog
 			const bool enabled = entry.cbScope->count() > 0;
 			entry.item->setDisabled( not enabled );
 			entry.cbScope->setEnabled( enabled );
-			entry.cbType->setEnabled( enabled );
 			entry.item->setToolTip(
 				COLUMN_KEY,
 				enabled ? QString()
@@ -326,11 +333,10 @@ namespace VTX::UI::QT::Dialog
 
 			try
 			{
-				const auto type	 = static_cast<App::System::E_VALUE_TYPE>( entry.cbType->currentData().toInt() );
 				const auto scope = static_cast<Core::Struct::E_SYSTEM_ITEM>( entry.cbScope->currentData().toInt() );
 
 				App::ACTION().execute<App::Action::Property::Set>(
-					system, name, scope, PropertyHelper::readValues( _document, entry.fieldPath, type )
+					system, name, scope, PropertyHelper::readValues( _document, entry.fieldPath, entry.type )
 				);
 			}
 			catch ( const std::exception & p_e )

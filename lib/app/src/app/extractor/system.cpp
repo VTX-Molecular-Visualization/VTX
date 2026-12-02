@@ -139,6 +139,11 @@ namespace VTX::App::Extractor
 		}
 		else if ( pendingData.entity )
 		{
+			if ( p_stopToken.stop_requested() )
+			{
+				return 0;
+			}
+
 			std::optional<std::vector<Index>> atomOriginalIndexes;
 			THREAD().synchronize(
 				[ entity = *pendingData.entity, &atomOriginalIndexes ]()

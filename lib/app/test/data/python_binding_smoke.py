@@ -554,6 +554,8 @@ with open(properties_path, "w") as properties_file:
             "scores": [index * 0.5 for index in range(topology_system.atomCount)],
             "atoms": [{"label": f"a{index}", "count": index} for index in range(topology_system.atomCount)],
             "wrongSize": [1, 2, 3],
+            "a": {"x": list(range(topology_system.atomCount))},
+            "b": {"x": [-index for index in range(topology_system.atomCount)]},
         },
         properties_file,
     )
@@ -572,8 +574,15 @@ require(
 )
 require(topology_residues[0].properties == {}, "Unexpected residue properties")
 
+topology_system.importProperties(properties_path, ["/a/x", "/b/x"])
+require(
+    property_atom.getProperty("x") == property_original_index
+    and property_atom.getProperty("x_2") == -property_original_index,
+    "Conflicting property names should be suffixed",
+)
+
 property_atom.setProperty("scores", 2)
-property_atom.setProperty("count", 3.0)
+property_atom.setProperty("count", 3)
 property_atom.setProperty("label", "edited")
 require(
     property_atom.getProperty("scores") == 2.0
@@ -589,7 +598,7 @@ except KeyError:
 else:
     raise AssertionError("An unknown property should raise KeyError")
 
-for name, value in (("count", 1.5), ("count", "text"), ("missing", 1)):
+for name, value in (("count", 3.0), ("count", "text"), ("label", 1), ("missing", 1)):
     try:
         property_atom.setProperty(name, value)
     except RuntimeError:

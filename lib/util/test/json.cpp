@@ -333,76 +333,56 @@ TEST_CASE( "Util::Json::FieldRead", "[unit]" )
 	const Document		document = VTX::Util::Json::read( path );
 
 	const auto field = []( const std::string_view p_path ) { return VTX::Util::Json::parseFieldPath( p_path ); };
+	const auto check = [ & ]( const std::string_view p_path, const bool p_numbers, const bool p_integers, const bool p_strings )
+	{
+		const FieldAnalysis analysis = VTX::Util::Json::analyzeField( document, field( p_path ) );
+		CHECK( analysis.allNumbers == p_numbers );
+		CHECK( analysis.allIntegers == p_integers );
+		CHECK( analysis.allStrings == p_strings );
+	};
 
 	// Analyze.
-	const FieldAnalysis ids = VTX::Util::Json::analyzeField( document, field( "/ids" ) );
-	CHECK( ids.allNumbers );
-	CHECK( ids.allIntegers );
-	CHECK( not ids.allStrings );
-
-	const FieldAnalysis charges = VTX::Util::Json::analyzeField( document, field( "/charges" ) );
-	CHECK( charges.allNumbers );
-	CHECK( not charges.allIntegers );
-
-	const FieldAnalysis bigIntegers = VTX::Util::Json::analyzeField( document, field( "/bigIntegers" ) );
-	CHECK( bigIntegers.allNumbers );
-	CHECK( not bigIntegers.allIntegers );
-
-	const FieldAnalysis labels = VTX::Util::Json::analyzeField( document, field( "/labels" ) );
-	CHECK( labels.allStrings );
-	CHECK( not labels.allNumbers );
-	CHECK( not labels.allIntStrings );
-	CHECK( not labels.allFloatStrings );
-
-	const FieldAnalysis intStrings = VTX::Util::Json::analyzeField( document, field( "/intStrings" ) );
-	CHECK( intStrings.allStrings );
-	CHECK( intStrings.allIntStrings );
-	CHECK( intStrings.allFloatStrings );
-
-	const FieldAnalysis floatStrings = VTX::Util::Json::analyzeField( document, field( "/floatStrings" ) );
-	CHECK( floatStrings.allStrings );
-	CHECK( not floatStrings.allIntStrings );
-	CHECK( floatStrings.allFloatStrings );
-
-	const FieldAnalysis mixed = VTX::Util::Json::analyzeField( document, field( "/mixed" ) );
-	CHECK( not mixed.allNumbers );
-	CHECK( not mixed.allStrings );
-
-	const FieldAnalysis atomCharges = VTX::Util::Json::analyzeField( document, field( "/atoms/*/charge" ) );
-	CHECK( atomCharges.allNumbers );
-	CHECK( not atomCharges.allIntegers );
-
-	const FieldAnalysis occupancy = VTX::Util::Json::analyzeField( document, field( "/atoms/*/occupancy" ) );
-	CHECK( not occupancy.allNumbers );
-	CHECK( not occupancy.allStrings );
+	check( "/ids", true, true, false );
+	check( "/bigIntegers", true, true, false );
+	check( "/hugeIntegers", true, false, false );
+	check( "/charges", true, false, false );
+	check( "/bigFloats", true, false, false );
+	check( "/labels", false, false, true );
+	check( "/numericStrings", false, false, true );
+	check( "/booleans", false, false, false );
+	check( "/mixed", false, false, false );
+	check( "/atoms/*/charge", true, false, false );
+	check( "/atoms/*/name", false, false, true );
+	check( "/atoms/*/occupancy", false, false, false );
+	CHECK_THROWS_AS( VTX::Util::Json::analyzeField( document, field( "/missing" ) ), VTX::VTXException );
 
 	// Read.
-	CHECK( VTX::Util::Json::readField<int>( document, field( "/ids" ) ) == std::vector<int> { 1, 2, 3 } );
+	CHECK( VTX::Util::Json::readField<int64_t>( document, field( "/ids" ) ) == std::vector<int64_t> { 1, 2, 3 } );
 	CHECK(
-		VTX::Util::Json::readField<float>( document, field( "/ids" ) ) == std::vector<float> { 1.f, 2.f, 3.f }
+		VTX::Util::Json::readField<int64_t>( document, field( "/bigIntegers" ) )
+		== std::vector<int64_t> { 1, 3000000000, 2 }
 	);
+	CHECK( VTX::Util::Json::readField<double>( document, field( "/ids" ) ) == std::vector<double> { 1.0, 2.0, 3.0 } );
 	CHECK(
 		VTX::Util::Json::readField<double>( document, field( "/charges" ) ) == std::vector<double> { 0.1, -0.3, 0.2 }
 	);
+	CHECK( VTX::Util::Json::readField<double>( document, field( "/bigFloats" ) ) == std::vector<double> { 1.5, 1e100 } );
 	CHECK(
-		VTX::Util::Json::readField<double>( document, field( "/atoms/*/charge" ) ) == std::vector<double> { 0.1, -0.3, 0.2 }
-	);
-	CHECK( VTX::Util::Json::readField<int>( document, field( "/intStrings" ) ) == std::vector<int> { 1, 2, 3 } );
-	CHECK(
-		VTX::Util::Json::readField<double>( document, field( "/floatStrings" ) )
-		== std::vector<double> { 1.5, 2.0, -300.0 }
+		VTX::Util::Json::readField<double>( document, field( "/atoms/*/charge" ) )
+		== std::vector<double> { 0.1, -0.3, 0.2 }
 	);
 	CHECK(
-		VTX::Util::Json::readField<std::string>( document, field( "/mixed" ) )
-		== std::vector<std::string> { "1", "a", "null" }
+		VTX::Util::Json::readField<std::string>( document, field( "/numericStrings" ) )
+		== std::vector<std::string> { "1.5", "2" }
 	);
 	CHECK(
-		VTX::Util::Json::readField<std::string>( document, field( "/atoms/*/occupancy" ) )
-		== std::vector<std::string> { "", "", "1.0" }
+		VTX::Util::Json::readField<std::string>( document, field( "/atoms/*/name" ) )
+		== std::vector<std::string> { "CA", "CB", "N" }
 	);
 
+	CHECK_THROWS_AS( VTX::Util::Json::readField<int64_t>( document, field( "/charges" ) ), VTX::VTXException );
+	CHECK_THROWS_AS( VTX::Util::Json::readField<double>( document, field( "/numericStrings" ) ), VTX::VTXException );
+	CHECK_THROWS_AS( VTX::Util::Json::readField<std::string>( document, field( "/mixed" ) ), VTX::VTXException );
 	CHECK_THROWS_AS( VTX::Util::Json::readField<double>( document, field( "/atoms/*/occupancy" ) ), VTX::VTXException );
-	CHECK_THROWS_AS( VTX::Util::Json::readField<int>( document, field( "/labels" ) ), std::invalid_argument );
-	CHECK_THROWS_AS( VTX::Util::Json::readField<int>( document, field( "/metadata" ) ), VTX::VTXException );
-	CHECK_THROWS_AS( VTX::Util::Json::analyzeField( document, field( "/missing" ) ), VTX::VTXException );
+	CHECK_THROWS_AS( VTX::Util::Json::readField<int64_t>( document, field( "/metadata" ) ), VTX::VTXException );
 }

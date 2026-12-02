@@ -13,18 +13,9 @@
 namespace VTX::App::Helper::Property
 {
 	/**
-	 * @brief Result of type detection.
+	 * @brief Detects the type of property values.
 	 */
-	struct Detection
-	{
-		std::vector<App::System::E_VALUE_TYPE> types;
-		bool								   mixed = false;
-	};
-
-	/**
-	 * @brief Detects the types of values in a JSON array.
-	 */
-	Detection detectTypes( const Util::Json::Document &, const Util::Json::FieldPath & );
+	std::optional<App::System::E_VALUE_TYPE> detectType( const Util::Json::Document &, const Util::Json::FieldPath & );
 
 	/**
 	 * @brief Reads values from a JSON array and converts them to the specified type.
@@ -34,6 +25,11 @@ namespace VTX::App::Helper::Property
 		const Util::Json::FieldPath &,
 		App::System::E_VALUE_TYPE
 	);
+
+	/**
+	 * @brief Avoid collision of property names.
+	 */
+	std::vector<std::string> getDefaultNames( const std::vector<Util::Json::FieldPath> & );
 
 	/**
 	 * @brief Gets a value from a vector of custom values.

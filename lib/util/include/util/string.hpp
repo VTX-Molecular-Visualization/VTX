@@ -3,6 +3,7 @@
 #include "types.hpp"
 #include <algorithm>
 #include <charconv>
+#include <functional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -127,7 +128,7 @@ namespace VTX::Util::String
 	template<typename T>
 	[[nodiscard]] T strToNumber( const std::string & p_str )
 	{
-		static_assert( std::is_arithmetic_v<T> );
+		static_assert( std::is_integral_v<T> );
 
 		T value {};
 
@@ -139,22 +140,6 @@ namespace VTX::Util::String
 		}
 
 		return value;
-	}
-
-	/**
-	 * Check if a string is a number.
-	 */
-	template<typename T>
-	[[nodiscard]] bool isNumber( const std::string_view p_str ) noexcept
-	{
-		static_assert( std::is_arithmetic_v<T> );
-
-		T value {};
-
-		const char * const end = p_str.data() + p_str.size();
-		const auto [ ptr, ec ] = std::from_chars( p_str.data(), end, value );
-
-		return not p_str.empty() && ec == std::errc {} && ptr == end;
 	}
 
 	/**
@@ -196,5 +181,13 @@ namespace VTX::Util::String
 	 * Convert a duration to a string.
 	 */
 	[[nodiscard]] std::string durationToStr( float p_durationInMS );
+
+	/**
+	 * •@brief Generate a unique name adding an incrementing suffix.
+	 */
+	[[nodiscard]] std::string generateUniqueName(
+		std::string_view								p_name,
+		const std::function<bool( std::string_view )> & p_exists
+	);
 
 } // namespace VTX::Util::String

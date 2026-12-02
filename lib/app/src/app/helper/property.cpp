@@ -1,40 +1,28 @@
 #include "app/helper/property.hpp"
+#include <algorithm>
+#include <util/string.hpp>
 
 namespace VTX::App::Helper::Property
 {
 	using App::System::E_VALUE_TYPE;
 
-	Detection detectTypes( const Util::Json::Document & p_document, const Util::Json::FieldPath & p_path )
+	std::optional<E_VALUE_TYPE> detectType( const Util::Json::Document & p_document, const Util::Json::FieldPath & p_path )
 	{
 		const Util::Json::FieldAnalysis analysis = Util::Json::analyzeField( p_document, p_path );
 
+		if ( analysis.allIntegers )
+		{
+			return E_VALUE_TYPE::INT;
+		}
 		if ( analysis.allNumbers )
 		{
-			if ( analysis.allIntegers )
-			{
-				return Detection {
-					{ E_VALUE_TYPE::INT, E_VALUE_TYPE::FLOAT, E_VALUE_TYPE::DOUBLE, E_VALUE_TYPE::STRING }
-				};
-			}
-			return Detection { { E_VALUE_TYPE::FLOAT, E_VALUE_TYPE::DOUBLE, E_VALUE_TYPE::STRING } };
+			return E_VALUE_TYPE::DOUBLE;
 		}
-
 		if ( analysis.allStrings )
 		{
-			Detection detection { { E_VALUE_TYPE::STRING } };
-			if ( analysis.allIntStrings )
-			{
-				detection.types.push_back( E_VALUE_TYPE::INT );
-			}
-			if ( analysis.allFloatStrings )
-			{
-				detection.types.push_back( E_VALUE_TYPE::FLOAT );
-				detection.types.push_back( E_VALUE_TYPE::DOUBLE );
-			}
-			return detection;
+			return E_VALUE_TYPE::STRING;
 		}
-
-		return Detection { { E_VALUE_TYPE::STRING }, true };
+		return std::nullopt;
 	}
 
 	App::System::PropertyValues readValues(
@@ -45,12 +33,28 @@ namespace VTX::App::Helper::Property
 	{
 		switch ( p_type )
 		{
-		case E_VALUE_TYPE::INT: return Util::Json::readField<int>( p_document, p_path );
-		case E_VALUE_TYPE::FLOAT: return Util::Json::readField<float>( p_document, p_path );
+		case E_VALUE_TYPE::INT: return Util::Json::readField<int64_t>( p_document, p_path );
 		case E_VALUE_TYPE::DOUBLE: return Util::Json::readField<double>( p_document, p_path );
 		case E_VALUE_TYPE::STRING:
 		default: return Util::Json::readField<std::string>( p_document, p_path );
 		}
+	}
+
+	std::vector<std::string> getDefaultNames( const std::vector<Util::Json::FieldPath> & p_paths )
+	{
+		std::vector<std::string> names;
+		names.reserve( p_paths.size() );
+
+		const auto exists = [ &names ]( const std::string_view p_name )
+		{ return std::ranges::find( names, p_name ) != names.end(); };
+
+		for ( const Util::Json::FieldPath & path : p_paths )
+		{
+			const std::string key = Util::Json::getLastKey( path );
+			names.push_back( Util::String::generateUniqueName( key.empty() ? "property" : key, exists ) );
+		}
+
+		return names;
 	}
 
 	App::System::PropertyValue getValue( const App::System::PropertyValues & p_values, const size_t p_index )

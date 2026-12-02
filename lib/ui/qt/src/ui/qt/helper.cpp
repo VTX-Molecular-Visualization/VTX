@@ -30,13 +30,9 @@ namespace VTX::UI::QT::Helper
 		{
 			bool ok = false;
 			T	 value {};
-			if constexpr ( std::is_same_v<T, int> )
+			if constexpr ( std::is_integral_v<T> )
 			{
-				value = p_locale.toInt( p_text, &ok );
-			}
-			else if constexpr ( std::is_same_v<T, float> )
-			{
-				value = p_locale.toFloat( p_text, &ok );
+				value = p_locale.toLongLong( p_text, &ok );
 			}
 			else
 			{

@@ -1,6 +1,5 @@
 #include "app/action/property.hpp"
 #include "app/helper/property.hpp"
-#include <cmath>
 #include <optional>
 #include <type_traits>
 #include <util/constants.hpp>
@@ -10,42 +9,6 @@
 
 namespace VTX::App::Action::Property
 {
-	namespace
-	{
-		template<typename T>
-		T convertValue( const App::System::PropertyValue & p_value )
-		{
-			return std::visit(
-				[]( const auto & p_source ) -> T
-				{
-					using Source = std::remove_cvref_t<decltype( p_source )>;
-
-					if constexpr ( std::is_same_v<Source, T> )
-					{
-						return p_source;
-					}
-					else if constexpr ( std::is_same_v<Source, std::string> || std::is_same_v<T, std::string> )
-					{
-						throw VTXException( "Value type does not match the property type" );
-					}
-					else if constexpr ( std::is_integral_v<T> && std::is_floating_point_v<Source> )
-					{
-						if ( p_source != std::trunc( p_source ) || p_source < TypeMin<T> || p_source > TypeMax<T> )
-						{
-							throw VTXException( "Value {} is not an integer", p_source );
-						}
-						return static_cast<T>( p_source );
-					}
-					else
-					{
-						return static_cast<T>( p_source );
-					}
-				},
-				p_value
-			);
-		}
-	} // namespace
-
 	void Import::execute( const Entity p_system, const FilePath & p_path, const std::vector<std::string> & p_paths )
 	{
 		const Util::Json::Document	   document		= Util::Json::read( p_path );
@@ -53,11 +16,24 @@ namespace VTX::App::Action::Property
 		const size_t				   atomCount	= topology.getAtomCount();
 		const size_t				   residueCount = topology.getOriginalResidueCount();
 
+		std::vector<Util::Json::FieldPath> fieldPaths;
+		fieldPaths.reserve( p_paths.size() );
 		for ( const std::string & path : p_paths )
 		{
-			const Util::Json::FieldPath		  fieldPath	 = Util::Json::parseFieldPath( path );
+			fieldPaths.push_back( Util::Json::parseFieldPath( path ) );
+		}
+		const std::vector<std::string> names = Helper::Property::getDefaultNames( fieldPaths );
+
+		for ( size_t i = 0; i < fieldPaths.size(); ++i )
+		{
+			const std::string &				  path		 = p_paths[ i ];
+			const Util::Json::FieldPath &	  fieldPath	 = fieldPaths[ i ];
 			const size_t					  valueCount = Util::Json::resolve( document, fieldPath ).size();
-			const Helper::Property::Detection detection	 = Helper::Property::detectTypes( document, fieldPath );
+			const std::optional<App::System::E_VALUE_TYPE> type = Helper::Property::detectType( document, fieldPath );
+			if ( not type )
+			{
+				throw VTXException( "Property path \"{}\" has mixed or missing values", path );
+			}
 
 			// Detect scope base on the number of values.
 			Core::Struct::E_SYSTEM_ITEM scope;
@@ -80,13 +56,11 @@ namespace VTX::App::Action::Property
 				);
 			}
 
-			const std::string name = Util::Json::getLastKey( fieldPath );
-
 			Set().execute(
 				p_system,
-				name.empty() ? "property" : name,
+				names[ i ],
 				scope,
-				Helper::Property::readValues( document, fieldPath, detection.types.front() )
+				Helper::Property::readValues( document, fieldPath, *type )
 			);
 		}
 	}
@@ -186,9 +160,26 @@ namespace VTX::App::Action::Property
 					throw VTXException( "Index {} out of range for property \"{}\"", p_index, p_name );
 				}
 
-				Value value = convertValue<Value>( p_value );
+				const Value * value = std::get_if<Value>( &p_value );
+
+				Value promoted {};
+				if constexpr ( std::is_same_v<Value, double> )
+				{
+					const int64_t * const integer = std::get_if<int64_t>( &p_value );
+					if ( value == nullptr && integer != nullptr )
+					{
+						promoted = static_cast<double>( *integer );
+						value	 = &promoted;
+					}
+				}
+
+				if ( value == nullptr )
+				{
+					throw VTXException( "Value type does not match the type of property \"{}\"", p_name );
+				}
+
 				REG().patch<App::System::Property>(
-					p_system, [ & ]( App::System::Property & ) { p_values[ p_index ] = std::move( value ); }
+					p_system, [ & ]( App::System::Property & ) { p_values[ p_index ] = *value; }
 				);
 			},
 			it->second

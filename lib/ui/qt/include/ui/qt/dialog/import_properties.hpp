@@ -6,6 +6,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QTreeWidget>
+#include <app/system/property.hpp>
 #include <util/filesystem.hpp>
 #include <util/json.hpp>
 #include <vector>
@@ -30,12 +31,12 @@ namespace VTX::UI::QT::Dialog
 		 */
 		struct Entry
 		{
-			QTreeWidgetItem *	  item = nullptr;
-			Util::Json::FieldPath fieldPath;
-			size_t				  size = 0;
-			QPointer<QComboBox>	  cbScope;
-			QPointer<QComboBox>	  cbType;
-			bool				  enabled = false;
+			QTreeWidgetItem *		  item = nullptr;
+			Util::Json::FieldPath	  fieldPath;
+			size_t					  size = 0;
+			App::System::E_VALUE_TYPE type = App::System::E_VALUE_TYPE::STRING;
+			QPointer<QComboBox>		  cbScope;
+			bool					  enabled = false;
 		};
 
 		/**
@@ -81,7 +82,7 @@ namespace VTX::UI::QT::Dialog
 		/**
 		 * @brief Add an entry for given JSON source.
 		 */
-		void _addEntry(
+		bool _addEntry(
 			QTreeWidgetItem *,
 			const QString &,
 			const Util::Json::Document &,

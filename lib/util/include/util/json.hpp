@@ -35,11 +35,9 @@ namespace VTX::Util::Json
 	 */
 	struct FieldAnalysis
 	{
-		bool allNumbers		 = true;
-		bool allIntegers	 = true;
-		bool allStrings		 = true;
-		bool allIntStrings	 = true;
-		bool allFloatStrings = true;
+		bool allNumbers	 = true;
+		bool allIntegers = true;
+		bool allStrings	 = true;
 	};
 
 	/**
