@@ -97,12 +97,4 @@ namespace VTX::Tool::Mdprep::ui
 			);
 		}
 	}
-
-	/*
-	namespace
-	{
-		void get( const GromacsFieldPlacer &, EngineSpecificCommonInformation & p_out )
-		{ Gateway::Gromacs::get( p_out ); }
-	} // namespace
-	*/
 } // namespace VTX::Tool::Mdprep::ui

@@ -5,6 +5,11 @@
 
 namespace VTX::App::Helper::Scene
 {
+	std::string getSystemName( const IO::Metadata & p_metadata )
+	{
+		return p_metadata.pdbIDCode == IO::PDB_ID_CODE_DEFAULT ? p_metadata.path.stem().string() : p_metadata.pdbIDCode;
+	}
+
 	std::vector<Entity> getAllSystems()
 	{
 		const auto view = REG().view<System::UID>();

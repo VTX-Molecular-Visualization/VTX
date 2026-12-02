@@ -166,6 +166,22 @@ namespace VTX::UI::QT::Style
 		Q_APP()->setFont( appFont );
 	}
 
+	QColor StyleManager::getErrorColor() const { return _isDarkTheme() ? QColor( Qt::red ) : QColor( 200, 0, 0 ); }
+
+	QColor StyleManager::getWarningColor() const
+	{ return _isDarkTheme() ? QColor( Qt::yellow ) : QColor( 176, 96, 0 ); }
+
+	QColor StyleManager::getDebugColor() const { return _isDarkTheme() ? QColor( Qt::darkCyan ) : QColor( 0, 110, 110 ); }
+
+	QColor StyleManager::getPythonInputColor() const
+	{ return _isDarkTheme() ? QColor( Qt::green ) : QColor( 0, 140, 0 ); }
+
+	QColor StyleManager::getPythonOutputColor() const
+	{ return _isDarkTheme() ? QColor( Qt::darkGreen ) : QColor( 0, 100, 0 ); }
+
+	bool StyleManager::_isDarkTheme() const
+	{ return _themePalettes[ toUnderlying( _currentTheme ) ].color( QPalette::Window ).lightness() < 128; }
+
 	QIcon StyleManager::iconFromCodepoint( const Codepoint p_codepoint )
 	{ return QIcon( new CodepointIconEngine( p_codepoint ) ); }
 

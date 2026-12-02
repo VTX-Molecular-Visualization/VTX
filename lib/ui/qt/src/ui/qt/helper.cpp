@@ -1,17 +1,47 @@
 #include "ui/qt/helper.hpp"
+#include "ui/qt/dialog/import_properties.hpp"
+#include "ui/qt/dialog/trajectory_association.hpp"
 #include "ui/qt/events.hpp"
 #include <QAction>
 #include <QPointer>
 #include <QPushButton>
 #include <QWidget>
+#include <app/action/io.hpp>
+#include <app/ecs.hpp>
 #include <app/helper/script.hpp>
+#include <app/helper/trajectory.hpp>
 #include <app/services.hpp>
 #include <exception>
+#include <io/file_format.hpp>
+#include <io/metadata.hpp>
+#include <limits>
+#include <type_traits>
+#include <util/action_manager.hpp>
 #include <util/event_hub.hpp>
 #include <util/logger.hpp>
+#include <variant>
 
 namespace VTX::UI::QT::Helper
 {
+	namespace
+	{
+		template<typename T>
+		std::optional<T> parseNumber( const QString & p_text, const QLocale & p_locale )
+		{
+			bool ok = false;
+			T	 value {};
+			if constexpr ( std::is_integral_v<T> )
+			{
+				value = p_locale.toLongLong( p_text, &ok );
+			}
+			else
+			{
+				value = p_locale.toDouble( p_text, &ok );
+			}
+			return ok ? std::optional<T>( value ) : std::nullopt;
+		}
+	} // namespace
+
 	void centerWidget( QWidget & p_widget, const QRect & p_rect )
 	{
 		const int x = ( p_rect.width() - p_widget.width() ) / 2;
@@ -35,6 +65,89 @@ namespace VTX::UI::QT::Helper
 		{
 			VTX_ERROR( "Unable to copy script {}: {}", p_path.string(), p_e.what() );
 		}
+	}
+
+	void openFile( const FilePath & p_path )
+	{
+		if ( VTX::IO::isTrajectoryFileFormat( p_path ) && App::Helper::Trajectory::hasSystemAcceptingTrajectory() )
+		{
+			Dialog::TrajectoryAssociation dialog( p_path );
+			dialog.exec();
+		}
+		else if ( VTX::IO::isDataFileFormat( p_path ) )
+		{
+			if ( App::REG().view<IO::Metadata>().empty() )
+			{
+				VTX_ERROR( "Unable to import properties from {}: no system loaded", p_path.string() );
+				return;
+			}
+
+			try
+			{
+				Dialog::ImportProperties dialog( p_path );
+				dialog.exec();
+			}
+			catch ( const std::exception & p_e )
+			{
+				VTX_ERROR( "Unable to import properties from {}: {}", p_path.string(), p_e.what() );
+			}
+		}
+		else
+		{
+			App::ACTION().execute<App::Action::IO::Open>( p_path );
+		}
+	}
+
+	QString toQString( const App::System::PropertyValue & p_value )
+	{
+		return std::visit(
+			[]( const auto & p_typedValue ) -> QString
+			{
+				using Value = std::remove_cvref_t<decltype( p_typedValue )>;
+
+				if constexpr ( std::is_same_v<Value, std::string> )
+				{
+					return QString::fromStdString( p_typedValue );
+				}
+				else if constexpr ( std::is_floating_point_v<Value> )
+				{
+					return formatNumber( p_typedValue, 'g', std::numeric_limits<Value>::digits10 );
+				}
+				else
+				{
+					return formatNumber( p_typedValue );
+				}
+			},
+			p_value
+		);
+	}
+
+	std::optional<App::System::PropertyValue> toPropertyValue(
+		const QString &					   p_text,
+		const App::System::PropertyValue & p_reference
+	)
+	{
+		return std::visit(
+			[ &p_text ]( const auto & p_typedValue ) -> std::optional<App::System::PropertyValue>
+			{
+				using Value = std::remove_cvref_t<decltype( p_typedValue )>;
+
+				if constexpr ( std::is_same_v<Value, std::string> )
+				{
+					return App::System::PropertyValue( p_text.toStdString() );
+				}
+				else
+				{
+					std::optional<Value> value = parseNumber<Value>( p_text, QLocale() );
+					if ( not value )
+					{
+						value = parseNumber<Value>( p_text, QLocale::c() );
+					}
+					return value ? std::optional<App::System::PropertyValue>( *value ) : std::nullopt;
+				}
+			},
+			p_reference
+		);
 	}
 
 	QPushButton * makeActionButton( QAction & p_action, QWidget * const p_parent )

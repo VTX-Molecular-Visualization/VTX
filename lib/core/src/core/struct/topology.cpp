@@ -34,6 +34,7 @@ namespace VTX::Core::Struct
 		residueSecondaryStructureTypes.resize( p_count, ChemDB::SecondaryStructure::TYPE::UNKNOWN );
 		residueNames.resize( p_count );
 		residueCategories.resize( p_count, ChemDB::Category::TYPE::UNKNOWN );
+		residueIndexesFromOriginal.reset();
 	}
 
 	void Topology::initAtoms( const Index p_count )
@@ -42,6 +43,7 @@ namespace VTX::Core::Struct
 		atomResidueIndexes.resize( p_count, INVALID_INDEX );
 		atomNames.resize( p_count );
 		atomOriginalIndexes.reset();
+		atomIndexesFromOriginal.reset();
 	}
 
 	void Topology::initBonds( const Index p_count )
@@ -75,12 +77,20 @@ namespace VTX::Core::Struct
 		out += dynamicMemoryUsage( p_sys.atomSymbols );
 		out += dynamicMemoryUsage( p_sys.atomResidueIndexes );
 		out += dynamicMemoryUsage( p_sys.atomNames );
+		out += dynamicMemoryUsage( p_sys.bondPairAtomIndexes );
+		out += dynamicMemoryUsage( p_sys.bondOrders );
 		if ( p_sys.atomOriginalIndexes )
 		{
 			out += dynamicMemoryUsage( *p_sys.atomOriginalIndexes );
 		}
-		out += dynamicMemoryUsage( p_sys.bondPairAtomIndexes );
-		out += dynamicMemoryUsage( p_sys.bondOrders );
+		if ( p_sys.atomIndexesFromOriginal )
+		{
+			out += dynamicMemoryUsage( *p_sys.atomIndexesFromOriginal;
+		}
+		if ( p_sys.residueIndexesFromOriginal )
+		{
+			out += dynamicMemoryUsage( *p_sys.residueIndexesFromOriginal);
+		}
 
 		return out;
 	}

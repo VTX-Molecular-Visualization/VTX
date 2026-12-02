@@ -5,35 +5,37 @@
 #include <QVariant>
 #include <app/action/io.hpp>
 #include <app/ecs.hpp>
+#include <app/helper/scene.hpp>
+#include <app/helper/trajectory.hpp>
 #include <app/services.hpp>
+#include <core/struct/trajectory.hpp>
 #include <io/metadata.hpp>
 #include <qboxlayout.h>
 #include <util/action_manager.hpp>
-
-Q_DECLARE_METATYPE( VTX::Entity ) // used to allow QVariant conversion
 
 namespace VTX::UI::QT::Dialog
 {
 	TrajectoryAssociation::TrajectoryAssociation( FilePath p_path ) : _path( std::move( p_path ) )
 	{
 		setWindowTitle( "Assign structure" );
-		setFixedSize( 300, 180 );
 
 		auto * layoutCacheRadio = Helper::makeQObject<QVBoxLayout>( this );
+		layoutCacheRadio->setSizeConstraint( QLayout::SetFixedSize );
 
 		_cbSystem = Helper::makeQObject<QComboBox>( this );
-		_cbSystem->setEditable( true );
-		_cbSystem->setInsertPolicy( QComboBox::InsertPolicy::NoInsert );
 
-		for ( const auto & it_entity : App::REG().view<IO::Metadata>() )
+		const auto systems = App::REG().view<Core::Struct::Trajectory, IO::Metadata>();
+		for ( const auto it_entity : systems )
 		{
-			auto & metadata = App::REG().get<IO::Metadata>( it_entity );
+			if ( App::Helper::Trajectory::hasMultiFrameTrajectory( it_entity ) )
+			{
+				continue;
+			}
 
-			const QString systemName = ( metadata.pdbIDCode == IO::PDB_ID_CODE_DEFAULT )
-										   ? QString::fromStdString( metadata.path.stem().string() )
-										   : QString::fromStdString( metadata.pdbIDCode );
-
-			_cbSystem->addItem( systemName, QVariant::fromValue( it_entity ) );
+			_cbSystem->addItem(
+				QString::fromStdString( App::Helper::Scene::getSystemName( systems.get<IO::Metadata>( it_entity ) ) ),
+				QVariant::fromValue( it_entity )
+			);
 		}
 		_cbSystem->addItem( "New structure", QVariant::fromValue( VTX::Entity( entt::null ) ) );
 

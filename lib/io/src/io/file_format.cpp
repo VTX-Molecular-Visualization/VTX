@@ -10,5 +10,9 @@ namespace VTX::IO
 	{ return VTX::Util::Filesystem::hasExtension( p_path, { ".xtc", ".dcd", ".lammpstrj", ".trj" } ); }
 
 	bool isPresetFileFormat( const FilePath & p_path )
+	{ return VTX::Util::Filesystem::hasExtension( p_path, { ".vtxpreset" } ); }
+
+	bool isDataFileFormat( const FilePath & p_path )
 	{ return VTX::Util::Filesystem::hasExtension( p_path, { ".json" } ); }
+
 } // namespace VTX::IO

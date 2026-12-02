@@ -1,8 +1,11 @@
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <util/string.hpp>
+#include <vector>
 
 TEST_CASE( "Util::String edge cases", "[unit]" )
 {
@@ -64,4 +67,17 @@ TEST_CASE( "Util::String", "[unit]" )
 	str = "123 abcDefghijklmnopqrstuvwxyZ.()+";
 	str = VTX::Util::String::toUpper( str );
 	CHECK( str == "123 ABCDEFGHIJKLMNOPQRSTUVWXYZ.()+" );
+}
+
+TEST_CASE( "Util::String::generateUniqueName", "[unit]" )
+{
+	const std::vector<std::string> taken { "name", "name_2", "other_5", "digits2" };
+	const auto					   exists = [ &taken ]( const std::string_view p_name )
+	{ return std::ranges::find( taken, p_name ) != taken.end(); };
+
+	CHECK( VTX::Util::String::generateUniqueName( "free", exists ) == "free" );
+	CHECK( VTX::Util::String::generateUniqueName( "name", exists ) == "name_3" );
+	CHECK( VTX::Util::String::generateUniqueName( "name_2", exists ) == "name_3" );
+	CHECK( VTX::Util::String::generateUniqueName( "other_5", exists ) == "other_6" );
+	CHECK( VTX::Util::String::generateUniqueName( "digits2", exists ) == "digits2_2" );
 }

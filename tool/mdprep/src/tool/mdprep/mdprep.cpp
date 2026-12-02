@@ -52,12 +52,7 @@ namespace VTX::Tool::Mdprep
 			inline static const QSize PREFERRED_SIZE { 500, 720 };
 
 		  private:
-			using EngineCollection
-				= std::array<std::optional<VTX::Tool::Mdprep::ui::MdEngine>, VTX::Tool::Mdprep::ui::MD_ENGINE_NUMBER>;
-			// QComboBox * _w_mdEngine	= nullptr;
-			// QWidget *	 _formContainer = nullptr;
-
-			VTX::Tool::Mdprep::Gateway::MdParameters		  _paramaeters;
+			VTX::Tool::Mdprep::Gateway::MdParameters		  _parameters;
 			std::optional<VTX::Tool::Mdprep::ui::ScreenForms> _screen;
 
 		  public:
@@ -70,7 +65,7 @@ namespace VTX::Tool::Mdprep
 
 				setWindowState( Qt::WindowState::WindowActive );
 				resize( PREFERRED_SIZE );
-				_screen.emplace( screenWidget, _paramaeters );
+				_screen.emplace( screenWidget, _parameters );
 			}
 		};
 

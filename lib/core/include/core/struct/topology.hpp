@@ -26,7 +26,6 @@ namespace VTX::Core::Struct
 		RESIDUE,
 		ATOM,
 		BOND
-
 	};
 	/**
 	 * @brief Element index ranges.
@@ -77,6 +76,10 @@ namespace VTX::Core::Struct
 		 */
 		std::vector<Index> residueOriginalIds;
 		/**
+		 * @brief Mapping from current residue index to original source residue index.
+		 */
+		std::optional<std::vector<Index>> residueIndexesFromOriginal;
+		/**
 		 * @brief Indexes of the first of the atoms that compose each residues.
 		 * All atoms with index between vector[N] and vector[N+1] are considered part of the residue N.
 		 */
@@ -106,6 +109,10 @@ namespace VTX::Core::Struct
 		 */
 		std::optional<std::vector<Index>> atomOriginalIndexes;
 		/**
+		 * @brief Mapping from original source atom index to current atom index after retopology.
+		 */
+		std::optional<std::vector<Index>> atomIndexesFromOriginal;
+		/**
 		 * @brief Two consecutive atom indexes in this vector represent a bond.
 		 */
 		std::vector<Index> bondPairAtomIndexes;
@@ -129,6 +136,12 @@ namespace VTX::Core::Struct
 		Index getChainCount() const noexcept { return static_cast<Index>( chainNames.size() ); }
 
 		Index getResidueCount() const noexcept { return static_cast<Index>( residueSymbols.size() ); }
+
+		Index getOriginalResidueCount() const noexcept
+		{
+			return residueIndexesFromOriginal ? static_cast<Index>( residueIndexesFromOriginal->size() )
+											  : getResidueCount();
+		}
 
 		Index getAtomCount() const noexcept { return static_cast<Index>( atomSymbols.size() ); }
 
@@ -193,6 +206,15 @@ namespace VTX::Core::Struct
 		Index getResidueOriginalId( const Index p_residueIndex ) const noexcept
 		{ return residueOriginalIds[ p_residueIndex ]; }
 
+		Index getResidueIndexFromOriginal( const Index p_originalResidueIndex ) const noexcept
+		{
+			if ( not residueIndexesFromOriginal )
+			{
+				return p_originalResidueIndex;
+			}
+			return ( *residueIndexesFromOriginal )[ p_originalResidueIndex ];
+		}
+
 		Index getResidueFirstAtom( const Index p_residueIndex ) const noexcept
 		{ return residueFirstAtomIndexes[ p_residueIndex ]; }
 
@@ -241,6 +263,15 @@ namespace VTX::Core::Struct
 				return std::nullopt;
 			}
 			return ( *atomOriginalIndexes )[ p_atomIndex ];
+		}
+
+		Index getAtomIndexFromOriginal( const Index p_originalAtomIndex ) const noexcept
+		{
+			if ( not atomIndexesFromOriginal )
+			{
+				return p_originalAtomIndex;
+			}
+			return ( *atomIndexesFromOriginal )[ p_originalAtomIndex ];
 		}
 
 		Index getAtomResidueIndex( const Index p_atomIndex ) const noexcept

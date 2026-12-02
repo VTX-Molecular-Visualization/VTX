@@ -1,21 +1,31 @@
 #include "ui/qt/widget/selection.hpp"
 #include "ui/qt/helper.hpp"
 #include <QDesktopServices>
+#include <QFormLayout>
 #include <QGroupBox>
 #include <QLabel>
 #include <QMenu>
 #include <QPoint>
+#include <QSignalBlocker>
 #include <QUrl>
 #include <algorithm>
+#include <app/action/property.hpp>
 #include <app/action/system.hpp>
+#include <app/helper/property.hpp>
+#include <app/helper/scene.hpp>
 #include <app/helper/system.hpp>
 #include <app/services.hpp>
+#include <app/system/property.hpp>
 #include <app/system/selection.hpp>
 #include <core/struct/topology.hpp>
 #include <io/metadata.hpp>
 #include <io/reader.hpp>
+#include <map>
+#include <optional>
+#include <string>
 #include <util/action_manager.hpp>
 #include <util/chrono.hpp>
+#include <util/logger.hpp>
 
 namespace VTX::UI::QT::Widget
 {
@@ -36,6 +46,68 @@ namespace VTX::UI::QT::Widget
 		}
 	} // namespace
 
+	void Selection::_addPropertyGroup(
+		const QString &					  p_title,
+		const Entity					  p_system,
+		const Core::Struct::E_SYSTEM_ITEM p_scope,
+		const Index						  p_index
+	)
+	{
+		const std::map<std::string, App::System::PropertyValue> values
+			= App::Helper::Property::getValues( p_system, p_scope, p_index );
+		if ( values.empty() )
+		{
+			return;
+		}
+
+		auto * const groupBox = Helper::makeQObject<QGroupBox>( p_title, this );
+		auto * const layout	  = Helper::makeQObject<QFormLayout>( groupBox );
+		layout->setRowWrapPolicy( QFormLayout::WrapAllRows );
+
+		for ( const auto & [ propertyName, value ] : values )
+		{
+			const std::string name = propertyName;
+			auto * const	  edit = Helper::makeQObject<QLineEdit>( Helper::toQString( value ), groupBox );
+			layout->addRow( QString::fromStdString( name ), edit );
+
+			connect(
+				edit,
+				&QLineEdit::editingFinished,
+				this,
+				[ edit, p_system, p_scope, p_index, name ]()
+				{
+					if ( not edit->isModified() )
+					{
+						return;
+					}
+					edit->setModified( false );
+
+					const std::optional<App::System::PropertyValue> current
+						= App::Helper::Property::getValue( p_system, p_scope, p_index, name );
+					if ( not current )
+					{
+						return;
+					}
+
+					const std::optional<App::System::PropertyValue> value
+						= Helper::toPropertyValue( edit->text(), *current );
+					if ( not value )
+					{
+						VTX_ERROR( "Invalid value \"{}\" for property \"{}\"", edit->text().toStdString(), name );
+						edit->setText( Helper::toQString( *current ) );
+						return;
+					}
+
+					App::ACTION().execute<App::Action::Property::SetValue>( p_system, p_scope, p_index, name, *value );
+				}
+			);
+
+			_propertyFields.push_back( PropertyField { edit, p_scope, p_index, name } );
+		}
+
+		_layout->addWidget( groupBox );
+	}
+
 	Selection::Selection( QWidget * const p_parent ) : QWidget( p_parent )
 	{
 		const Util::ScopedChrono timer( "QT::Widget::Selection::Selection" );
@@ -53,6 +125,7 @@ namespace VTX::UI::QT::Widget
 		auto &	   reg					= REG();
 		const auto entities				= reg.view<App::System::Selection>();
 		Entity	   editableSystemEntity = InvalidEntity;
+		Entity	   selectedSystemEntity = InvalidEntity;
 		Index	   selectedSystemCount	= 0;
 
 		for ( const Entity entity : entities )
@@ -63,6 +136,7 @@ namespace VTX::UI::QT::Widget
 				continue;
 			}
 
+			selectedSystemEntity = entity;
 			selectedSystemCount++;
 			if ( App::Helper::System::getSelectionState( { entity, E_SYSTEM_ITEM::SYSTEM } )
 				 == App::System::E_SELECTION_STATE::FULL )
@@ -167,9 +241,7 @@ namespace VTX::UI::QT::Widget
 
 			const auto & metadata = reg.get<IO::Metadata>( entity );
 
-			const QString systemName = ( metadata.pdbIDCode == IO::PDB_ID_CODE_DEFAULT )
-										   ? QString::fromStdString( metadata.path.stem().string() )
-										   : QString::fromStdString( metadata.pdbIDCode );
+			const QString systemName = QString::fromStdString( App::Helper::Scene::getSystemName( metadata ) );
 
 			const auto systemState = App::Helper::System::getSelectionState( { entity, E_SYSTEM_ITEM::SYSTEM } );
 			if ( systemState == App::System::E_SELECTION_STATE::FULL )
@@ -262,10 +334,61 @@ namespace VTX::UI::QT::Widget
 		_layout->addWidget( Helper::makeQObject<QLabel>(
 			QString( "Atoms: %1" ).arg( VTX::UI::QT::Helper::formatNumber( countAtom ) ), this ) );
 
+		// Properties.
+		if ( selectedSystemCount == 1 && reg.all_of<App::System::Property>( selectedSystemEntity ) )
+		{
+			const auto & topology  = reg.get<Core::Struct::Topology>( selectedSystemEntity );
+			const auto & atoms	   = reg.get<App::System::Selection>( selectedSystemEntity ).atoms;
+			const size_t atomCount = atoms.count();
+			const Index	 firstAtom = static_cast<Index>( *atoms.begin() );
+			const Index	 residue   = topology.getAtomResidueIndex( firstAtom );
+
+			_propertySystem = selectedSystemEntity;
+
+			if ( atomCount == 1 )
+			{
+				_addPropertyGroup( "Atom properties", selectedSystemEntity, E_SYSTEM_ITEM::ATOM, firstAtom );
+			}
+
+			if ( atomCount == topology.getResidueAtomCount( residue )
+				 && atoms.test( topology.getResidueAtomRange( residue ) ) )
+			{
+				_addPropertyGroup( "Residue properties", selectedSystemEntity, E_SYSTEM_ITEM::RESIDUE, residue );
+			}
+		}
+
 		// Connect.
 		_connTransformChanged
 			= App::REG().on_update<Util::Math::Transform>().connect<&Selection::_transformUpdated>( this );
 		_connMetadataChanged = App::REG().on_update<IO::Metadata>().connect<&Selection::_metadataUpdated>( this );
+		_connPropertyChanged
+			= App::REG().on_update<App::System::Property>().connect<&Selection::_propertyUpdated>( this );
+	}
+
+	void Selection::_propertyUpdated( Registry &, const Entity p_entity )
+	{
+		if ( p_entity != _propertySystem )
+		{
+			return;
+		}
+
+		for ( const PropertyField & field : _propertyFields )
+		{
+			if ( not field.edit || ( field.edit->hasFocus() && field.edit->isModified() ) )
+			{
+				continue;
+			}
+
+			const std::optional<App::System::PropertyValue> value
+				= App::Helper::Property::getValue( p_entity, field.scope, field.index, field.name );
+			if ( not value )
+			{
+				continue;
+			}
+
+			const QSignalBlocker blocker( field.edit );
+			field.edit->setText( Helper::toQString( *value ) );
+		}
 	}
 
 	void Selection::_transformUpdated( Registry & p_reg, const Entity p_entity )
