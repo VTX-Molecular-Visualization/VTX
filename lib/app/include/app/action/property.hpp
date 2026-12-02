@@ -3,9 +3,10 @@
 #include "app/ecs.hpp"
 #include "app/system/property.hpp"
 #include <core/struct/topology.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
-#include <util/filesystem.hpp>
+#include <util/json.hpp>
 #include <vector>
 
 namespace VTX::App::Action::Property
@@ -13,8 +14,15 @@ namespace VTX::App::Action::Property
 	/**
 	 * @brief Import property values from a file and a system.
 	 */
+	struct ImportField
+	{
+		Util::Json::FieldPath					   path;
+		std::string								   name;
+		std::optional<Core::Struct::E_SYSTEM_ITEM> scope;
+	};
+
 	struct Import
-	{ void execute( Entity, const FilePath &, const std::vector<std::string> & ); };
+	{ void execute( Entity, const Util::Json::Document &, const std::vector<ImportField> & ); };
 
 	/**
 	 * @brief Set property values for a given system and scope.

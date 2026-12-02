@@ -9,20 +9,26 @@
 
 namespace VTX::App::Action::Property
 {
-	void Import::execute( const Entity p_system, const FilePath & p_path, const std::vector<std::string> & p_paths )
+	void Import::execute(
+		const Entity					 p_system,
+		const Util::Json::Document &	 p_document,
+		const std::vector<ImportField> & p_fields
+	)
 	{
-		const Util::Json::Document	   document		= Util::Json::read( p_path );
 		const Core::Struct::Topology & topology		= REG().get<Core::Struct::Topology>( p_system );
 		const size_t				   atomCount	= topology.getAtomCount();
 		const size_t				   residueCount = topology.getOriginalResidueCount();
 
-		std::vector<Util::Json::FieldPath> fieldPaths;
-		fieldPaths.reserve( p_paths.size() );
-		for ( const std::string & path : p_paths )
+		std::vector<Util::Json::FieldPath> paths;
+		std::vector<std::string>		   requestedNames;
+		paths.reserve( p_fields.size() );
+		requestedNames.reserve( p_fields.size() );
+		for ( const ImportField & field : p_fields )
 		{
-			fieldPaths.push_back( Util::Json::parseFieldPath( path ) );
+			paths.push_back( field.path );
+			requestedNames.push_back( field.name );
 		}
-		const std::vector<std::string> names = Helper::Property::getDefaultNames( fieldPaths );
+		const std::vector<std::string> names = Helper::Property::getNames( paths, requestedNames );
 
 		struct PendingProperty
 		{
@@ -30,30 +36,37 @@ namespace VTX::App::Action::Property
 			App::System::PropertyValues values;
 		};
 		std::vector<PendingProperty> pendingProperties;
-		pendingProperties.reserve( fieldPaths.size() );
+		pendingProperties.reserve( p_fields.size() );
 
-		for ( size_t i = 0; i < fieldPaths.size(); ++i )
+		for ( const ImportField & field : p_fields )
 		{
-			const std::string &				  path		 = p_paths[ i ];
-			const Util::Json::FieldPath &	  fieldPath	 = fieldPaths[ i ];
-			const size_t					  valueCount = Util::Json::resolve( document, fieldPath ).size();
-			const std::optional<App::System::E_VALUE_TYPE> type = Helper::Property::detectType( document, fieldPath );
+			const std::string path		 = Util::Json::toString( field.path );
+			const size_t	  valueCount = Util::Json::resolve( p_document, field.path ).size();
+
+			const std::optional<App::System::E_VALUE_TYPE> type = Helper::Property::detectType( p_document, field.path );
 			if ( not type )
 			{
 				throw VTXException( "Property path \"{}\" has mixed or missing values", path );
 			}
 
-			// Detect scope base on the number of values.
 			Core::Struct::E_SYSTEM_ITEM scope;
-			if ( valueCount == atomCount )
+			if ( field.scope )
+			{
+				scope = *field.scope;
+			}
+			else if ( valueCount == atomCount )
 			{
 				scope = Core::Struct::E_SYSTEM_ITEM::ATOM;
 			}
-			else if ( valueCount == residueCount )
+			else
 			{
 				scope = Core::Struct::E_SYSTEM_ITEM::RESIDUE;
 			}
-			else
+
+			const bool validScope
+				= scope == Core::Struct::E_SYSTEM_ITEM::ATOM || scope == Core::Struct::E_SYSTEM_ITEM::RESIDUE;
+			const size_t expectedCount = scope == Core::Struct::E_SYSTEM_ITEM::ATOM ? atomCount : residueCount;
+			if ( not validScope || valueCount != expectedCount )
 			{
 				throw VTXException(
 					"Property path \"{}\" has {} values, the system has {} atoms and {} residues",
@@ -65,7 +78,7 @@ namespace VTX::App::Action::Property
 			}
 
 			pendingProperties.push_back(
-				PendingProperty { scope, Helper::Property::readValues( document, fieldPath, *type ) }
+				PendingProperty { scope, Helper::Property::readValues( p_document, field.path, *type ) }
 			);
 		}
 

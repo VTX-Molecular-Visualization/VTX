@@ -29,7 +29,10 @@ namespace VTX::App::Helper::Property
 	/**
 	 * @brief Avoid collision of property names.
 	 */
-	std::vector<std::string> getDefaultNames( const std::vector<Util::Json::FieldPath> & );
+	std::vector<std::string> getNames(
+		const std::vector<Util::Json::FieldPath> &,
+		const std::vector<std::string> & = {}
+	);
 
 	/**
 	 * @brief Gets a value from a vector of custom values.

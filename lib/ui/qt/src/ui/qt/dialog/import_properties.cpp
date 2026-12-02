@@ -16,8 +16,6 @@
 #include <magic_enum/magic_enum.hpp>
 #include <optional>
 #include <util/action_manager.hpp>
-#include <util/logger.hpp>
-#include <util/string.hpp>
 
 namespace VTX::UI::QT::Dialog
 {
@@ -119,7 +117,7 @@ namespace VTX::UI::QT::Dialog
 		{
 			fieldPaths.push_back( entry.fieldPath );
 		}
-		const std::vector<std::string> names = PropertyHelper::getDefaultNames( fieldPaths );
+		const std::vector<std::string> names = PropertyHelper::getNames( fieldPaths );
 		for ( size_t i = 0; i < _entries.size(); ++i )
 		{
 			_entries[ i ].item->setText( COLUMN_NAME, QString::fromStdString( names[ i ] ) );
@@ -316,34 +314,22 @@ namespace VTX::UI::QT::Dialog
 
 	void ImportProperties::_import() const
 	{
-		const Entity system = _cbSystem->currentData().value<Entity>();
-
+		std::vector<App::Action::Property::ImportField> fields;
 		for ( const Entry & entry : _entries )
 		{
-			if ( not entry.enabled || entry.item->checkState( COLUMN_KEY ) != Qt::Checked )
+			if ( entry.enabled && entry.item->checkState( COLUMN_KEY ) == Qt::Checked )
 			{
-				continue;
-			}
-
-			const std::string name = Util::String::trim( entry.item->text( COLUMN_NAME ).toStdString() );
-			if ( name.empty() )
-			{
-				VTX_ERROR( "Property from {} has no name, skipped", Util::Json::toString( entry.fieldPath ) );
-				continue;
-			}
-
-			try
-			{
-				const auto scope = static_cast<Core::Struct::E_SYSTEM_ITEM>( entry.cbScope->currentData().toInt() );
-
-				App::ACTION().execute<App::Action::Property::Set>(
-					system, name, scope, PropertyHelper::readValues( _document, entry.fieldPath, entry.type )
+				fields.push_back(
+					App::Action::Property::ImportField {
+						.path  = entry.fieldPath,
+						.name  = entry.item->text( COLUMN_NAME ).toStdString(),
+						.scope = static_cast<Core::Struct::E_SYSTEM_ITEM>( entry.cbScope->currentData().toInt() ) }
 				);
 			}
-			catch ( const std::exception & p_e )
-			{
-				VTX_ERROR( "Unable to import property \"{}\": {}", name, p_e.what() );
-			}
 		}
+
+		App::ACTION().execute<App::Action::Property::Import>(
+			_cbSystem->currentData().value<Entity>(), _document, fields
+		);
 	}
 } // namespace VTX::UI::QT::Dialog

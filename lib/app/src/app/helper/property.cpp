@@ -1,5 +1,5 @@
 #include "app/helper/property.hpp"
-#include <algorithm>
+#include <unordered_set>
 #include <util/string.hpp>
 
 namespace VTX::App::Helper::Property
@@ -40,18 +40,37 @@ namespace VTX::App::Helper::Property
 		}
 	}
 
-	std::vector<std::string> getDefaultNames( const std::vector<Util::Json::FieldPath> & p_paths )
+	std::vector<std::string> getNames(
+		const std::vector<Util::Json::FieldPath> & p_paths,
+		const std::vector<std::string> &		   p_requestedNames
+	)
 	{
-		std::vector<std::string> names;
-		names.reserve( p_paths.size() );
+		std::vector<std::string> names( p_paths.size() );
 
-		const auto exists = [ &names ]( const std::string_view p_name )
-		{ return std::ranges::find( names, p_name ) != names.end(); };
-
-		for ( const Util::Json::FieldPath & path : p_paths )
+		std::unordered_set<std::string> taken;
+		const auto exists = [ &taken ]( const std::string_view p_name ) { return taken.contains( std::string( p_name ) ); };
+		const auto assign = [ & ]( const size_t p_index, const std::string & p_name )
 		{
-			const std::string key = Util::String::trim( Util::Json::getLastKey( path ) );
-			names.push_back( Util::String::generateUniqueName( key.empty() ? "property" : key, exists ) );
+			names[ p_index ] = Util::String::generateUniqueName( p_name, exists );
+			taken.insert( names[ p_index ] );
+		};
+
+		for ( size_t i = 0; i < p_paths.size() && i < p_requestedNames.size(); ++i )
+		{
+			const std::string requested = Util::String::trim( p_requestedNames[ i ] );
+			if ( not requested.empty() )
+			{
+				assign( i, requested );
+			}
+		}
+
+		for ( size_t i = 0; i < p_paths.size(); ++i )
+		{
+			if ( names[ i ].empty() )
+			{
+				const std::string key = Util::String::trim( Util::Json::getLastKey( p_paths[ i ] ) );
+				assign( i, key.empty() ? "property" : key );
+			}
 		}
 
 		return names;
