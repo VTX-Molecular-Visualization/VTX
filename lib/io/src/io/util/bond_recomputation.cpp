@@ -232,6 +232,9 @@ namespace VTX::IO::Util::BondRecomputation
 		_recomputeCandidates(
 			p_topology, p_frame, p_atomGrid, candidateAtomIndexes, isCandidateAtom, recomputedBondCount );
 
+		p_topology.bondPairAtomIndexes.shrink_to_fit();
+		p_topology.bondOrders.shrink_to_fit();
+
 		VTX_INFO( "Recomputed {} bonds", recomputedBondCount );
 	}
 

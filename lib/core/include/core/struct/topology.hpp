@@ -66,7 +66,8 @@ namespace VTX::Core::Struct
 		/**
 		 * @brief Residue names.
 		 */
-		std::vector<std::string> residueNames;
+		std::vector<std::string> residueNameDictionary;
+		std::vector<uint>		 residueNameIds;
 		/**
 		 * @brief Index of the chain each residue belongs to.
 		 */
@@ -103,7 +104,8 @@ namespace VTX::Core::Struct
 		/**
 		 * @brief Atom names.
 		 */
-		std::vector<std::string> atomNames;
+		std::vector<std::string> atomNameDictionary;
+		std::vector<uint>		 atomNameIds;
 		/**
 		 * @brief Mapping from current atom index to original source atom index after retopology.
 		 */
@@ -198,7 +200,7 @@ namespace VTX::Core::Struct
 		{ return residueSymbols[ p_residueIndex ]; }
 
 		const std::string & getResidueName( const Index p_residueIndex ) const noexcept
-		{ return residueNames[ p_residueIndex ]; }
+		{ return residueNameDictionary[ residueNameIds[ p_residueIndex ] ]; }
 
 		Index getResidueChainIndex( const Index p_residueIndex ) const noexcept
 		{ return residueChainIndexes[ p_residueIndex ]; }
@@ -254,7 +256,8 @@ namespace VTX::Core::Struct
 		ChemDB::Atom::SYMBOL getAtomSymbol( const Index p_atomIndex ) const noexcept
 		{ return atomSymbols[ p_atomIndex ]; }
 
-		const std::string & getAtomName( const Index p_atomIndex ) const noexcept { return atomNames[ p_atomIndex ]; }
+		const std::string & getAtomName( const Index p_atomIndex ) const noexcept
+		{ return atomNameDictionary[ atomNameIds[ p_atomIndex ] ]; }
 
 		std::optional<Index> getAtomOriginalIndex( const Index p_atomIndex ) const noexcept
 		{

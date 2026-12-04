@@ -397,7 +397,8 @@ namespace
 		TopologyBuilder & residue( const std::string & name, int id )
 		{
 			top.residueSymbols.push_back( VTX::Core::ChemDB::Residue::SYMBOL::UNKNOWN );
-			top.residueNames.push_back( name );
+			top.residueNameIds.push_back( VTX::uint( top.residueNameDictionary.size() ) );
+			top.residueNameDictionary.push_back( name );
 			top.residueChainIndexes.push_back( top.getChainCount() - 1 );
 			top.residueOriginalIds.push_back( VTX::Index( id ) );
 			top.residueFirstAtomIndexes.push_back( top.getAtomCount() );
@@ -409,7 +410,8 @@ namespace
 
 		TopologyBuilder & atom( const std::string & name, VTX::Core::ChemDB::Atom::SYMBOL sym )
 		{
-			top.atomNames.push_back( name );
+			top.atomNameIds.push_back( VTX::uint( top.atomNameDictionary.size() ) );
+			top.atomNameDictionary.push_back( name );
 			top.atomSymbols.push_back( sym );
 			top.atomResidueIndexes.push_back( top.getResidueCount() - 1 );
 			top.residueAtomCounts.back()++;
@@ -612,7 +614,7 @@ TEST_CASE( "VTX_IO - writeFile atom filter: excluded atoms absent and kept atoms
 	FixedTrajectory traj;
 	traj.frame = { { 1.f, 0.f, 0.f }, { 99.f, 0.f, 0.f }, { 3.f, 0.f, 0.f } };
 
-	const AtomFilter keepNonN = [ &top ]( const size_t & i ) -> bool { return top.atomNames[ i ] != "N"; };
+	const AtomFilter keepNonN = [ &top ]( const size_t & i ) -> bool { return top.getAtomName( static_cast<VTX::Index>( i ) ) != "N"; };
 
 	const VTX::FilePath			   dest = multiOutDir() / "filter_single.pdb";
 	std::vector<WriteArgs::System> topologies;
@@ -670,7 +672,7 @@ TEST_CASE( "VTX_IO - writeFile multi-system with filter: combined atom count cor
 	const AtomFilter keepNonN = [ &sys2 ]( const size_t & i ) -> bool
 	{
 		//
-		return sys2.atomNames[ i ] != "N";
+		return sys2.getAtomName( static_cast<VTX::Index>( i ) ) != "N";
 		//
 	};
 
@@ -696,7 +698,7 @@ TEST_CASE( "VTX_IO - writeFile multi-system with filter: combined atom count cor
 
 	for ( VTX::Index i = 0; i < reread.getAtomCount(); ++i )
 	{
-		CHECK( reread.atomNames[ i ] != "N" );
+		CHECK( reread.getAtomName( i ) != "N" );
 	}
 
 	REQUIRE( positions.size() == 5 );
