@@ -6,12 +6,13 @@ namespace VTX::Tool::Structalign
 {
 	struct AlignableSystem
 	{
-		Entity system		  = InvalidEntity;
-		bool   includeSolvent = false;
+		std::string name;
+		Entity		system		   = InvalidEntity;
+		bool		includeSolvent = false;
 	};
 
 	struct StructureAlignmentParameters
 	{
-		AlignableSystem staticSystem, mobileStructure;
+		AlignableSystem staticSystem, mobileSystem;
 	};
 } // namespace VTX::Tool::Structalign

@@ -50,6 +50,7 @@ namespace VTX::Tool::Structalign::ui
 		QPointer<QCheckBox>	  _chkStaticWater;
 		QPointer<QCheckBox>	  _chkMobileWater;
 		QPointer<QPushButton> _buttonStart;
+		QPointer<QLabel>	  _dynamicMessage;
 
 		Util::EventHub::ScopedConnection _systemLoadConnection;
 		Util::EventHub::ScopedConnection _systemDestroyedConnection;

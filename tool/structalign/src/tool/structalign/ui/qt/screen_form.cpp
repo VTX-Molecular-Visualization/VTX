@@ -9,12 +9,17 @@
 #include <app/ecs.hpp>
 #include <app/events.hpp>
 #include <app/helper/scene.hpp>
+#include <app/helper/trajectory.hpp>
 #include <app/services.hpp>
+#include <core/struct/topology.hpp>
 #include <io/metadata.hpp>
+#include <tool/structalign/actions/align.hpp>
 #include <tool/structalign/backend/align.hpp>
 #include <tool/structalign/shared.hpp>
 #include <tool/structalign/ui/qt/screen_form.hpp>
 #include <ui/qt/helper.hpp>
+#include <util/action_manager.hpp>
+#include <util/ecs.hpp>
 
 Q_DECLARE_METATYPE( VTX::Entity ) // used to allow QVariant conversion
 
@@ -117,6 +122,9 @@ namespace VTX::Tool::Structalign::ui
 			_buttonStart->setFont( font );
 		}
 		mainLayout->addWidget( _buttonStart );
+		mainLayout->addSpacing( 10 );
+		_dynamicMessage = VTX::UI::QT::Helper::makeQObject<QLabel>( "", p_parent );
+		mainLayout->addWidget( _dynamicMessage );
 
 		mainLayout->addStretch( 1 );
 	}
@@ -135,7 +143,7 @@ namespace VTX::Tool::Structalign::ui
 			_cbMobile.data(),
 			&QComboBox::currentIndexChanged,
 			_cbMobile.data(),
-			[ this ]( int ) { _onSelectionChanged( *_cbMobile, *_cbStatic, _parameters->mobileStructure.system ); }
+			[ this ]( int ) { _onSelectionChanged( *_cbMobile, *_cbStatic, _parameters->mobileSystem.system ); }
 		);
 
 		QObject::connect(
@@ -148,7 +156,7 @@ namespace VTX::Tool::Structalign::ui
 			_chkMobileWater.data(),
 			&QCheckBox::toggled,
 			_chkMobileWater.data(),
-			[ this ]( bool p_checked ) { _parameters->mobileStructure.includeSolvent = p_checked; }
+			[ this ]( bool p_checked ) { _parameters->mobileSystem.includeSolvent = p_checked; }
 		);
 
 		_systemLoadConnection = App::HUB().connect<App::Events::SystemLoad, &ScreenForms::_onSystemLoad>( this );
@@ -167,6 +175,14 @@ namespace VTX::Tool::Structalign::ui
 		_cbMobile->clear();
 		for ( const Entity system : App::Helper::Scene::getAllSystems() )
 		{
+			if ( App::Helper::Trajectory::hasMultiFrameTrajectory( system ) )
+			{
+				// We currently don't support system with a trajectory in it.
+				// This rises up to much questions : Do we want to align first frames and apply resulting transform on
+				// every frame ? Do we want to align pairs of frames from both trajectories ? Do we want to average
+				// residue position over the all trajectories ? Instead we limit the alignments to single frame systems.
+				continue;
+			}
 			const QString name = systemDisplayName( system );
 			_cbStatic->addItem( name, QVariant::fromValue<Entity>( system ) );
 			_cbMobile->addItem( name, QVariant::fromValue<Entity>( system ) );
@@ -204,10 +220,10 @@ namespace VTX::Tool::Structalign::ui
 
 	void ScreenForms::_syncParameters()
 	{
-		_parameters->staticSystem.system			= currentEntity( *_cbStatic );
-		_parameters->mobileStructure.system			= currentEntity( *_cbMobile );
-		_parameters->staticSystem.includeSolvent	= _chkStaticWater->isChecked();
-		_parameters->mobileStructure.includeSolvent = _chkMobileWater->isChecked();
+		_parameters->staticSystem.system		 = currentEntity( *_cbStatic );
+		_parameters->mobileSystem.system		 = currentEntity( *_cbMobile );
+		_parameters->staticSystem.includeSolvent = _chkStaticWater->isChecked();
+		_parameters->mobileSystem.includeSolvent = _chkMobileWater->isChecked();
 	}
 
 	void ScreenForms::_onSystemLoad( const App::Events::SystemLoad & p_event )
@@ -231,8 +247,8 @@ namespace VTX::Tool::Structalign::ui
 	void ScreenForms::_onSystemDestroyed( const App::Events::SystemDestroyed & p_event )
 	{
 		// The entity is already destroyed in the registry at this point : only its handle can be used.
-		const bool wasSelected = p_event.system == _parameters->staticSystem.system
-								 or p_event.system == _parameters->mobileStructure.system;
+		const bool wasSelected
+			= p_event.system == _parameters->staticSystem.system or p_event.system == _parameters->mobileSystem.system;
 		{
 			const QSignalBlocker blockStatic( _cbStatic.data() );
 			const QSignalBlocker blockMobile( _cbMobile.data() );
@@ -270,6 +286,64 @@ namespace VTX::Tool::Structalign::ui
 		}
 	}
 
-	void ScreenForms::_onAlignButtonPushed() {}
+	void ScreenForms::_onAlignButtonPushed()
+	{
+		// Some sanity checks first
+		using namespace App::Helper::Trajectory;
+		if ( hasMultiFrameTrajectory( _parameters->mobileSystem.system )
+			 or hasMultiFrameTrajectory( _parameters->staticSystem.system ) )
+		{
+			_dynamicMessage->setText( "Alignment on trajectory not supported." );
+			return;
+		}
+		if ( getAvailableFrames( _parameters->mobileSystem.system ).getCount() == 0
+			 or getAvailableFrames( _parameters->staticSystem.system ).getCount() == 0 )
+		{
+			_dynamicMessage->setText( "No position data." );
+			return;
+		}
+
+		Core::Struct::FrameView mobileSystemPositions, staticSystemPositions;
+		if ( not visitCurrentFrame(
+				 _parameters->mobileSystem.system,
+				 [ &mobileSystemPositions ]( Core::Struct::FrameView p_ ) { mobileSystemPositions = p_; }
+			 ) )
+		{
+			_dynamicMessage->setText( QString( "Could not get position data from " ) + _cbMobile->currentText() );
+			return;
+		}
+		if ( not visitCurrentFrame(
+				 _parameters->staticSystem.system,
+				 [ &staticSystemPositions ]( Core::Struct::FrameView p_ ) { staticSystemPositions = p_; }
+			 ) )
+		{
+			_dynamicMessage->setText( QString( "Could not get position data from " ) + _cbStatic->currentText() );
+			return;
+		}
+		// Sanity checks passed. We reset the error message to show the user that everything is gonna be alright.
+		_dynamicMessage->setText( "" );
+
+		const auto * const mobileTopolPtr
+			= App::REG().try_get<Core::Struct::Topology>( _parameters->mobileSystem.system );
+
+		const auto * const staticTopolPtr
+			= App::REG().try_get<Core::Struct::Topology>( _parameters->staticSystem.system );
+
+		const App::System::Visibility &mobileSystemVisibility
+			= App::REG().get<App::System::Visibility>( _parameters->mobileSystem.system ),
+			staticSystemVisibility = App::REG().get<App::System::Visibility>( _parameters->staticSystem.system );
+
+		// Only CEAlign supported yet
+		backend::Structure mobileStruct {
+			*mobileTopolPtr, mobileSystemPositions, mobileSystemVisibility, _parameters->mobileSystem.includeSolvent
+		};
+		backend::Structure staticStruc {
+			*staticTopolPtr, staticSystemPositions, staticSystemVisibility, _parameters->staticSystem.includeSolvent
+		};
+		backend::CEAlignParameters ceAlignParams { .staticStructure = std::move( staticStruc ),
+												   .mobileStructure = std::move( mobileStruct ) };
+
+		App::ACTION().execute<Actions::Align>( std::move( ceAlignParams ) );
+	}
 
 } // namespace VTX::Tool::Structalign::ui

@@ -3,6 +3,7 @@
 
 #include <app/system/visibility.hpp>
 #include <core/struct/topology.hpp>
+#include <core/struct/trajectory.hpp>
 #include <util/types.hpp>
 
 namespace VTX::Tool::Structalign::backend
@@ -12,10 +13,10 @@ namespace VTX::Tool::Structalign::backend
 	 */
 	struct Structure
 	{
-		std::reference_wrapper<const Core::Struct::Topology> topology;
-		const std::span<const Vec3f>						 positions;
-		std::optional<App::System::Visibility>				 visibility;
-		bool												 includeSolvent = false;
+		std::reference_wrapper<const Core::Struct::Topology>				 topology;
+		const Core::Struct::FrameView										 positions;
+		std::optional<std::reference_wrapper<const App::System::Visibility>> visibility;
+		bool																 includeSolvent = false;
 	};
 
 	struct CEAlignParameters
