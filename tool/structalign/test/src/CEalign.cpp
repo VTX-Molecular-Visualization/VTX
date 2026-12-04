@@ -9,6 +9,7 @@
 #include <io/metadata.hpp>
 #include <tool/structalign/backend/align.hpp>
 #include <util/action_manager.hpp>
+#include <util/logger.hpp>
 #include <util/math.hpp>
 
 namespace
@@ -16,15 +17,16 @@ namespace
 
 	struct Structure
 	{
-		const VTX::Core::Struct::Topology *	  topology	 = nullptr;
-		const VTX::Core::Struct::Trajectory * trajectory = nullptr;
+		VTX::Entity						entity	   = VTX::InvalidEntity;
+		VTX::Core::Struct::Topology *	topology   = nullptr;
+		VTX::Core::Struct::Trajectory * trajectory = nullptr;
 
 		operator VTX::Tool::Structalign::backend::Structure() const
 
 		{
 			assert( topology != nullptr );
 			assert( trajectory != nullptr );
-			return VTX::Tool::Structalign::backend::Structure { *topology, trajectory->frames.back() };
+			return VTX::Tool::Structalign::backend::Structure { entity, *topology, trajectory->frames.back() };
 		}
 	};
 
@@ -36,7 +38,7 @@ namespace
 		REQUIRE( system != VTX::InvalidEntity );
 		auto [ topology, trajectory ]
 			= VTX::App::REG().get<VTX::Core::Struct::Topology, VTX::Core::Struct::Trajectory>( system );
-		return Structure { .topology = &topology, .trajectory = &trajectory };
+		return Structure { .entity = system, .topology = &topology, .trajectory = &trajectory };
 	}
 
 	struct AlignmentTestReport
@@ -83,12 +85,19 @@ namespace
 		VTX::Tool::Structalign::backend::CEAlignResults	   results;
 		VTX::Tool::Structalign::backend::align( params, results );
 
+		VTX::Tool::Structalign::backend::Transformer transformer { results.transformMatrix };
+		for ( auto & it_atomPositions : mobileStruct.trajectory->frames.back() )
+		{
+			transformer.apply( it_atomPositions );
+		}
+
 		float controlVsMobileRmsd = VTX::Util::Math::computeRmsd(
 			mobileStruct.trajectory->frames.back(),
 			controlStruct.trajectory->frames.back(),
-			results.transformMatrix,
+			VTX::MAT3F_ID,
 			VTX::MAT3F_ID
 		);
+		VTX::VTX_DEBUG( "RMSD value for {}: {}", p_param.alignedMobileStructFileName, controlVsMobileRmsd );
 		p_report.rmsdUnderTolerance = controlVsMobileRmsd < p_param.rsmdTolerance;
 	}
 

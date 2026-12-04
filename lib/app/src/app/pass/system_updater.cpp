@@ -28,6 +28,10 @@ namespace VTX::App::Pass
 			= hub.connect<Events::TrajectoryCurrentFrameChange, &SystemUpdater::_onTrajectoryCurrentFrameChange>(
 				this
 			);
+		_trajectoryFrameUpdatedConnection
+			= hub.connect<Events::TrajectoryCurrentFrameUpdated, &SystemUpdater::_onTrajectoryCurrentFrameUpdated>(
+				this
+			);
 		_topologyUpdatedConnection
 			= reg.on_update<Core::Struct::Topology>().connect<&SystemUpdater::_onUpdateTopology>( this );
 		_transformUpdatedConnection
@@ -230,6 +234,12 @@ namespace VTX::App::Pass
 		{
 			RENDERER().setSystemPositions( systemIt->second, p_event.frame );
 		}
+	}
+
+	void SystemUpdater::_onTrajectoryCurrentFrameUpdated( const Events::TrajectoryCurrentFrameUpdated & p_event )
+	{
+		// Although this event is conceptually different from switch frames, the stuff we need to do is quite similar.
+		_onTrajectoryCurrentFrameChange( { p_event.system, p_event.frame } );
 	}
 
 	void SystemUpdater::_onDestroySystem( Registry &, const Entity p_e )

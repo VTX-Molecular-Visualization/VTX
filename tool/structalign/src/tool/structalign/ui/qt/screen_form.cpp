@@ -158,6 +158,9 @@ namespace VTX::Tool::Structalign::ui
 			_chkMobileWater.data(),
 			[ this ]( bool p_checked ) { _parameters->mobileSystem.includeSolvent = p_checked; }
 		);
+		QObject::connect(
+			_buttonStart.data(), &QPushButton::pressed, _buttonStart.data(), [ this ]() { _onAlignButtonPushed(); }
+		);
 
 		_systemLoadConnection = App::HUB().connect<App::Events::SystemLoad, &ScreenForms::_onSystemLoad>( this );
 		_systemDestroyedConnection
@@ -334,12 +337,16 @@ namespace VTX::Tool::Structalign::ui
 			staticSystemVisibility = App::REG().get<App::System::Visibility>( _parameters->staticSystem.system );
 
 		// Only CEAlign supported yet
-		backend::Structure mobileStruct {
-			*mobileTopolPtr, mobileSystemPositions, mobileSystemVisibility, _parameters->mobileSystem.includeSolvent
-		};
-		backend::Structure staticStruc {
-			*staticTopolPtr, staticSystemPositions, staticSystemVisibility, _parameters->staticSystem.includeSolvent
-		};
+		backend::Structure		   mobileStruct { _parameters->mobileSystem.system,
+												  *mobileTopolPtr,
+												  mobileSystemPositions,
+												  mobileSystemVisibility,
+												  _parameters->mobileSystem.includeSolvent };
+		backend::Structure		   staticStruc { _parameters->staticSystem.system,
+												 *staticTopolPtr,
+												 staticSystemPositions,
+												 staticSystemVisibility,
+												 _parameters->staticSystem.includeSolvent };
 		backend::CEAlignParameters ceAlignParams { .staticStructure = std::move( staticStruc ),
 												   .mobileStructure = std::move( mobileStruct ) };
 

@@ -79,6 +79,7 @@ namespace VTX::App::Pass
 		 * @brief Push trajectory frame to renderer.
 		 */
 		void _onTrajectoryCurrentFrameChange( const Events::TrajectoryCurrentFrameChange & );
+		void _onTrajectoryCurrentFrameUpdated( const Events::TrajectoryCurrentFrameUpdated & );
 
 		/**
 		 * @brief Push representation preset data to renderer.
@@ -92,6 +93,7 @@ namespace VTX::App::Pass
 		 * @brief Connections.
 		 */
 		Util::EventHub::ScopedConnection _systemLoadConnection;
+		Util::EventHub::ScopedConnection _trajectoryFrameUpdatedConnection;
 		Util::EventHub::ScopedConnection _trajectoryFrameChangedConnection;
 		Util::EventHub::ScopedConnection _topologyUpdatedConnection;
 		Util::EventHub::ScopedConnection _transformUpdatedConnection;

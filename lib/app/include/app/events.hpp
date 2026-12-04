@@ -132,7 +132,19 @@ namespace VTX::App::Events
 		Entity mesh;
 	};
 
+	/**
+	 * @brief Triggers when a new frame must be shown.
+	 */
 	struct TrajectoryCurrentFrameChange
+	{
+		Entity					system = InvalidEntity;
+		Core::Struct::FrameView frame;
+	};
+
+	/**
+	 * @brief Triggers when the current frame's position values have changed.
+	 */
+	struct TrajectoryCurrentFrameUpdated
 	{
 		Entity					system = InvalidEntity;
 		Core::Struct::FrameView frame;

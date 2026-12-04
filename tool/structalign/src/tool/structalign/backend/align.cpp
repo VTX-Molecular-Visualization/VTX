@@ -629,22 +629,19 @@ namespace VTX::Tool::Structalign::backend
 
 		// The input 3D points are stored as columns.
 		Mat4f find3DAffineTransform(
-			const std::vector<Vec3f> & p_source,
-			const std::vector<Vec3f> & p_destination,
+			const std::vector<Vec3f> & p_mobilePositions,
+			const std::vector<Vec3f> & p_staticPosition,
 			const Vec3f &			   p_inCenterOfMass,
 			const Vec3f &			   p_outCenterOfMass
 		)
 		{
-			assert( p_source.size() == p_destination.size() );
+			assert( p_mobilePositions.size() == p_staticPosition.size() );
 
 			// We create writable versions to shift toward the origin (0,0,0)
-			std::vector<Vec3d> source( p_source.begin(), p_source.end() ),
-				destination( p_destination.begin(), p_destination.end() );
+			std::vector<Vec3d> mobilePositions( p_mobilePositions.begin(), p_mobilePositions.end() ),
+				staticPositions( p_staticPosition.begin(), p_staticPosition.end() );
 
-			Mat3d rotationMatix		= MAT3F_ID;
-			Vec3f translationVector = VEC3F_ZERO;
-
-			const double datasetSize = static_cast<double>( p_source.size() );
+			const double datasetSize = static_cast<double>( p_mobilePositions.size() );
 			/*
 			VG : Original code featured this but it doesn't seem to do anything
 
@@ -663,24 +660,26 @@ namespace VTX::Tool::Structalign::backend
 			*/
 
 			// Find the centroids then shift to the origin
-			Vec3d sourceCentroid = VEC3F_ZERO, destinationCentroid = VEC3F_ZERO;
+			Vec3d mobileCentroid = VEC3F_ZERO, staticCentroid = VEC3F_ZERO;
 
-			for ( size_t it_posIdx = 0; it_posIdx < p_source.size(); it_posIdx++ )
+			for ( size_t it_posIdx = 0; it_posIdx < p_mobilePositions.size(); it_posIdx++ )
 			{
-				sourceCentroid += source[ it_posIdx ] / datasetSize;
-				destinationCentroid += destination[ it_posIdx ] / datasetSize;
+				mobileCentroid += mobilePositions[ it_posIdx ] / datasetSize;
+				staticCentroid += staticPositions[ it_posIdx ] / datasetSize;
 			}
 
-			for ( size_t it_posIdx = 0; it_posIdx < source.size(); it_posIdx++ )
+			for ( size_t it_posIdx = 0; it_posIdx < mobilePositions.size(); it_posIdx++ )
 			{
-				source[ it_posIdx ] -= sourceCentroid;
-				destination[ it_posIdx ] -= destinationCentroid;
+				mobilePositions[ it_posIdx ] -= mobileCentroid;
+				staticPositions[ it_posIdx ] -= staticCentroid;
 			}
-			Mat4d transportMatrix = computeTransportMatrix( source, destination );
+			Mat4d transportMatrix = computeTransportMatrix( mobilePositions, staticPositions );
 			Quatd rotationQuat	  = jacobiEigen( transportMatrix );
-			translationVector	  = destinationCentroid - sourceCentroid;
 			Mat4f out			  = Util::Math::toMat4( rotationQuat );
-			out[ 3 ]			  = Vec4f( translationVector, 1.f );
+			out[ 3 ]			  = Vec4f( mobileCentroid, 1.f );
+			out[ 0 ][ 3 ]		  = static_cast<float>( staticCentroid[ 0 ] );
+			out[ 1 ][ 3 ]		  = static_cast<float>( staticCentroid[ 1 ] );
+			out[ 2 ][ 3 ]		  = static_cast<float>( staticCentroid[ 2 ] );
 			return out;
 
 			//////////////////////////////////////////////////////////////
@@ -768,8 +767,8 @@ namespace VTX::Tool::Structalign::backend
 		};
 
 		PathSelection selectBestPath(
-			const std::vector<Vec3f> & p_residuePositionsA,
-			const std::vector<Vec3f> & p_residuePositionsB,
+			const std::vector<Vec3f> & p_mobileResiduePositions,
+			const std::vector<Vec3f> & p_staticResiduePositions,
 			const std::vector<Path> &  p_results,
 			const CEAlignParameters &  p_parameters
 		)
@@ -782,14 +781,14 @@ namespace VTX::Tool::Structalign::backend
 
 				const uint32_t positionsCount = static_cast<uint32_t>( p_parameters.windowSize * it_path.size() );
 
-				std::vector<Vec3f> residuePositionsA = std::vector<Vec3f>();
-				residuePositionsA.resize( positionsCount );
+				std::vector<Vec3f> mobileResiduePositions = std::vector<Vec3f>();
+				mobileResiduePositions.resize( positionsCount );
 
-				std::vector<Vec3f> residuePositionsB = std::vector<Vec3f>();
-				residuePositionsB.resize( positionsCount );
+				std::vector<Vec3f> staticResiduePositions = std::vector<Vec3f>();
+				staticResiduePositions.resize( positionsCount );
 
-				Vec3f centerOfMassA = VEC3F_ZERO;
-				Vec3f centerOfMassB = VEC3F_ZERO;
+				Vec3f centerOfMassMobile = VEC3F_ZERO;
+				Vec3f centerOfMassStatic = VEC3F_ZERO;
 
 				for ( int it_pairIdx = 0; it_pairIdx < it_path.size(); it_pairIdx++ )
 				{
@@ -798,32 +797,36 @@ namespace VTX::Tool::Structalign::backend
 
 					for ( uint32_t it_offsetValue = 0; it_offsetValue < p_parameters.windowSize; it_offsetValue++ )
 					{
-						const Vec3f positionA = p_residuePositionsA[ startIndexA + it_offsetValue ];
-						const Vec3f positionB = p_residuePositionsB[ startIndexB + it_offsetValue ];
+						const Vec3f mobilePositions = p_mobileResiduePositions[ startIndexA + it_offsetValue ];
+						const Vec3f staticPositions = p_staticResiduePositions[ startIndexB + it_offsetValue ];
 
-						residuePositionsA[ it_pairIdx * p_parameters.windowSize + it_offsetValue ] = positionA;
-						residuePositionsB[ it_pairIdx * p_parameters.windowSize + it_offsetValue ] = positionB;
+						mobileResiduePositions[ it_pairIdx * p_parameters.windowSize + it_offsetValue ]
+							= mobilePositions;
+						staticResiduePositions[ it_pairIdx * p_parameters.windowSize + it_offsetValue ]
+							= staticPositions;
 
-						centerOfMassA += positionA / float( positionsCount );
-						centerOfMassB += positionB / float( positionsCount );
+						centerOfMassMobile += mobilePositions / float( positionsCount );
+						centerOfMassStatic += staticPositions / float( positionsCount );
 					}
 				}
-				centerOfMassA /= float( positionsCount );
-				centerOfMassB /= float( positionsCount );
+				centerOfMassMobile /= float( positionsCount );
+				centerOfMassStatic /= float( positionsCount );
 
 				for ( size_t it_residueIdx = 0; it_residueIdx < positionsCount; it_residueIdx++ )
 				{
-					residuePositionsA[ it_residueIdx ] -= centerOfMassA;
-					residuePositionsB[ it_residueIdx ] -= centerOfMassB;
+					mobileResiduePositions[ it_residueIdx ] -= centerOfMassMobile;
+					staticResiduePositions[ it_residueIdx ] -= centerOfMassStatic;
 				}
 
-				const Mat4f eigenMatrix
-					= find3DAffineTransform( residuePositionsA, residuePositionsB, centerOfMassA, centerOfMassB );
+				const Mat4f eigenMatrix = find3DAffineTransform(
+					mobileResiduePositions, staticResiduePositions, centerOfMassMobile, centerOfMassStatic
+				);
 				Mat3f rotationMatrix = { { eigenMatrix[ 0 ][ 0 ], eigenMatrix[ 0 ][ 1 ], eigenMatrix[ 0 ][ 2 ] },
 										 { eigenMatrix[ 1 ][ 0 ], eigenMatrix[ 1 ][ 1 ], eigenMatrix[ 1 ][ 2 ] },
 										 { eigenMatrix[ 2 ][ 0 ], eigenMatrix[ 2 ][ 1 ], eigenMatrix[ 2 ][ 2 ] } };
-				const float rmsd
-					= Util::Math::computeRmsd( residuePositionsA, residuePositionsB, MAT3F_ID, rotationMatrix );
+				const float rmsd	 = Util::Math::computeRmsd(
+					mobileResiduePositions, staticResiduePositions, rotationMatrix, MAT3F_ID
+				);
 
 				if ( result.rmsd != VTX::TypeMax<float> or rmsd < result.rmsd
 					 or ( rmsd == result.rmsd and positionsCount > result.positionsCount ) )
@@ -863,14 +866,14 @@ namespace VTX::Tool::Structalign::backend
 
 		// Calculate CE similarities
 		const VTX::Util::Math::Matrix<float> scoreMatrix
-			= computeScoreMatrix( distanceMatrixStaticMol, distanceMatrixMobileMol, correctedParameters );
+			= computeScoreMatrix( distanceMatrixMobileMol, distanceMatrixStaticMol, correctedParameters );
 
 		// Calculate Top N Paths
 		const std::vector<Path> topPaths
-			= findPath( scoreMatrix, distanceMatrixStaticMol, distanceMatrixMobileMol, correctedParameters );
+			= findPath( scoreMatrix, distanceMatrixMobileMol, distanceMatrixStaticMol, correctedParameters );
 
 		PathSelection bestPath = selectBestPath(
-			staticMoleculeResiduePositions, mobileMoleculeResiduePositions, topPaths, correctedParameters
+			mobileMoleculeResiduePositions, staticMoleculeResiduePositions, topPaths, correctedParameters
 		);
 
 		p_results.transformMatrix	 = bestPath.tranformMatrix;
@@ -894,6 +897,15 @@ namespace VTX::Tool::Structalign::backend
 
 		return result;
 		*/
+	}
+
+	Transformer::Transformer( const Mat4f & p_transformMatrix ) :
+		_translation1 { p_transformMatrix[ 3 ][ 0 ], p_transformMatrix[ 3 ][ 1 ], p_transformMatrix[ 3 ][ 2 ] },
+		_translation2 { p_transformMatrix[ 0 ][ 3 ], p_transformMatrix[ 1 ][ 3 ], p_transformMatrix[ 2 ][ 3 ] },
+		_rotation { { p_transformMatrix[ 0 ][ 0 ], p_transformMatrix[ 0 ][ 1 ], p_transformMatrix[ 0 ][ 2 ] },
+					{ p_transformMatrix[ 1 ][ 0 ], p_transformMatrix[ 1 ][ 1 ], p_transformMatrix[ 1 ][ 2 ] },
+					{ p_transformMatrix[ 2 ][ 0 ], p_transformMatrix[ 2 ][ 1 ], p_transformMatrix[ 2 ][ 2 ] } }
+	{
 	}
 
 } // namespace VTX::Tool::Structalign::backend

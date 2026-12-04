@@ -6,9 +6,8 @@ namespace VTX::Tool::Structalign
 {
 	struct AlignableSystem
 	{
-		std::string name;
-		Entity		system		   = InvalidEntity;
-		bool		includeSolvent = false;
+		Entity system		  = InvalidEntity;
+		bool   includeSolvent = false;
 	};
 
 	struct StructureAlignmentParameters
