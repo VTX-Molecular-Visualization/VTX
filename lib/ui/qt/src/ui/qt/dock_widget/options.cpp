@@ -404,11 +404,11 @@ namespace VTX::UI::QT::DockWidget
 
 		connect(
 			qApp,
-			&QApplication::focusChanged,
+			&QApplication::applicationStateChanged,
 			this,
-			[ this ]( QWidget *, QWidget * const p_now )
+			[ this ]( const Qt::ApplicationState p_state )
 			{
-				if ( isVisible() && p_now != nullptr && ( p_now == this || isAncestorOf( p_now ) ) )
+				if ( isVisible() && p_state == Qt::ApplicationActive )
 				{
 					_refreshFoldersInfos();
 				}
