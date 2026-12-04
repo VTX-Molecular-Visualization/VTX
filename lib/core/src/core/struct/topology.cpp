@@ -32,7 +32,11 @@ namespace VTX::Core::Struct
 		residueAtomCounts.resize( p_count, 0 );
 		residueOriginalIds.resize( p_count, INVALID_INDEX );
 		residueSecondaryStructureTypes.resize( p_count, ChemDB::SecondaryStructure::TYPE::UNKNOWN );
-		residueNames.resize( p_count );
+		if ( residueNameDictionary.empty() )
+		{
+			residueNameDictionary.emplace_back();
+		}
+		residueNameIds.resize( p_count, 0 );
 		residueCategories.resize( p_count, ChemDB::Category::TYPE::UNKNOWN );
 		residueIndexesFromOriginal.reset();
 	}
@@ -41,7 +45,11 @@ namespace VTX::Core::Struct
 	{
 		atomSymbols.resize( p_count, ChemDB::Atom::SYMBOL::UNKNOWN );
 		atomResidueIndexes.resize( p_count, INVALID_INDEX );
-		atomNames.resize( p_count );
+		if ( atomNameDictionary.empty() )
+		{
+			atomNameDictionary.emplace_back();
+		}
+		atomNameIds.resize( p_count, 0 );
 		atomOriginalIndexes.reset();
 		atomIndexesFromOriginal.reset();
 	}
@@ -68,7 +76,8 @@ namespace VTX::Core::Struct
 		}
 		out += dynamicMemoryUsage( p_sys.residueCategories );
 		out += dynamicMemoryUsage( p_sys.residueSymbols );
-		out += dynamicMemoryUsage( p_sys.residueNames );
+		out += dynamicMemoryUsage( p_sys.residueNameDictionary );
+		out += dynamicMemoryUsage( p_sys.residueNameIds );
 		out += dynamicMemoryUsage( p_sys.residueChainIndexes );
 		out += dynamicMemoryUsage( p_sys.residueOriginalIds );
 		out += dynamicMemoryUsage( p_sys.residueFirstAtomIndexes );
@@ -76,7 +85,8 @@ namespace VTX::Core::Struct
 		out += dynamicMemoryUsage( p_sys.residueSecondaryStructureTypes );
 		out += dynamicMemoryUsage( p_sys.atomSymbols );
 		out += dynamicMemoryUsage( p_sys.atomResidueIndexes );
-		out += dynamicMemoryUsage( p_sys.atomNames );
+		out += dynamicMemoryUsage( p_sys.atomNameDictionary );
+		out += dynamicMemoryUsage( p_sys.atomNameIds );
 		out += dynamicMemoryUsage( p_sys.bondPairAtomIndexes );
 		out += dynamicMemoryUsage( p_sys.bondOrders );
 		if ( p_sys.atomOriginalIndexes )

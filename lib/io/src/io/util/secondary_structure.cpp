@@ -53,7 +53,7 @@ namespace VTX::IO::Util::SecondaryStructure
 
 				for ( int i = idxFirstAtom; std::cmp_less( i, idxFirstAtom + atomCount ); ++i )
 				{
-					if ( p_topology.atomNames[ i ] == p_name )
+					if ( p_topology.getAtomName( static_cast<Index>( i ) ) == p_name )
 					{
 						return i;
 					}

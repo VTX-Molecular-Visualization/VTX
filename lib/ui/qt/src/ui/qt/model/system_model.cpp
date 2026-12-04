@@ -138,9 +138,10 @@ namespace VTX::UI::QT::Model
 			{
 				assert( index < data.getResidueCount() );
 
-				if ( not data.residueNames[ index ].empty() )
+				const std::string & residueName = data.getResidueName( index );
+				if ( not residueName.empty() )
 				{
-					return QString::fromStdString( data.residueNames[ index ] );
+					return QString::fromStdString( residueName );
 				}
 				else
 				{
@@ -151,9 +152,10 @@ namespace VTX::UI::QT::Model
 			{
 				assert( index < data.getAtomCount() );
 
-				if ( not data.atomNames[ index ].empty() )
+				const std::string & atomName = data.getAtomName( index );
+				if ( not atomName.empty() )
 				{
-					return QString::fromStdString( data.atomNames[ index ] );
+					return QString::fromStdString( atomName );
 				}
 				else
 				{
