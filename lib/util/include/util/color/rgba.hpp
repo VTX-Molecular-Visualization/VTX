@@ -233,6 +233,8 @@ namespace VTX::Util::Color
 		Rgba withSaturation( const float p_factor ) const noexcept;
 		Rgba toLinear() const noexcept;
 		Rgba toSRGB() const noexcept;
+		Vec3f toOklab() const noexcept;
+		static Rgba fromOklab( const Vec3f & p_lab, const float p_alpha = 1.f ) noexcept;
 		Rgba toHighContrast() const noexcept;
 		Rgba toColorblind() const noexcept;
 

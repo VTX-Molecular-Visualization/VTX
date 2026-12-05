@@ -52,6 +52,47 @@ namespace VTX::Util::Color
 	Rgba Rgba::toSRGB() const noexcept
 	{ return Rgba( _linearToSrgb( r() ), _linearToSrgb( g() ), _linearToSrgb( b() ), a() ); }
 
+	// Björn Ottosson, "A perceptual color space for image processing" (2020)
+	// https://bottosson.github.io/posts/oklab/
+	Vec3f Rgba::toOklab() const noexcept
+	{
+		const Rgba linear = toLinear();
+
+		const float l
+			= std::cbrt( 0.4122214708f * linear.r() + 0.5363325363f * linear.g() + 0.0514459929f * linear.b() );
+		const float m
+			= std::cbrt( 0.2119034982f * linear.r() + 0.6806995451f * linear.g() + 0.1073969566f * linear.b() );
+		const float s
+			= std::cbrt( 0.0883024619f * linear.r() + 0.2817188376f * linear.g() + 0.6299787005f * linear.b() );
+
+		return Vec3f(
+			0.2104542553f * l + 0.7936177850f * m - 0.0040720468f * s,
+			1.9779984951f * l - 2.4285922050f * m + 0.4505937099f * s,
+			0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s
+		);
+	}
+
+	Rgba Rgba::fromOklab( const Vec3f & p_lab, const float p_alpha ) noexcept
+	{
+		const float l_ = p_lab.x + 0.3963377774f * p_lab.y + 0.2158037573f * p_lab.z;
+		const float m_ = p_lab.x - 0.1055613458f * p_lab.y - 0.0638541728f * p_lab.z;
+		const float s_ = p_lab.x - 0.0894841775f * p_lab.y - 1.2914855480f * p_lab.z;
+
+		const float l = l_ * l_ * l_;
+		const float m = m_ * m_ * m_;
+		const float s = s_ * s_ * s_;
+
+		Rgba linear(
+			4.0767416621f * l - 3.3077115913f * m + 0.2309699292f * s,
+			-1.2684380046f * l + 2.6097574011f * m - 0.3413193965f * s,
+			-0.0041960863f * l - 0.7034186147f * m + 1.7076147010f * s,
+			p_alpha
+		);
+		linear.saturate();
+
+		return linear.toSRGB();
+	}
+
 	Rgba Rgba::withMinBrightness( const float p_minBrightness ) const noexcept
 	{
 		const float current = brightness();
