@@ -1,3 +1,3 @@
-layout( std140, binding = 14 ) uniform UniformsColor {
-   vec4 uniformsColor[ 256 ];
+layout( std430, binding = 14 ) readonly buffer UniformsColor {
+   vec4 uniformsColor[];
 };

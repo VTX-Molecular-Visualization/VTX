@@ -47,7 +47,8 @@ namespace VTX::Renderer::Cache
 
 	struct ColorLayout
 	{
-		Color::Layout data;
+		Color::Layout				data;
+		Color::GradientLayoutArray gradients = Color::makeGradientLayouts();
 	};
 
 	struct GraphicsConfig
@@ -131,6 +132,8 @@ namespace VTX::Renderer::Cache
 			const std::unordered_map<Entity, Core::Struct::IndexRangeList> * presetAtoms {};
 			const Util::Math::BitSet *										 visibility {};
 			const Util::Math::BitSet *										 selection {};
+			const std::vector<Color::GradientColor> *						 gradientColorAtoms {};
+			const std::vector<Color::GradientColor> *						 gradientSecondaryStructureColorResidues {};
 		};
 
 		Data data;

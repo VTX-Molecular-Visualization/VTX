@@ -694,7 +694,7 @@ namespace VTX::Renderer
 		}
 		if ( updateColorLayout )
 		{
-			Builder::ColorLayoutState::upload( _context, _colorLayout.data );
+			Builder::ColorLayoutState::upload( _context, _colorLayout );
 		}
 		if ( updateExternalPasses )
 		{
@@ -774,6 +774,12 @@ namespace VTX::Renderer
 	void Renderer::setColorLayout( const Color::Layout & p_layout )
 	{
 		_colorLayout.data = p_layout;
+		_markDirty( Cache::E_RENDERER_DIRTY::COLOR_LAYOUT );
+	}
+
+	void Renderer::setGradientLayouts( const Color::GradientLayoutArray & p_layouts )
+	{
+		_colorLayout.gradients = p_layouts;
 		_markDirty( Cache::E_RENDERER_DIRTY::COLOR_LAYOUT );
 	}
 

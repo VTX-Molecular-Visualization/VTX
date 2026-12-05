@@ -81,6 +81,7 @@ namespace VTX::Renderer
 		void setCamera( const Camera &, const Vec3f &, const Mat4f &, const Mat4f & );
 		void setGraphicsConfig( const GraphicsConfig & );
 		void setColorLayout( const Color::Layout & );
+		void setGradientLayouts( const Color::GradientLayoutArray & );
 		void setVoxels( std::span<const Vec3f>, std::span<const Vec3f> );
 
 		/**

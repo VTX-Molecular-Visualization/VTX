@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <renderer/builder/render_graph_build.hpp>
+#include <renderer/color.hpp>
 #include <renderer/context/command_buffer.hpp>
 #include <renderer/graph_builder.hpp>
 #include <renderer/render_graph.hpp>
@@ -737,4 +739,38 @@ TEST_CASE( "ResourceHandler: clear removes everything and resets handle numberin
 	const Handle h3 = h.emplace( "999", 30 );
 	REQUIRE( h3 == 0 );
 	REQUIRE( h.get( "999" ).value == 30 );
+}
+
+TEST_CASE( "Color: palette index of gradient pages", "[renderer][color]" )
+{
+	REQUIRE( Color::getPaletteIndex( E_GRADIENT::VIRIDIS, 0 ) == Color::COLOR_LAYOUT_SIZE );
+	REQUIRE( Color::getPaletteIndex( E_GRADIENT::VIRIDIS, 255 ) == 2 * Color::COLOR_LAYOUT_SIZE - 1 );
+	REQUIRE( Color::getPaletteIndex( E_GRADIENT::GREYSCALE, 255 ) == Color::PALETTE_SIZE - 1 );
+}
+
+TEST_CASE( "Color: gradient layouts match their control points", "[renderer][color]" )
+{
+	using Catch::Matchers::WithinAbs;
+
+	for ( size_t i = 0; i < Color::GRADIENT_COUNT; ++i )
+	{
+		const auto					   gradient = static_cast<E_GRADIENT>( i );
+		const Color::Layout			   layout	= Color::makeGradientLayout( gradient );
+		const auto					   points	= Color::getGradientControlPoints( gradient );
+		const VTX::Util::Color::Rgba & first	= layout.colors.front();
+		const VTX::Util::Color::Rgba & last		= layout.colors.back();
+
+		CHECK_THAT( first.r(), WithinAbs( points.front().r(), 1e-3f ) );
+		CHECK_THAT( first.g(), WithinAbs( points.front().g(), 1e-3f ) );
+		CHECK_THAT( first.b(), WithinAbs( points.front().b(), 1e-3f ) );
+		CHECK_THAT( last.r(), WithinAbs( points.back().r(), 1e-3f ) );
+		CHECK_THAT( last.g(), WithinAbs( points.back().g(), 1e-3f ) );
+		CHECK_THAT( last.b(), WithinAbs( points.back().b(), 1e-3f ) );
+	}
+
+	const Color::Layout greyscale = Color::makeGradientLayout( E_GRADIENT::GREYSCALE );
+	for ( size_t i = 1; i < Color::COLOR_LAYOUT_SIZE; ++i )
+	{
+		CHECK( greyscale.colors[ i ].r() >= greyscale.colors[ i - 1 ].r() );
+	}
 }

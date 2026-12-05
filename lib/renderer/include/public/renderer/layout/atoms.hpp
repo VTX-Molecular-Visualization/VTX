@@ -34,7 +34,7 @@ namespace VTX::Renderer::Layout
 		Atoms()
 		{
 			attributes.push_back( { Desc::Key { ATOMS_POSITIONS }, Desc::E_TYPE::VEC3F } );
-			attributes.push_back( { Desc::Key { ATOMS_COLORS }, Desc::E_TYPE::UBYTE } );
+			attributes.push_back( { Desc::Key { ATOMS_COLORS }, Desc::E_TYPE::USHORT } );
 			attributes.push_back( { Desc::Key { ATOMS_SYMBOLS }, Desc::E_TYPE::UBYTE } );
 			attributes.push_back( { Desc::Key { ATOMS_IDS }, Desc::E_TYPE::UINT } );
 			attributes.push_back( { Desc::Key { ATOMS_FLAGS }, Desc::E_TYPE::UBYTE } );
@@ -62,7 +62,7 @@ namespace VTX::Renderer::Layout
 			}
 			else if constexpr ( A == ATOM_ATTR::COLOR )
 			{
-				p_context.setBuffer<ColorIndex>( { Desc::Key { ATOMS_COLORS } }, p_data, o );
+				p_context.setBuffer<PaletteIndex>( { Desc::Key { ATOMS_COLORS } }, p_data, o );
 			}
 			else if constexpr ( A == ATOM_ATTR::REPRESENTATION )
 			{
@@ -84,9 +84,12 @@ namespace VTX::Renderer::Layout
 			p_context.setBuffer<Vec3f>( { Desc::Key { ATOMS_POSITIONS } }, p_size );
 			p_context.setBuffer<Symbol>( { Desc::Key { ATOMS_SYMBOLS } }, p_size );
 			p_context.setBuffer<UID32>( { Desc::Key { ATOMS_IDS } }, p_size );
-			p_context.setBuffer<uint32_t>( { Desc::Key { ATOMS_COLORS } }, ( p_size + 3 ) / 4 );
+			// Need to divide by 2 because we pack two colors in a single uint32_t (for SSBO).
+			p_context.setBuffer<uint32_t>( { Desc::Key { ATOMS_COLORS } }, ( p_size + 1 ) / 2 );
 			p_context.setBuffer<RepresentationIndex>( { Desc::Key { ATOMS_REPRESENTATIONS } }, p_size );
+			// Need to divide by 4 because we pack four flags in a single uint32_t (for SSBO).
 			p_context.setBuffer<uint32_t>( { Desc::Key { ATOMS_FLAGS } }, ( p_size + 3 ) / 4 );
+			// TODO: automatize for SSBOs with packing.
 		}
 	};
 } // namespace VTX::Renderer::Layout

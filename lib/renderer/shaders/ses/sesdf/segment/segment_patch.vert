@@ -28,8 +28,8 @@ flat out StructSegment		vsSegment;
 
 uint readPackedAtomColor( const uint p_index )
 {
-	const uint word = atomColorWords[ p_index >> 2 ];
-	return ( word >> ( ( p_index & 3u ) * 8u ) ) & 0xFFu;
+	const uint word = atomColorWords[ p_index >> 1 ];
+	return ( word >> ( ( p_index & 1u ) * 16u ) ) & 0xFFFFu;
 }
 
 uint readPackedAtomFlag( const uint p_index )
