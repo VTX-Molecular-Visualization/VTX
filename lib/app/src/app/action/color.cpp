@@ -3,6 +3,7 @@
 #include "app/helper/system.hpp"
 #include "app/system/selection.hpp"
 #include <cassert>
+#include <map>
 #include <optional>
 
 namespace VTX::App::Action::Color
@@ -27,6 +28,7 @@ namespace VTX::App::Action::Color
 			{
 				rangeList.substractInPlace( p_atoms );
 			}
+			std::erase_if( p_color.propertyColorAtoms, []( const auto & p_entry ) { return p_entry.second.isEmpty(); } );
 		}
 
 		template<Core::Struct::E_SYSTEM_ITEM ITEM>
@@ -479,7 +481,7 @@ namespace VTX::App::Action::Color
 				const Entity p_ent, const App::System::Selection & p_selection, const App::System::Color & p_color
 			)
 			{
-				if ( not Helper::Property::hasProperty( p_ent, p_propertyColor.scope, p_propertyColor.property ) )
+				if ( not Helper::Property::isNumericProperty( p_ent, p_propertyColor.scope, p_propertyColor.property ) )
 				{
 					return;
 				}

@@ -12,7 +12,6 @@
 #include "app/python_binding/preset/types.hpp"
 #include "app/python_binding/topology/helpers.hpp"
 #include "app/python_binding/topology/types.hpp"
-#include <algorithm>
 #include <optional>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -21,7 +20,6 @@
 #include <string>
 #include <tuple>
 #include <utility>
-#include <vector>
 
 namespace VTX::App::PythonBinding::Topology
 {
@@ -151,17 +149,23 @@ namespace VTX::App::PythonBinding::Topology
 		const Renderer::E_GRADIENT_SCALE p_scale
 	)
 	{
-		const auto & [ entity, item, ranges ] = p_target;
 		validatePropertyScope( p_scope );
 
-		const std::vector<std::string> names = App::Helper::Property::getNumericNames( entity, p_scope );
-		if ( std::ranges::find( names, p_property ) == names.end() )
-		{
-			throw pybind11::value_error( "Unknown numeric property: " + p_property );
-		}
+		THREAD().synchronize(
+			[ & ]()
+			{
+				const auto & [ entity, item, ranges ] = p_target;
 
-		executeSystemAction<App::Action::Color::AddItem>(
-			entity, item, Renderer::Color::PropertyColor { p_property, p_scope, p_gradient, p_scale }, ranges
+				getTopology( entity );
+				if ( not App::Helper::Property::isNumericProperty( entity, p_scope, p_property ) )
+				{
+					throw pybind11::value_error( "Unknown numeric property: " + p_property );
+				}
+
+				executeSystemAction<App::Action::Color::AddItem>(
+					entity, item, Renderer::Color::PropertyColor { p_property, p_scope, p_gradient, p_scale }, ranges
+				);
+			}
 		);
 	}
 

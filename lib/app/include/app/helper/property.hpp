@@ -67,6 +67,11 @@ namespace VTX::App::Helper::Property
 	bool hasProperty( Entity, Core::Struct::E_SYSTEM_ITEM, std::string_view );
 
 	/**
+	 * @brief Checks if a property is numeric.
+	 */
+	bool isNumericProperty( Entity, Core::Struct::E_SYSTEM_ITEM, std::string_view );
+
+	/**
 	 * @briel List all numeric property names.
 	 */
 	std::vector<std::string> getNumericNames( Entity, Core::Struct::E_SYSTEM_ITEM );

@@ -206,7 +206,6 @@ namespace VTX::App::PythonBinding
 	{
 		const pybind11::module_ & module = p_vtxModule.pyModule();
 
-		VTX::PythonBinding::Helper::declareEnum<SystemItem>( module, "SYSTEM_ITEM", "Topology item type." );
 		VTX::PythonBinding::Helper::declareEnum<App::System::E_SELECTION_STATE>(
 			module, "SELECTION_STATE", "Selection state of an item."
 		);

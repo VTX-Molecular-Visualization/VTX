@@ -84,7 +84,7 @@ namespace VTX::UI::QT::Menu
 				for ( ColorIndex i = 0; i < Color::LAYOUT_COUNT_CUSTOM; ++i )
 				{
 					auto * wa	= Helper::makeQObject<QWidgetAction>( subMenu );
-					auto * item = new ColorItem( QT::Helper::toQColor( colorlayout.getCustomColor( i ) ) );
+					auto * item = new ColorItem( subMenu, wa, QT::Helper::toQColor( colorlayout.getCustomColor( i ) ) );
 					item->setMinimumSize( 120, 24 );
 					const Selected selected = { p_scheme, static_cast<ColorIndex>( Color::LAYOUT_OFFSET_CUSTOM + i ) };
 					wa->setDefaultWidget( item );
@@ -125,7 +125,7 @@ namespace VTX::UI::QT::Menu
 							const bool isCurrent = p_propertyColor.has_value() && *p_propertyColor == propertyColor;
 
 							auto * wa	= Helper::makeQObject<QWidgetAction>( gradientMenu );
-							auto * item = new GradientItem( gradient, isCurrent );
+							auto * item = new GradientItem( gradientMenu, wa, gradient, isCurrent );
 							item->setMinimumSize( 240, 24 );
 							wa->setDefaultWidget( item );
 
@@ -173,7 +173,9 @@ namespace VTX::UI::QT::Menu
 				for ( ColorIndex i = 0; i < Color::LAYOUT_COUNT_CUSTOM; ++i )
 				{
 					auto * wa	= Helper::makeQObject<QWidgetAction>( customSecondaryStructureMenu );
-					auto * item = new ColorItem( QT::Helper::toQColor( colorlayout.getCustomColor( i ) ) );
+					auto * item = new ColorItem(
+						customSecondaryStructureMenu, wa, QT::Helper::toQColor( colorlayout.getCustomColor( i ) )
+					);
 					item->setMinimumSize( 120, 24 );
 					const SecondaryStructureSelected selected
 						= { E_COLOR_SCHEME_SECONDARY_STRUCTURE::CUSTOM,
@@ -193,47 +195,86 @@ namespace VTX::UI::QT::Menu
 		void secondaryStructureSelected( const SecondaryStructureSelected & );
 
 	  private:
-		/**
-		 * @brief Private widget to display a color in the menu.
-		 */
-		class ColorItem : public QWidget
+		class ActionItem : public QWidget
 		{
 		  public:
-			ColorItem( const QColor & c, QWidget * const parent = nullptr ) : QWidget( parent ), _color( c )
-			{ setMinimumHeight( 24 ); }
+			ActionItem( QMenu * const p_menu, const QAction * const p_action ) : _menu( p_menu ), _action( p_action )
+			{
+				setMinimumHeight( 24 );
+				connect( p_menu, &QMenu::hovered, this, [ this ]() { update(); } );
+			}
 
 		  protected:
 			void paintEvent( QPaintEvent * ) override
 			{
+				const bool active = _menu->activeAction() == _action;
+
 				QPainter p( this );
-				p.fillRect( rect(), _color );
+				if ( active )
+				{
+					p.fillRect( rect(), palette().color( QPalette::Highlight ) );
+				}
+				_paintContent( p, active );
+			}
+
+			virtual void _paintContent( QPainter &, const bool p_active ) = 0;
+
+		  private:
+			const QMenu *	_menu;
+			const QAction * _action;
+		};
+
+		/**
+		 * @brief Private widget to display a color in the menu.
+		 */
+		class ColorItem : public ActionItem
+		{
+		  public:
+			ColorItem( QMenu * const p_menu, const QAction * const p_action, const QColor & p_color ) :
+				ActionItem( p_menu, p_action ), _color( p_color )
+			{
+			}
+
+		  protected:
+			void _paintContent( QPainter & p_painter, const bool p_active ) override
+			{
+				constexpr int ACTIVE_MARGIN = 3;
+
+				const QRect area = p_active
+									   ? rect().adjusted( ACTIVE_MARGIN, ACTIVE_MARGIN, -ACTIVE_MARGIN, -ACTIVE_MARGIN )
+									   : rect();
+				p_painter.fillRect( area, _color );
 			}
 
 		  private:
 			QColor _color;
 		};
 
-		class GradientItem : public QWidget
+		class GradientItem : public ActionItem
 		{
 		  public:
-			GradientItem( const Renderer::E_GRADIENT p_gradient, const bool p_current, QWidget * const parent = nullptr ) :
-				QWidget( parent ), _gradient( p_gradient ), _current( p_current )
-			{ setMinimumHeight( 24 ); }
+			GradientItem(
+				QMenu * const			   p_menu,
+				const QAction * const	   p_action,
+				const Renderer::E_GRADIENT p_gradient,
+				const bool				   p_current
+			) :
+				ActionItem( p_menu, p_action ), _gradient( p_gradient ), _current( p_current )
+			{
+			}
 
 		  protected:
-			void paintEvent( QPaintEvent * ) override
+			void _paintContent( QPainter & p_painter, const bool p_active ) override
 			{
 				constexpr int LABEL_WIDTH = 80;
 				constexpr int MARGIN	  = 4;
 
-				QPainter p( this );
-
-				QFont font = p.font();
+				QFont font = p_painter.font();
 				font.setBold( _current );
-				p.setFont( font );
-				p.setPen( palette().color( QPalette::Text ) );
+				p_painter.setFont( font );
+				p_painter.setPen( palette().color( p_active ? QPalette::HighlightedText : QPalette::Text ) );
 				const std::string_view name = Renderer::Color::getGradientName( _gradient );
-				p.drawText(
+				p_painter.drawText(
 					QRect( MARGIN, 0, LABEL_WIDTH - MARGIN, height() ),
 					Qt::AlignVCenter | Qt::AlignLeft,
 					QString::fromUtf8( name.data(), static_cast<qsizetype>( name.size() ) )
@@ -244,7 +285,7 @@ namespace VTX::UI::QT::Menu
 				const qreal	 step = ramp.width() / static_cast<qreal>( colors.size() );
 				for ( size_t i = 0; i < colors.size(); ++i )
 				{
-					p.fillRect(
+					p_painter.fillRect(
 						QRectF( ramp.left() + step * static_cast<qreal>( i ), ramp.top(), step + 1., ramp.height() ),
 						QT::Helper::toQColor( colors[ i ] )
 					);

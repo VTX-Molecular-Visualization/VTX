@@ -2,6 +2,7 @@
 #include "app/python_binding/topology/binding.hpp"
 #include <core/chemdb/atom.hpp>
 #include <core/chemdb/residue.hpp>
+#include <core/struct/topology.hpp>
 #include <python_binding/binding/helper.hpp>
 
 namespace VTX::App::PythonBinding
@@ -10,6 +11,9 @@ namespace VTX::App::PythonBinding
 	{
 		pybind11::module_ & module = p_vtxModule.pyModule();
 
+		VTX::PythonBinding::Helper::declareEnum<Core::Struct::E_SYSTEM_ITEM>(
+			module, "SYSTEM_ITEM", "Topology item type."
+		);
 		VTX::PythonBinding::Helper::declareEnum<Core::ChemDB::Residue::SYMBOL>(
 			module, "RESIDUE_SYMBOL", "Residue type."
 		);

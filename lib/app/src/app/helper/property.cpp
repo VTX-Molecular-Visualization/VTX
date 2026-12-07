@@ -149,6 +149,28 @@ namespace VTX::App::Helper::Property
 		return properties.contains( std::string( p_name ) );
 	}
 
+	bool isNumericProperty(
+		const Entity					  p_system,
+		const Core::Struct::E_SYSTEM_ITEM p_scope,
+		const std::string_view			  p_name
+	)
+	{
+		const auto * const property = REG().try_get<Core::Struct::Property>( p_system );
+		if ( property == nullptr )
+		{
+			return false;
+		}
+
+		const auto & properties = p_scope == Core::Struct::E_SYSTEM_ITEM::ATOM ? property->atoms : property->residues;
+		const auto	 it			= properties.find( std::string( p_name ) );
+		if ( it == properties.end() )
+		{
+			return false;
+		}
+
+		return not std::holds_alternative<std::vector<std::string>>( it->second );
+	}
+
 	std::vector<std::string> getNumericNames( const Entity p_system, const Core::Struct::E_SYSTEM_ITEM p_scope )
 	{
 		std::vector<std::string> names;

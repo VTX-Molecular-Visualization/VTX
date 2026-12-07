@@ -87,7 +87,7 @@ namespace VTX::Renderer::Builder
 							}
 
 							const double value = static_cast<double>( p_values[ index ] );
-							if ( Util::Math::isnan( value ) )
+							if ( Util::Math::isnan( value ) || Util::Math::isinf( value ) )
 							{
 								return std::nullopt;
 							}
@@ -117,7 +117,7 @@ namespace VTX::Renderer::Builder
 							}
 						}
 
-						const double extent = max - min;
+						const double halfExtent = 0.5 * max - 0.5 * min;
 						for ( const Index atom : ranges )
 						{
 							const std::optional<double> value = getValue( atom );
@@ -126,7 +126,7 @@ namespace VTX::Renderer::Builder
 								continue;
 							}
 
-							const double	 t	   = extent > 0. ? ( *value - min ) / extent : 0.5;
+							const double	 t	   = halfExtent > 0. ? ( 0.5 * *value - 0.5 * min ) / halfExtent : 0.5;
 							const ColorIndex color = static_cast<ColorIndex>(
 								Util::Math::round( t * static_cast<double>( Color::COLOR_LAYOUT_SIZE - 1 ) )
 							);

@@ -35,6 +35,7 @@ namespace VTX::Util::Math
 	using ::glm::exp2;
 	using ::glm::floor;
 	using ::glm::inverse;
+	using ::glm::isinf;
 	using ::glm::isnan;
 	using ::glm::length;
 	using ::glm::length2;

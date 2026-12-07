@@ -179,6 +179,16 @@ namespace VTX::App::Pass
 						);
 					}
 				}
+				if ( _propertyConstructed )
+				{
+					for ( const auto & [ entity, handle ] : _systems )
+					{
+						if ( not reg.get<System::Color>( entity ).propertyColorAtoms.empty() )
+						{
+							RENDERER().setSystemDirty( handle, Renderer::Cache::E_SYSTEM_DIRTY::COLOR );
+						}
+					}
+				}
 				if ( representationChanged )
 				{
 					for ( const auto & pair : _representations )
