@@ -378,6 +378,10 @@ namespace VTX::UI::QT
 			inline constexpr std::string_view DELETE				  = "selection.delete";
 			inline constexpr std::string_view PARAM_COLOR_SCHEME	  = "colorScheme";
 			inline constexpr std::string_view PARAM_COLOR_INDEX		  = "colorIndex";
+			inline constexpr std::string_view PARAM_PROPERTY		  = "property";
+			inline constexpr std::string_view PARAM_PROPERTY_SCOPE	  = "propertyScope";
+			inline constexpr std::string_view PARAM_GRADIENT		  = "gradient";
+			inline constexpr std::string_view PARAM_GRADIENT_SCALE	  = "gradientScale";
 			inline constexpr std::string_view PARAM_REPRESENTATION	  = "representation";
 			inline constexpr std::string_view PARAM_DISTANCE		  = "distance";
 

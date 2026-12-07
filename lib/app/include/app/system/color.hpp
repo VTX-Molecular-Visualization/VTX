@@ -1,6 +1,7 @@
 #pragma once
 
 #include <core/struct/topology.hpp>
+#include <map>
 #include <renderer/color.hpp>
 #include <unordered_map>
 
@@ -43,6 +44,11 @@ namespace VTX::App::System
 		 * @brief Associates custom renderer color indexes with lists of residue ranges.
 		 */
 		std::unordered_map<Renderer::ColorIndex, Core::Struct::IndexRangeList> customSecondaryStructureColorResidues;
+
+		/**
+		 * @brief Associate property colors with lists of atom ranges.
+		 */
+		std::map<Renderer::Color::PropertyColor, Core::Struct::IndexRangeList> propertyColorAtoms;
 	};
 
 } // namespace VTX::App::System

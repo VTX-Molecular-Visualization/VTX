@@ -33,7 +33,7 @@ namespace VTX::App::Action::Property
 		struct PendingProperty
 		{
 			Core::Struct::E_SYSTEM_ITEM scope;
-			App::System::PropertyValues values;
+			Core::Struct::PropertyValues values;
 		};
 		std::vector<PendingProperty> pendingProperties;
 		pendingProperties.reserve( p_fields.size() );
@@ -43,7 +43,7 @@ namespace VTX::App::Action::Property
 			const std::string path		 = Util::Json::toString( field.path );
 			const size_t	  valueCount = Util::Json::resolve( p_document, field.path ).size();
 
-			const std::optional<App::System::E_VALUE_TYPE> type = Helper::Property::detectType( p_document, field.path );
+			const std::optional<Core::Struct::E_VALUE_TYPE> type = Helper::Property::detectType( p_document, field.path );
 			if ( not type )
 			{
 				throw VTXException( "Property path \"{}\" has mixed or missing values", path );
@@ -94,7 +94,7 @@ namespace VTX::App::Action::Property
 		const Entity					  p_system,
 		const std::string_view			  p_name,
 		const Core::Struct::E_SYSTEM_ITEM p_scope,
-		App::System::PropertyValues		  p_values
+		Core::Struct::PropertyValues		  p_values
 	)
 	{
 		if ( p_scope != Core::Struct::E_SYSTEM_ITEM::ATOM && p_scope != Core::Struct::E_SYSTEM_ITEM::RESIDUE )
@@ -138,13 +138,13 @@ namespace VTX::App::Action::Property
 			p_values
 		);
 
-		if ( not REG().all_of<App::System::Property>( p_system ) )
+		if ( not REG().all_of<Core::Struct::Property>( p_system ) )
 		{
-			REG().emplace<App::System::Property>( p_system );
+			REG().emplace<Core::Struct::Property>( p_system );
 		}
-		REG().patch<App::System::Property>(
+		REG().patch<Core::Struct::Property>(
 			p_system,
-			[ & ]( App::System::Property & p_property )
+			[ & ]( Core::Struct::Property & p_property )
 			{ ( atoms ? p_property.atoms : p_property.residues )[ std::string( p_name ) ] = std::move( p_values ); }
 		);
 	}
@@ -154,7 +154,7 @@ namespace VTX::App::Action::Property
 		const Core::Struct::E_SYSTEM_ITEM  p_scope,
 		const Index						   p_index,
 		const std::string_view			   p_name,
-		const App::System::PropertyValue & p_value
+		const Core::Struct::PropertyValue & p_value
 	)
 	{
 		if ( p_scope != Core::Struct::E_SYSTEM_ITEM::ATOM && p_scope != Core::Struct::E_SYSTEM_ITEM::RESIDUE )
@@ -162,7 +162,7 @@ namespace VTX::App::Action::Property
 			throw VTXException( "Unsupported scope for property \"{}\"", p_name );
 		}
 
-		auto * const property = REG().try_get<App::System::Property>( p_system );
+		auto * const property = REG().try_get<Core::Struct::Property>( p_system );
 		if ( property == nullptr )
 		{
 			throw VTXException( "System has no property" );
@@ -203,8 +203,8 @@ namespace VTX::App::Action::Property
 					throw VTXException( "Value type does not match the type of property \"{}\"", p_name );
 				}
 
-				REG().patch<App::System::Property>(
-					p_system, [ & ]( App::System::Property & ) { p_values[ p_index ] = *value; }
+				REG().patch<Core::Struct::Property>(
+					p_system, [ & ]( Core::Struct::Property & ) { p_values[ p_index ] = *value; }
 				);
 			},
 			it->second

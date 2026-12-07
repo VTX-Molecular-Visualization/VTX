@@ -196,6 +196,11 @@ namespace VTX::App::Helper::System
 	std::optional<Renderer::E_COLOR_SCHEME> getColorScheme( const SystemItemView & );
 
 	/**
+	 * @brief Get the color of an item (nothing if multiples).
+	 */
+	std::optional<Renderer::Color::PropertyColor> getPropertyColor( const SystemItemView & );
+
+	/**
 	 * @brief Get the secondary structure color scheme of an item (nothing if multiples).
 	 */
 	std::optional<Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE> getSecondaryStructureColorScheme(

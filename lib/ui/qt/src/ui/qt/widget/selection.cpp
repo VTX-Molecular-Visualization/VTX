@@ -15,8 +15,8 @@
 #include <app/helper/scene.hpp>
 #include <app/helper/system.hpp>
 #include <app/services.hpp>
-#include <app/system/property.hpp>
 #include <app/system/selection.hpp>
+#include <core/struct/property.hpp>
 #include <core/struct/topology.hpp>
 #include <io/metadata.hpp>
 #include <io/reader.hpp>
@@ -53,7 +53,7 @@ namespace VTX::UI::QT::Widget
 		const Index						  p_index
 	)
 	{
-		const std::map<std::string, App::System::PropertyValue> values
+		const std::map<std::string, Core::Struct::PropertyValue> values
 			= App::Helper::Property::getValues( p_system, p_scope, p_index );
 		if ( values.empty() )
 		{
@@ -82,14 +82,14 @@ namespace VTX::UI::QT::Widget
 					}
 					edit->setModified( false );
 
-					const std::optional<App::System::PropertyValue> current
+					const std::optional<Core::Struct::PropertyValue> current
 						= App::Helper::Property::getValue( p_system, p_scope, p_index, name );
 					if ( not current )
 					{
 						return;
 					}
 
-					const std::optional<App::System::PropertyValue> value
+					const std::optional<Core::Struct::PropertyValue> value
 						= Helper::toPropertyValue( edit->text(), *current );
 					if ( not value )
 					{
@@ -335,7 +335,7 @@ namespace VTX::UI::QT::Widget
 			QString( "Atoms: %1" ).arg( VTX::UI::QT::Helper::formatNumber( countAtom ) ), this ) );
 
 		// Properties.
-		if ( selectedSystemCount == 1 && reg.all_of<App::System::Property>( selectedSystemEntity ) )
+		if ( selectedSystemCount == 1 && reg.all_of<Core::Struct::Property>( selectedSystemEntity ) )
 		{
 			const auto & topology  = reg.get<Core::Struct::Topology>( selectedSystemEntity );
 			const auto & atoms	   = reg.get<App::System::Selection>( selectedSystemEntity ).atoms;
@@ -362,7 +362,7 @@ namespace VTX::UI::QT::Widget
 			= App::REG().on_update<Util::Math::Transform>().connect<&Selection::_transformUpdated>( this );
 		_connMetadataChanged = App::REG().on_update<IO::Metadata>().connect<&Selection::_metadataUpdated>( this );
 		_connPropertyChanged
-			= App::REG().on_update<App::System::Property>().connect<&Selection::_propertyUpdated>( this );
+			= App::REG().on_update<Core::Struct::Property>().connect<&Selection::_propertyUpdated>( this );
 	}
 
 	void Selection::_propertyUpdated( Registry &, const Entity p_entity )
@@ -379,7 +379,7 @@ namespace VTX::UI::QT::Widget
 				continue;
 			}
 
-			const std::optional<App::System::PropertyValue> value
+			const std::optional<Core::Struct::PropertyValue> value
 				= App::Helper::Property::getValue( p_entity, field.scope, field.index, field.name );
 			if ( not value )
 			{

@@ -2,15 +2,17 @@
 
 #include <array>
 #include <cassert>
+#include <compare>
 #include <core/chemdb/atom.hpp>
 #include <core/chemdb/residue.hpp>
 #include <core/chemdb/secondary_structure.hpp>
+#include <core/struct/topology.hpp>
 #include <span>
+#include <string>
+#include <string_view>
 #include <util/color/rgba.hpp>
 #include <util/constants.hpp>
-#include <util/math/range_list.hpp>
 #include <util/types.hpp>
-#include <vector>
 
 namespace VTX::Renderer
 {
@@ -18,11 +20,6 @@ namespace VTX::Renderer
 	 * @brief Color index in the layout.
 	 */
 	using ColorIndex = uint8_t;
-
-	/**
-	 * @brief Palette index in the layout.
-	 */
-	using PaletteIndex = uint16_t;
 
 	/**
 	 * @brief Different color schemes to apply.
@@ -34,7 +31,8 @@ namespace VTX::Renderer
 		ATOM,
 		CUSTOM,
 		CARBON_CHAIN,
-		CARBON_CUSTOM
+		CARBON_CUSTOM,
+		PROPERTY
 	};
 
 	enum struct E_COLOR_SCHEME_SECONDARY_STRUCTURE : uint8_t
@@ -44,19 +42,6 @@ namespace VTX::Renderer
 		RESIDUE,
 		CUSTOM
 	};
-
-	/**
-	 * Gradients (hardcoded).
-	 */
-	enum struct E_GRADIENT : uint8_t
-	{
-		VIRIDIS,
-		PLASMA,
-		INFERNO,
-		COOLWARM,
-		GREYSCALE,
-		COUNT
-	};
 } // namespace VTX::Renderer
 
 namespace VTX::Renderer::Color
@@ -64,7 +49,6 @@ namespace VTX::Renderer::Color
 	/**
 	 * @brief Color layout used for atoms, residues, chains, ribbons and custom elements.
 	 */
-
 	constexpr size_t COLOR_LAYOUT_SIZE = TypeCount<ColorIndex>;
 	using LayoutArray				   = std::array<Util::Color::Rgba, COLOR_LAYOUT_SIZE>;
 
@@ -83,7 +67,7 @@ namespace VTX::Renderer::Color
 	constexpr int LAYOUT_COUNT_CUSTOM	 = 14;
 
 	/**
-	 * @brief Color layout structure.
+	 * @brief Create a layout array with a default color.
 	 */
 	constexpr LayoutArray makeLayoutArray( const Util::Color::Rgba & p_color )
 	{
@@ -92,6 +76,9 @@ namespace VTX::Renderer::Color
 		return colors;
 	}
 
+	/**
+	 * @brief Color layout structure.
+	 */
 	struct Layout
 	{
 		LayoutArray colors = makeLayoutArray( COLOR_WHITE );
@@ -135,31 +122,6 @@ namespace VTX::Renderer::Color
 			return colors[ LAYOUT_OFFSET_CUSTOM + index ];
 		}
 	};
-
-	constexpr size_t GRADIENT_COUNT = static_cast<size_t>( E_GRADIENT::COUNT );
-	constexpr size_t PAGE_COUNT		= 1 + GRADIENT_COUNT;
-	constexpr size_t PALETTE_SIZE	= PAGE_COUNT * COLOR_LAYOUT_SIZE;
-
-	static_assert( PALETTE_SIZE <= TypeCount<PaletteIndex> );
-
-	using GradientLayoutArray = std::array<Layout, GRADIENT_COUNT>;
-
-	/**
-	 * @brief Gradient layout structure.
-	 */
-	struct GradientColor
-	{
-		E_GRADIENT					 gradient;
-		Util::Math::RangeList<Index> ranges;
-		std::vector<ColorIndex>		 entries;
-	};
-
-	constexpr PaletteIndex getPaletteIndex( const E_GRADIENT p_gradient, const ColorIndex p_entry )
-	{ return static_cast<PaletteIndex>( ( 1 + static_cast<size_t>( p_gradient ) ) * COLOR_LAYOUT_SIZE + p_entry ); }
-
-	std::span<const Util::Color::Rgba> getGradientControlPoints( const E_GRADIENT p_gradient );
-	Layout							   makeGradientLayout( const E_GRADIENT p_gradient );
-	GradientLayoutArray				   makeGradientLayouts();
 
 	enum class E_LAYOUT_COLOR_INDEX : ColorIndex
 	{
@@ -418,6 +380,9 @@ namespace VTX::Renderer::Color
 		CUSTOM_27
 	};
 
+	/**
+	 * @brief Get index.
+	 */
 	inline ColorIndex getColorIndex( const Core::ChemDB::Atom::SYMBOL p_symbol )
 	{ return static_cast<int>( p_symbol ) + LAYOUT_OFFSET_ATOMS; }
 
@@ -477,7 +442,104 @@ namespace VTX::Renderer::Color
 	inline ColorIndex getColorIndex( const Core::ChemDB::SecondaryStructure::TYPE p_type )
 	{ return static_cast<int>( p_type ) + LAYOUT_OFFSET_RIBBONS; }
 
+	/**
+	 * @brief Convert to high contrast.
+	 */
 	Layout toHighContrast( const Layout & p_source );
-	Layout toColorblind( const Layout & p_source );
 
+	/**
+	 * @brief Convert to colorblind friendly.
+	 */
+	Layout toColorblind( const Layout & p_source );
+} // namespace VTX::Renderer::Color
+
+namespace VTX::Renderer
+{
+	/**
+	 * @brief Palette index in the layout.
+	 */
+	using PaletteIndex = uint16_t;
+
+	/**
+	 * Gradients (hardcoded).
+	 */
+	enum struct E_GRADIENT : uint8_t
+	{
+		BATLOW,
+		BATLOW_W,
+		BATLOW_K,
+		GLASGOW,
+		LIPARI,
+		NAVIA,
+		HAWAII,
+		BUDA,
+		IMOLA,
+		OSLO,
+		GRAY_C,
+		NUUK,
+		DEVON,
+		LAJOLLA,
+		BAMAKO,
+		DAVOS,
+		BILBAO,
+		LAPAZ,
+		ACTON,
+		TURKU,
+		TOKYO,
+		BROC,
+		CORK,
+		VIK,
+		LISBON,
+		TOFINO,
+		BERLIN,
+		BAM,
+		ROMA,
+		DELPHI,
+		VANIMO,
+		MANAGUA,
+		STON,
+		COUNT
+	};
+
+	/**
+	 * @brief Gradient scale.
+	 */
+	enum struct E_GRADIENT_SCALE : uint8_t
+	{
+		LINEAR,
+		LOG
+	};
+} // namespace VTX::Renderer
+
+namespace VTX::Renderer::Color
+{
+	constexpr size_t	 GRADIENT_COUNT			  = static_cast<size_t>( E_GRADIENT::COUNT );
+	constexpr E_GRADIENT FIRST_DIVERGING_GRADIENT = E_GRADIENT::BROC;
+	constexpr size_t	 PAGE_COUNT				  = 1 + GRADIENT_COUNT;
+	constexpr size_t	 PALETTE_SIZE			  = PAGE_COUNT * COLOR_LAYOUT_SIZE;
+
+	static_assert( PALETTE_SIZE <= TypeCount<PaletteIndex> );
+
+	using GradientLayoutArray = std::array<Layout, GRADIENT_COUNT>;
+
+	/**
+	 * @brief Property gradient layout.
+	 */
+	struct PropertyColor
+	{
+		std::string					property;
+		Core::Struct::E_SYSTEM_ITEM scope;
+		E_GRADIENT					gradient;
+		E_GRADIENT_SCALE			scale = E_GRADIENT_SCALE::LINEAR;
+
+		auto operator<=>( const PropertyColor & ) const = default;
+	};
+
+	constexpr PaletteIndex getPaletteIndex( const E_GRADIENT p_gradient, const ColorIndex p_entry )
+	{ return static_cast<PaletteIndex>( ( 1 + static_cast<size_t>( p_gradient ) ) * COLOR_LAYOUT_SIZE + p_entry ); }
+
+	std::span<const Util::Color::Rgba> getGradientColors( const E_GRADIENT p_gradient );
+	std::string_view				   getGradientName( const E_GRADIENT p_gradient );
+	Layout							   makeGradientLayout( const E_GRADIENT p_gradient );
+	GradientLayoutArray				   makeGradientLayouts();
 } // namespace VTX::Renderer::Color

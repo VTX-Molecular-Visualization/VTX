@@ -98,7 +98,7 @@ namespace VTX::UI::QT::Helper
 		}
 	}
 
-	QString toQString( const App::System::PropertyValue & p_value )
+	QString toQString( const Core::Struct::PropertyValue & p_value )
 	{
 		return std::visit(
 			[]( const auto & p_typedValue ) -> QString
@@ -122,19 +122,19 @@ namespace VTX::UI::QT::Helper
 		);
 	}
 
-	std::optional<App::System::PropertyValue> toPropertyValue(
+	std::optional<Core::Struct::PropertyValue> toPropertyValue(
 		const QString &					   p_text,
-		const App::System::PropertyValue & p_reference
+		const Core::Struct::PropertyValue & p_reference
 	)
 	{
 		return std::visit(
-			[ &p_text ]( const auto & p_typedValue ) -> std::optional<App::System::PropertyValue>
+			[ &p_text ]( const auto & p_typedValue ) -> std::optional<Core::Struct::PropertyValue>
 			{
 				using Value = std::remove_cvref_t<decltype( p_typedValue )>;
 
 				if constexpr ( std::is_same_v<Value, std::string> )
 				{
-					return App::System::PropertyValue( p_text.toStdString() );
+					return Core::Struct::PropertyValue( p_text.toStdString() );
 				}
 				else
 				{
@@ -143,7 +143,7 @@ namespace VTX::UI::QT::Helper
 					{
 						value = parseNumber<Value>( p_text, QLocale::c() );
 					}
-					return value ? std::optional<App::System::PropertyValue>( *value ) : std::nullopt;
+					return value ? std::optional<Core::Struct::PropertyValue>( *value ) : std::nullopt;
 				}
 			},
 			p_reference

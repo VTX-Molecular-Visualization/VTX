@@ -21,36 +21,121 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <optional>
+#include <type_traits>
 #include <unordered_set>
 #include <util/chrono.hpp>
 #include <util/constants.hpp>
 #include <util/enum.hpp>
 #include <util/math.hpp>
+#include <variant>
 
 namespace VTX::Renderer::Builder
 { // namespace
 
-	inline size_t _applyGradientColors(
-		std::vector<PaletteIndex> &						p_colors,
-		const std::vector<Color::GradientColor> * const p_gradientColors
-	)
+	inline size_t _applyPropertyColors( std::vector<PaletteIndex> & p_atoms, const Cache::System & p_system )
 	{
-		if ( not p_gradientColors )
+		if ( not p_system.data.propertyColorAtoms )
 		{
 			return 0;
 		}
 
-		size_t count = 0;
-		for ( const Color::GradientColor & gradientColor : *p_gradientColors )
-		{
-			assert( gradientColor.entries.size() == gradientColor.ranges.count() );
+		const Core::Struct::Topology & topology = *p_system.data.topology;
+		const PaletteIndex unknown = static_cast<PaletteIndex>( Color::E_LAYOUT_COLOR_INDEX::ATOM_UNKNOWN );
+		size_t			   count   = 0;
 
-			size_t entry = 0;
-			for ( const Index index : gradientColor.ranges )
+		for ( const auto & entry : *p_system.data.propertyColorAtoms )
+		{
+			const Color::PropertyColor & propertyColor = entry.first;
+			const IndexRangeList &		 ranges		   = entry.second;
+			const bool isResidueScope = propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::RESIDUE;
+
+			assert( isResidueScope || propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::ATOM );
+
+			count += ranges.count();
+			for ( const Index atom : ranges )
 			{
-				p_colors[ index ] = Color::getPaletteIndex( gradientColor.gradient, gradientColor.entries[ entry++ ] );
+				p_atoms[ atom ] = unknown;
 			}
-			count += gradientColor.ranges.count();
+
+			if ( not p_system.data.properties )
+			{
+				continue;
+			}
+
+			const auto & propertyValues
+				= isResidueScope ? p_system.data.properties->residues : p_system.data.properties->atoms;
+			const auto it = propertyValues.find( propertyColor.property );
+			if ( it == propertyValues.end() )
+			{
+				continue;
+			}
+
+			std::visit(
+				[ & ]( const auto & p_values )
+				{
+					using T = typename std::decay_t<decltype( p_values )>::value_type;
+
+					if constexpr ( std::is_arithmetic_v<T> )
+					{
+						const auto getValue = [ & ]( const Index p_atom ) -> std::optional<double>
+						{
+							const size_t index = isResidueScope ? topology.atomResidueIndexes[ p_atom ] : p_atom;
+							if ( index >= p_values.size() )
+							{
+								return std::nullopt;
+							}
+
+							const double value = static_cast<double>( p_values[ index ] );
+							if ( Util::Math::isnan( value ) )
+							{
+								return std::nullopt;
+							}
+
+							if ( propertyColor.scale == E_GRADIENT_SCALE::LOG )
+							{
+								if ( value <= 0. )
+								{
+									return std::nullopt;
+								}
+
+								return Util::Math::log( value );
+							}
+
+							return value;
+						};
+
+						double min = TypeMax<double>;
+						double max = TypeLowest<double>;
+						for ( const Index atom : ranges )
+						{
+							const std::optional<double> value = getValue( atom );
+							if ( value )
+							{
+								min = std::min( min, *value );
+								max = std::max( max, *value );
+							}
+						}
+
+						const double extent = max - min;
+						for ( const Index atom : ranges )
+						{
+							const std::optional<double> value = getValue( atom );
+							if ( not value )
+							{
+								continue;
+							}
+
+							const double	 t	   = extent > 0. ? ( *value - min ) / extent : 0.5;
+							const ColorIndex color = static_cast<ColorIndex>(
+								Util::Math::round( t * static_cast<double>( Color::COLOR_LAYOUT_SIZE - 1 ) )
+							);
+							p_atoms[ atom ] = Color::getPaletteIndex( propertyColor.gradient, color );
+						}
+					}
+				},
+				it->second
+			);
 		}
 
 		return count;
@@ -101,7 +186,6 @@ namespace VTX::Renderer::Builder
 			}
 			count += ranges.count();
 		}
-		count += _applyGradientColors( residues, p_system.data.gradientSecondaryStructureColorResidues );
 
 		assert( count == topology.getResidueCount() );
 
@@ -261,7 +345,7 @@ namespace VTX::Renderer::Builder
 				}
 				count += ranges.count();
 			}
-			count += _applyGradientColors( atoms, p_system.data.gradientColorAtoms );
+			count += _applyPropertyColors( atoms, p_system );
 
 			assert( count == data.getAtomCount() );
 

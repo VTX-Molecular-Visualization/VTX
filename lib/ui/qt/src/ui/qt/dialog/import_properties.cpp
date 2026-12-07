@@ -35,7 +35,7 @@ namespace VTX::UI::QT::Dialog
 		constexpr int COLUMN_STATUS = 4;
 
 		// Type to QString.
-		QString typeName( const App::System::E_VALUE_TYPE p_type )
+		QString typeName( const Core::Struct::E_VALUE_TYPE p_type )
 		{ return QString::fromUtf8( magic_enum::enum_name( p_type ) ).toLower(); }
 
 		// Set up item, depends on importable children.
@@ -225,7 +225,7 @@ namespace VTX::UI::QT::Dialog
 		Util::Json::FieldPath		 p_fieldPath
 	)
 	{
-		const std::optional<App::System::E_VALUE_TYPE> type = PropertyHelper::detectType( _document, p_fieldPath );
+		const std::optional<Core::Struct::E_VALUE_TYPE> type = PropertyHelper::detectType( _document, p_fieldPath );
 
 		const QString content
 			= QString( "%1[%2]" ).arg( type ? typeName( *type ) : QString( "mixed" ) ).arg( p_array.size() );

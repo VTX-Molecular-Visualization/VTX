@@ -876,6 +876,25 @@ else:
     raise AssertionError("A custom color scheme without color index should raise ValueError")
 vtx.selection.setColorScheme(vtx.COLOR_SCHEME.CUSTOM, 228)
 vtx.selection.setColorScheme(vtx.COLOR_SCHEME.RESIDUE)
+topology_system.setPropertyColorScheme("scores", vtx.GRADIENT.BATLOW)
+topology_residue.setPropertyColorScheme("count", vtx.GRADIENT.VIK, vtx.SYSTEM_ITEM.ATOM)
+vtx.selection.setPropertyColorScheme("scores", vtx.GRADIENT.ROMA)
+topology_system.setPropertyColorScheme(
+    "scores", vtx.GRADIENT.BATLOW, vtx.SYSTEM_ITEM.ATOM, vtx.GRADIENT_SCALE.LOG
+)
+vtx.selection.setPropertyColorScheme("count", vtx.GRADIENT.VIK, scale=vtx.GRADIENT_SCALE.LOG)
+for invalid_property_call in (
+    lambda: topology_system.setPropertyColorScheme("label", vtx.GRADIENT.BATLOW),
+    lambda: topology_system.setPropertyColorScheme("scores", vtx.GRADIENT.BATLOW, vtx.SYSTEM_ITEM.CHAIN),
+    lambda: topology_system.setColorScheme(vtx.COLOR_SCHEME.PROPERTY),
+):
+    try:
+        invalid_property_call()
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("An invalid property color scheme should raise ValueError")
+vtx.selection.setColorScheme(vtx.COLOR_SCHEME.RESIDUE)
 topology_system.setSecondaryStructureColorScheme(
     vtx.SECONDARY_STRUCTURE_COLOR_SCHEME.STRUCTURE
 )

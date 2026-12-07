@@ -35,10 +35,12 @@ namespace VTX::Util::Math
 	using ::glm::exp2;
 	using ::glm::floor;
 	using ::glm::inverse;
+	using ::glm::isnan;
 	using ::glm::length;
 	using ::glm::length2;
 	using ::glm::lerp;
 	using ::glm::lessThan;
+	using ::glm::log;
 	using ::glm::log2;
 	using ::glm::lookAt;
 	using ::glm::mat;
@@ -54,6 +56,7 @@ namespace VTX::Util::Math
 	using ::glm::quatLookAt;
 	using ::glm::radians;
 	using ::glm::rotate;
+	using ::glm::round;
 	using ::glm::scale;
 	using ::glm::sin;
 	using ::glm::to_string;

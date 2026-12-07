@@ -7,7 +7,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QTreeWidget>
-#include <app/system/property.hpp>
+#include <core/struct/property.hpp>
 #include <util/filesystem.hpp>
 #include <util/json.hpp>
 #include <vector>
@@ -35,7 +35,7 @@ namespace VTX::UI::QT::Dialog
 			QTreeWidgetItem *		  item = nullptr;
 			Util::Json::FieldPath	  fieldPath;
 			size_t					  size = 0;
-			App::System::E_VALUE_TYPE type = App::System::E_VALUE_TYPE::STRING;
+			Core::Struct::E_VALUE_TYPE type = Core::Struct::E_VALUE_TYPE::STRING;
 			QPointer<QComboBox>		  cbScope;
 			QPointer<QLineEdit>		  editName;
 			bool					  enabled = false;

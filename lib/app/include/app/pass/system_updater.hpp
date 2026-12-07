@@ -53,6 +53,7 @@ namespace VTX::App::Pass
 		std::vector<Renderer::Desc::Handle> _systemRemoved;
 		std::vector<Entity>					_representationAdded;
 		std::vector<Renderer::Desc::Handle> _representationRemoved;
+		bool								_propertyConstructed = false;
 
 		/**
 		 * @brief Compute renderer-ready data.
@@ -74,6 +75,8 @@ namespace VTX::App::Pass
 		void _onUpdateSelection( Registry &, Entity );
 		void _onUpdateRepresentation( Registry &, Entity );
 		void _onUpdateColor( Registry &, Entity );
+		void _onConstructProperty( Registry &, Entity );
+		void _onUpdateProperty( Registry &, Entity );
 
 		/**
 		 * @brief Push trajectory frame to renderer.
@@ -99,6 +102,8 @@ namespace VTX::App::Pass
 		Util::EventHub::ScopedConnection _selectionUpdatedConnection;
 		Util::EventHub::ScopedConnection _representationUpdatedConnection;
 		Util::EventHub::ScopedConnection _colorUpdatedConnection;
+		Util::EventHub::ScopedConnection _propertyConstructedConnection;
+		Util::EventHub::ScopedConnection _propertyUpdatedConnection;
 		Util::EventHub::ScopedConnection _systemDestroyedConnection;
 		Util::EventHub::ScopedConnection _representationPresetConstructedConnection;
 		Util::EventHub::ScopedConnection _representationPresetUpdatedConnection;

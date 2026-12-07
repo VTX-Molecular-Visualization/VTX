@@ -1,9 +1,9 @@
 #pragma once
 
 #include "app/python_binding/topology/types.hpp"
-#include <app/system/property.hpp>
 #include <app/system/selection.hpp>
 #include <app/system/visibility.hpp>
+#include <core/struct/property.hpp>
 #include <map>
 #include <optional>
 #include <string>
@@ -46,11 +46,11 @@ namespace VTX::App::PythonBinding::Topology
 	/**
 	 * @brief Get the properties of a system.
 	 */
-	std::map<std::string, App::System::PropertyValue> getProperties( Entity, SystemItem, Index );
+	std::map<std::string, Core::Struct::PropertyValue> getProperties( Entity, SystemItem, Index );
 
 	/**
 	 * @brief Get a property of a system.
 	 */
-	App::System::PropertyValue getProperty( Entity, SystemItem, Index, const std::string & );
+	Core::Struct::PropertyValue getProperty( Entity, SystemItem, Index, const std::string & );
 
 } // namespace VTX::App::PythonBinding::Topology

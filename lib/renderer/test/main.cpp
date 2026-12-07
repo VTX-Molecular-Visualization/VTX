@@ -1,5 +1,5 @@
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <renderer/builder/render_graph_build.hpp>
 #include <renderer/color.hpp>
 #include <renderer/context/command_buffer.hpp>
@@ -743,34 +743,30 @@ TEST_CASE( "ResourceHandler: clear removes everything and resets handle numberin
 
 TEST_CASE( "Color: palette index of gradient pages", "[renderer][color]" )
 {
-	REQUIRE( Color::getPaletteIndex( E_GRADIENT::VIRIDIS, 0 ) == Color::COLOR_LAYOUT_SIZE );
-	REQUIRE( Color::getPaletteIndex( E_GRADIENT::VIRIDIS, 255 ) == 2 * Color::COLOR_LAYOUT_SIZE - 1 );
-	REQUIRE( Color::getPaletteIndex( E_GRADIENT::GREYSCALE, 255 ) == Color::PALETTE_SIZE - 1 );
+	REQUIRE( Color::getPaletteIndex( E_GRADIENT::BATLOW, 0 ) == Color::COLOR_LAYOUT_SIZE );
+	REQUIRE( Color::getPaletteIndex( E_GRADIENT::BATLOW, 255 ) == 2 * Color::COLOR_LAYOUT_SIZE - 1 );
+	REQUIRE(
+		Color::getPaletteIndex( static_cast<E_GRADIENT>( Color::GRADIENT_COUNT - 1 ), 255 ) == Color::PALETTE_SIZE - 1
+	);
 }
 
-TEST_CASE( "Color: gradient layouts match their control points", "[renderer][color]" )
+TEST_CASE( "Color: gradient layouts copy their tables", "[renderer][color]" )
 {
-	using Catch::Matchers::WithinAbs;
-
 	for ( size_t i = 0; i < Color::GRADIENT_COUNT; ++i )
 	{
-		const auto					   gradient = static_cast<E_GRADIENT>( i );
-		const Color::Layout			   layout	= Color::makeGradientLayout( gradient );
-		const auto					   points	= Color::getGradientControlPoints( gradient );
-		const VTX::Util::Color::Rgba & first	= layout.colors.front();
-		const VTX::Util::Color::Rgba & last		= layout.colors.back();
+		const auto			gradient = static_cast<E_GRADIENT>( i );
+		const Color::Layout layout	 = Color::makeGradientLayout( gradient );
+		const auto			colors	 = Color::getGradientColors( gradient );
 
-		CHECK_THAT( first.r(), WithinAbs( points.front().r(), 1e-3f ) );
-		CHECK_THAT( first.g(), WithinAbs( points.front().g(), 1e-3f ) );
-		CHECK_THAT( first.b(), WithinAbs( points.front().b(), 1e-3f ) );
-		CHECK_THAT( last.r(), WithinAbs( points.back().r(), 1e-3f ) );
-		CHECK_THAT( last.g(), WithinAbs( points.back().g(), 1e-3f ) );
-		CHECK_THAT( last.b(), WithinAbs( points.back().b(), 1e-3f ) );
+		REQUIRE( colors.size() == Color::COLOR_LAYOUT_SIZE );
+		CHECK( std::equal( colors.begin(), colors.end(), layout.colors.begin() ) );
 	}
 
-	const Color::Layout greyscale = Color::makeGradientLayout( E_GRADIENT::GREYSCALE );
+	const Color::Layout gray = Color::makeGradientLayout( E_GRADIENT::GRAY_C );
+	CHECK( gray.colors.front() == VTX::Util::Color::Rgba( 0.f, 0.f, 0.f ) );
+	CHECK( gray.colors.back() == VTX::Util::Color::Rgba( 1.f, 1.f, 1.f ) );
 	for ( size_t i = 1; i < Color::COLOR_LAYOUT_SIZE; ++i )
 	{
-		CHECK( greyscale.colors[ i ].r() >= greyscale.colors[ i - 1 ].r() );
+		CHECK( gray.colors[ i ].r() >= gray.colors[ i - 1 ].r() );
 	}
 }

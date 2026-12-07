@@ -43,6 +43,12 @@ namespace VTX::App::PythonBinding
 				Renderer::E_COLOR_SCHEME			p_scheme,
 				std::optional<Renderer::ColorIndex> p_colorIndex
 			) const;
+			void setPropertyColorScheme(
+				const std::string &		   p_property,
+				Renderer::E_GRADIENT	   p_gradient,
+				SystemItem				   p_scope,
+				Renderer::E_GRADIENT_SCALE p_scale
+			) const;
 		};
 
 		const App::System::Selection & _getSelection( const Topology::System & p_system )
@@ -172,7 +178,27 @@ namespace VTX::App::PythonBinding
 		) const
 		{
 			Topology::validateColorScheme( p_scheme, p_colorIndex );
-			executeAction<App::Action::Color::AddSelected>( p_scheme, p_colorIndex );
+			if ( p_colorIndex )
+			{
+				executeAction<App::Action::Color::AddSelected>( p_scheme, *p_colorIndex );
+			}
+			else
+			{
+				executeAction<App::Action::Color::AddSelected>( p_scheme );
+			}
+		}
+
+		void SelectionView::setPropertyColorScheme(
+			const std::string &		   p_property,
+			const Renderer::E_GRADIENT		 p_gradient,
+			const SystemItem				 p_scope,
+			const Renderer::E_GRADIENT_SCALE p_scale
+		) const
+		{
+			Topology::validatePropertyScope( p_scope );
+			executeAction<App::Action::Color::AddSelected>(
+				Renderer::Color::PropertyColor { p_property, p_scope, p_gradient, p_scale }
+			);
 		}
 	} // namespace
 
@@ -261,6 +287,15 @@ namespace VTX::App::PythonBinding
 				"Set the color scheme of the selection. A color index is required for custom schemes.",
 				pybind11::arg( "scheme" ),
 				pybind11::arg( "colorIndex" ) = pybind11::none()
+			)
+			.def(
+				"setPropertyColorScheme",
+				&SelectionView::setPropertyColorScheme,
+				"Color the selection by a numeric property with a gradient. Systems without the property are skipped.",
+				pybind11::arg( "property" ),
+				pybind11::arg( "gradient" ),
+				pybind11::arg( "scope" ) = SystemItem::ATOM,
+				pybind11::arg( "scale" ) = Renderer::E_GRADIENT_SCALE::LINEAR
 			);
 		module.attr( "selection" ) = SelectionView {};
 

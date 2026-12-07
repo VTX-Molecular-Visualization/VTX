@@ -8,10 +8,16 @@
 #include <QMenu>
 #include <QPainter>
 #include <QWidgetAction>
+#include <app/helper/property.hpp>
 #include <app/scene/color_layout.hpp>
 #include <app/system/color.hpp>
+#include <core/struct/topology.hpp>
 #include <optional>
+#include <span>
 #include <renderer/color.hpp>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace VTX::UI::QT::Menu
 {
@@ -23,8 +29,9 @@ namespace VTX::UI::QT::Menu
 	  public:
 		struct Selected
 		{
-			Renderer::E_COLOR_SCHEME			scheme {};
-			std::optional<Renderer::ColorIndex> index = std::nullopt;
+			Renderer::E_COLOR_SCHEME					  scheme {};
+			std::optional<Renderer::ColorIndex>			  index	   = std::nullopt;
+			std::optional<Renderer::Color::PropertyColor> property = std::nullopt;
 		};
 
 		struct SecondaryStructureSelected
@@ -36,7 +43,10 @@ namespace VTX::UI::QT::Menu
 		ColorScheme( QWidget * const												   p_parent,
 					 const std::optional<Renderer::E_COLOR_SCHEME>					   p_scheme = std::nullopt,
 					 const std::optional<Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE> p_secondaryStructureScheme
-					 = std::nullopt ) : BaseWidget( p_parent )
+					 = std::nullopt,
+					 const std::vector<App::Helper::Property::PropertyName> &	   p_properties	   = {},
+					 const std::optional<Renderer::Color::PropertyColor> &		   p_propertyColor = std::nullopt ) :
+			BaseWidget( p_parent )
 		{
 			using namespace Renderer;
 
@@ -85,6 +95,49 @@ namespace VTX::UI::QT::Menu
 
 			addCustomSubMenu( "Custom", E_COLOR_SCHEME::CUSTOM );
 			addCustomSubMenu( "Carbon custom", E_COLOR_SCHEME::CARBON_CUSTOM );
+
+			if ( not p_properties.empty() )
+			{
+				auto * const propertyMenu = QMenu::addMenu( "Property" );
+				for ( const auto & [ name, scope ] : p_properties )
+				{
+					const QString label = QString( "%1 (%2)" ).arg(
+						QString::fromStdString( name ), scope == Core::Struct::E_SYSTEM_ITEM::ATOM ? "atom" : "residue"
+					);
+					auto * const scaleMenu = propertyMenu->addMenu( label );
+
+					for ( const auto & [ scaleLabel, scale ] :
+						  { std::pair { "Linear", E_GRADIENT_SCALE::LINEAR },
+							std::pair { "Logarithmic", E_GRADIENT_SCALE::LOG } } )
+					{
+						auto * const gradientMenu = scaleMenu->addMenu( scaleLabel );
+
+						gradientMenu->addSection( "Sequential" );
+						for ( size_t i = 0; i < Color::GRADIENT_COUNT; ++i )
+						{
+							const auto gradient = static_cast<E_GRADIENT>( i );
+							if ( gradient == Color::FIRST_DIVERGING_GRADIENT )
+							{
+								gradientMenu->addSection( "Diverging" );
+							}
+
+							const Color::PropertyColor propertyColor { name, scope, gradient, scale };
+							const bool isCurrent = p_propertyColor.has_value() && *p_propertyColor == propertyColor;
+
+							auto * wa	= Helper::makeQObject<QWidgetAction>( gradientMenu );
+							auto * item = new GradientItem( gradient, isCurrent );
+							item->setMinimumSize( 240, 24 );
+							wa->setDefaultWidget( item );
+
+							const Selected selected = { E_COLOR_SCHEME::PROPERTY, std::nullopt, propertyColor };
+							connect(
+								wa, &QAction::triggered, this, [ this, selected ]() { emit this->selected( selected ); }
+							);
+							gradientMenu->addAction( wa );
+						}
+					}
+				}
+			}
 
 			if ( p_secondaryStructureScheme )
 			{
@@ -158,6 +211,49 @@ namespace VTX::UI::QT::Menu
 
 		  private:
 			QColor _color;
+		};
+
+		class GradientItem : public QWidget
+		{
+		  public:
+			GradientItem( const Renderer::E_GRADIENT p_gradient, const bool p_current, QWidget * const parent = nullptr ) :
+				QWidget( parent ), _gradient( p_gradient ), _current( p_current )
+			{ setMinimumHeight( 24 ); }
+
+		  protected:
+			void paintEvent( QPaintEvent * ) override
+			{
+				constexpr int LABEL_WIDTH = 80;
+				constexpr int MARGIN	  = 4;
+
+				QPainter p( this );
+
+				QFont font = p.font();
+				font.setBold( _current );
+				p.setFont( font );
+				p.setPen( palette().color( QPalette::Text ) );
+				const std::string_view name = Renderer::Color::getGradientName( _gradient );
+				p.drawText(
+					QRect( MARGIN, 0, LABEL_WIDTH - MARGIN, height() ),
+					Qt::AlignVCenter | Qt::AlignLeft,
+					QString::fromUtf8( name.data(), static_cast<qsizetype>( name.size() ) )
+				);
+
+				const std::span<const Util::Color::Rgba> colors = Renderer::Color::getGradientColors( _gradient );
+				const QRectF ramp( LABEL_WIDTH, MARGIN, width() - LABEL_WIDTH - MARGIN, height() - 2 * MARGIN );
+				const qreal	 step = ramp.width() / static_cast<qreal>( colors.size() );
+				for ( size_t i = 0; i < colors.size(); ++i )
+				{
+					p.fillRect(
+						QRectF( ramp.left() + step * static_cast<qreal>( i ), ramp.top(), step + 1., ramp.height() ),
+						QT::Helper::toQColor( colors[ i ] )
+					);
+				}
+			}
+
+		  private:
+			Renderer::E_GRADIENT _gradient;
+			bool				 _current;
 		};
 	};
 

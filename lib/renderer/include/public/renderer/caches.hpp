@@ -6,8 +6,10 @@
 #include "renderer/graphics_config.hpp"
 #include "renderer/representation.hpp"
 #include <core/struct/mesh.hpp>
+#include <core/struct/property.hpp>
 #include <core/struct/topology.hpp>
 #include <cstdint>
+#include <map>
 #include <span>
 #include <unordered_map>
 #include <util/ecs.hpp>
@@ -132,8 +134,8 @@ namespace VTX::Renderer::Cache
 			const std::unordered_map<Entity, Core::Struct::IndexRangeList> * presetAtoms {};
 			const Util::Math::BitSet *										 visibility {};
 			const Util::Math::BitSet *										 selection {};
-			const std::vector<Color::GradientColor> *						 gradientColorAtoms {};
-			const std::vector<Color::GradientColor> *						 gradientSecondaryStructureColorResidues {};
+			const std::map<Color::PropertyColor, IndexRangeList> *			 propertyColorAtoms {};
+			const Core::Struct::Property *									 properties {};
 		};
 
 		Data data;

@@ -44,6 +44,25 @@ namespace
 		return *p_system.index;
 	}
 
+	VTX::Core::Struct::IndexRangeList _getColorAtoms( const VTX::App::Helper::System::SystemItemView & p_system )
+	{
+		using namespace VTX::Core::Struct;
+
+		const auto &   topology = VTX::App::REG().get<Topology>( p_system.entity );
+		IndexRangeList atoms;
+
+		switch ( p_system.item )
+		{
+		case E_SYSTEM_ITEM::SYSTEM: atoms.addRange( topology.getAtomRange() ); break;
+		case E_SYSTEM_ITEM::CATEGORY: atoms = topology.getCategoryAtomRangeList( _getIndex( p_system ) ); break;
+		case E_SYSTEM_ITEM::CHAIN: atoms.addRange( topology.getChainAtomRange( _getIndex( p_system ) ) ); break;
+		case E_SYSTEM_ITEM::RESIDUE: atoms.addRange( topology.getResidueAtomRange( _getIndex( p_system ) ) ); break;
+		case E_SYSTEM_ITEM::ATOM: atoms.addRange( IndexRange( _getIndex( p_system ) ) ); break;
+		default: break;
+		}
+
+		return atoms;
+	}
 } // namespace
 
 namespace VTX::App::Helper::System
@@ -172,22 +191,8 @@ namespace VTX::App::Helper::System
 
 	std::optional<Renderer::E_COLOR_SCHEME> getColorScheme( const SystemItemView & p_system )
 	{
-		using namespace Core::Struct;
-
-		const auto &   reg		= REG();
-		const auto &   topology = reg.get<Core::Struct::Topology>( p_system.entity );
-		const auto &   color	= reg.get<App::System::Color>( p_system.entity );
-		IndexRangeList atoms;
-
-		switch ( p_system.item )
-		{
-		case E_SYSTEM_ITEM::SYSTEM: atoms.addRange( topology.getAtomRange() ); break;
-		case E_SYSTEM_ITEM::CATEGORY: atoms = topology.getCategoryAtomRangeList( _getIndex( p_system ) ); break;
-		case E_SYSTEM_ITEM::CHAIN: atoms.addRange( topology.getChainAtomRange( _getIndex( p_system ) ) ); break;
-		case E_SYSTEM_ITEM::RESIDUE: atoms.addRange( topology.getResidueAtomRange( _getIndex( p_system ) ) ); break;
-		case E_SYSTEM_ITEM::ATOM: atoms.addRange( IndexRange( _getIndex( p_system ) ) ); break;
-		default: break;
-		}
+		const auto &					   color = REG().get<App::System::Color>( p_system.entity );
+		const Core::Struct::IndexRangeList atoms = _getColorAtoms( p_system );
 
 		for ( const auto & [ scheme, rangeList ] : color.colorSchemeAtoms )
 		{
@@ -208,6 +213,29 @@ namespace VTX::App::Helper::System
 			if ( rangeList.contains( atoms ) )
 			{
 				return Renderer::E_COLOR_SCHEME::CARBON_CUSTOM;
+			}
+		}
+		for ( const auto & [ _, rangeList ] : color.propertyColorAtoms )
+		{
+			if ( rangeList.contains( atoms ) )
+			{
+				return Renderer::E_COLOR_SCHEME::PROPERTY;
+			}
+		}
+
+		return std::nullopt;
+	}
+
+	std::optional<Renderer::Color::PropertyColor> getPropertyColor( const SystemItemView & p_system )
+	{
+		const auto &					   color = REG().get<App::System::Color>( p_system.entity );
+		const Core::Struct::IndexRangeList atoms = _getColorAtoms( p_system );
+
+		for ( const auto & [ propertyColor, rangeList ] : color.propertyColorAtoms )
+		{
+			if ( rangeList.contains( atoms ) )
+			{
+				return propertyColor;
 			}
 		}
 
@@ -276,6 +304,10 @@ namespace VTX::App::Helper::System
 			count += rangeList.count();
 		}
 		for ( const auto & [ _, rangeList ] : p_color.carbonCustomColorAtoms )
+		{
+			count += rangeList.count();
+		}
+		for ( const auto & [ _, rangeList ] : p_color.propertyColorAtoms )
 		{
 			count += rangeList.count();
 		}
@@ -382,6 +414,13 @@ namespace VTX::App::Helper::System
 			}
 		}
 		for ( const auto & [ _, ranges ] : color.carbonCustomColorAtoms )
+		{
+			if ( isRootForRanges( ranges ) )
+			{
+				return true;
+			}
+		}
+		for ( const auto & [ _, ranges ] : color.propertyColorAtoms )
 		{
 			if ( isRootForRanges( ranges ) )
 			{
