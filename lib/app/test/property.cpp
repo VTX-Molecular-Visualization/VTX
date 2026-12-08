@@ -1,8 +1,8 @@
 #include <app/helper/property.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <io/json.hpp>
 #include <string>
 #include <string_view>
-#include <util/json.hpp>
 #include <vector>
 
 namespace
@@ -12,10 +12,10 @@ namespace
 		const std::vector<std::string> &	  p_requestedNames = {}
 	)
 	{
-		std::vector<VTX::Util::Json::FieldPath> fieldPaths;
+		std::vector<VTX::IO::Json::FieldPath> fieldPaths;
 		for ( const std::string_view path : p_paths )
 		{
-			fieldPaths.push_back( VTX::Util::Json::parseFieldPath( path ) );
+			fieldPaths.push_back( VTX::IO::Json::parseFieldPath( path ) );
 		}
 		return VTX::App::Helper::Property::getNames( fieldPaths, p_requestedNames );
 	}
@@ -47,7 +47,7 @@ TEST_CASE( "VTX_APP - Property - Detect type", "[property]" )
 {
 	using VTX::Core::Struct::E_VALUE_TYPE;
 
-	const VTX::Util::Json::Document document = VTX::Util::Json::Document::parse( R"({
+	const VTX::IO::Json::Document document = VTX::IO::Json::Document::parse( R"({
 		"integers": [ 1, 2 ],
 		"bigIntegers": [ 1, 3000000000 ],
 		"hugeIntegers": [ 1, 18446744073709551615 ],
@@ -61,7 +61,7 @@ TEST_CASE( "VTX_APP - Property - Detect type", "[property]" )
 	})" );
 
 	const auto detect = [ &document ]( const std::string_view p_path )
-	{ return VTX::App::Helper::Property::detectType( document, VTX::Util::Json::parseFieldPath( p_path ) ); };
+	{ return VTX::App::Helper::Property::detectType( document, VTX::IO::Json::parseFieldPath( p_path ) ); };
 
 	CHECK( detect( "/integers" ) == E_VALUE_TYPE::INT );
 	CHECK( detect( "/bigIntegers" ) == E_VALUE_TYPE::INT );

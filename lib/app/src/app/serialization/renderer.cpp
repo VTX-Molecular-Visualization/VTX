@@ -102,10 +102,10 @@ namespace VTX::Renderer::Color
 			return entries;
 		}
 
-		void _write( Util::Json::Document & p_json, const std::string_view p_category, const Entries & p_entries, const Layout & p_layout )
+		void _write( IO::Json::Document & p_json, const std::string_view p_category, const Entries & p_entries, const Layout & p_layout )
 		{
-			Util::Json::Document & category = p_json[ std::string( p_category ) ];
-			category						= Util::Json::Document::object();
+			IO::Json::Document & category = p_json[ std::string( p_category ) ];
+			category					  = IO::Json::Document::object();
 			for ( const std::pair<std::string, ColorIndex> & entry : p_entries )
 			{
 				category[ entry.first ] = p_layout.colors[ entry.second ];
@@ -113,19 +113,19 @@ namespace VTX::Renderer::Color
 		}
 
 		void _read(
-			const Util::Json::Document & p_json,
-			const std::string_view		 p_category,
-			const Entries &				 p_entries,
-			Layout &					 p_layout
+			const IO::Json::Document & p_json,
+			const std::string_view	   p_category,
+			const Entries &			   p_entries,
+			Layout &				   p_layout
 		)
 		{
-			const Util::Json::Document::const_iterator category = p_json.find( std::string( p_category ) );
+			const IO::Json::Document::const_iterator category = p_json.find( std::string( p_category ) );
 			if ( category == p_json.end() )
 			{
 				return;
 			}
 
-			for ( Util::Json::Document::const_iterator entry = category->begin(); entry != category->end(); ++entry )
+			for ( IO::Json::Document::const_iterator entry = category->begin(); entry != category->end(); ++entry )
 			{
 				const std::string			  key	= Util::String::toUpper( entry.key() );
 				const Entries::const_iterator index = std::ranges::find( p_entries, key, &Entries::value_type::first );
@@ -139,23 +139,23 @@ namespace VTX::Renderer::Color
 		}
 	} // namespace
 
-	void to_json( Util::Json::Document & p_json, const Layout & p_layout )
+	void to_json( IO::Json::Document & p_json, const Layout & p_layout )
 	{
-		p_json = Util::Json::Document::object();
+		p_json = IO::Json::Document::object();
 		_write( p_json, CATEGORY_ATOMS, _atomEntries(), p_layout );
 		_write( p_json, CATEGORY_RESIDUES, _residueEntries(), p_layout );
 		_write( p_json, CATEGORY_CHAINS, _chainEntries(), p_layout );
 		_write( p_json, CATEGORY_RIBBONS, _ribbonEntries(), p_layout );
 
-		Util::Json::Document & custom = p_json[ std::string( CATEGORY_CUSTOM ) ];
-		custom						  = Util::Json::Document::array();
+		IO::Json::Document & custom = p_json[ std::string( CATEGORY_CUSTOM ) ];
+		custom						= IO::Json::Document::array();
 		for ( int i = 0; i < LAYOUT_COUNT_CUSTOM; ++i )
 		{
 			custom.push_back( p_layout.colors[ LAYOUT_OFFSET_CUSTOM + i ] );
 		}
 	}
 
-	void from_json( const Util::Json::Document & p_json, Layout & p_layout )
+	void from_json( const IO::Json::Document & p_json, Layout & p_layout )
 	{
 		p_layout.colors.fill( COLOR_WHITE );
 		_read( p_json, CATEGORY_ATOMS, _atomEntries(), p_layout );
@@ -163,7 +163,7 @@ namespace VTX::Renderer::Color
 		_read( p_json, CATEGORY_CHAINS, _chainEntries(), p_layout );
 		_read( p_json, CATEGORY_RIBBONS, _ribbonEntries(), p_layout );
 
-		const Util::Json::Document::const_iterator custom = p_json.find( std::string( CATEGORY_CUSTOM ) );
+		const IO::Json::Document::const_iterator custom = p_json.find( std::string( CATEGORY_CUSTOM ) );
 		if ( custom == p_json.end() )
 		{
 			return;

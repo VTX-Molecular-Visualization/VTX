@@ -62,7 +62,7 @@ namespace VTX::UI::QT::Dialog
 		}
 	} // namespace
 
-	ImportProperties::ImportProperties( const FilePath & p_path ) : _document( Util::Json::read( p_path ) )
+	ImportProperties::ImportProperties( const FilePath & p_path ) : _document( IO::Json::read( p_path ) )
 	{
 		setWindowTitle( "Import properties" );
 		resize( 1000, 600 );
@@ -113,16 +113,16 @@ namespace VTX::UI::QT::Dialog
 					_tree->invisibleRootItem(),
 					QString::fromStdString( key ),
 					value,
-					Util::Json::Document::json_pointer() / key
+					IO::Json::Document::json_pointer() / key
 				);
 			}
 		}
 		else
 		{
-			_addNode( _tree->invisibleRootItem(), "(root)", _document, Util::Json::Document::json_pointer() );
+			_addNode( _tree->invisibleRootItem(), "(root)", _document, IO::Json::Document::json_pointer() );
 		}
 
-		std::vector<Util::Json::FieldPath> fieldPaths;
+		std::vector<IO::Json::FieldPath> fieldPaths;
 		fieldPaths.reserve( _entries.size() );
 		for ( const Entry & entry : _entries )
 		{
@@ -155,30 +155,30 @@ namespace VTX::UI::QT::Dialog
 
 	// Recursive.
 	bool ImportProperties::_addNode(
-		QTreeWidgetItem * const					   p_parent,
-		const QString &							   p_key,
-		const Util::Json::Document &			   p_value,
-		const Util::Json::Document::json_pointer & p_pointer
+		QTreeWidgetItem * const					 p_parent,
+		const QString &							 p_key,
+		const IO::Json::Document &				 p_value,
+		const IO::Json::Document::json_pointer & p_pointer
 	)
 	{
 		// Array of values: ok.
-		if ( Util::Json::isValueArray( p_value ) )
+		if ( IO::Json::isValueArray( p_value ) )
 		{
-			return _addEntry( p_parent, p_key, p_value, Util::Json::FieldPath { p_pointer, std::nullopt } );
+			return _addEntry( p_parent, p_key, p_value, IO::Json::FieldPath { p_pointer, std::nullopt } );
 		}
 
 		// Array of objects: ok if each object has a value field.
-		if ( Util::Json::isObjectArray( p_value ) )
+		if ( IO::Json::isObjectArray( p_value ) )
 		{
 			auto * const item
 				= new QTreeWidgetItem( p_parent, { p_key, QString( "objects[%1]" ).arg( p_value.size() ) } );
 
 			bool hasEntry = false;
-			for ( const std::string & field : Util::Json::getObjectFields( p_value ) )
+			for ( const std::string & field : IO::Json::getObjectFields( p_value ) )
 			{
-				if ( Util::Json::isValueField( p_value, field ) )
+				if ( IO::Json::isValueField( p_value, field ) )
 				{
-					const Util::Json::FieldPath fieldPath { p_pointer, field };
+					const IO::Json::FieldPath fieldPath { p_pointer, field };
 					hasEntry = _addEntry( item, QString::fromStdString( field ), p_value, fieldPath ) || hasEntry;
 				}
 				else
@@ -219,10 +219,10 @@ namespace VTX::UI::QT::Dialog
 	}
 
 	bool ImportProperties::_addEntry(
-		QTreeWidgetItem * const		 p_parent,
-		const QString &				 p_key,
-		const Util::Json::Document & p_array,
-		Util::Json::FieldPath		 p_fieldPath
+		QTreeWidgetItem * const	   p_parent,
+		const QString &			   p_key,
+		const IO::Json::Document & p_array,
+		IO::Json::FieldPath		   p_fieldPath
 	)
 	{
 		const std::optional<Core::Struct::E_VALUE_TYPE> type = PropertyHelper::detectType( _document, p_fieldPath );
@@ -347,9 +347,9 @@ namespace VTX::UI::QT::Dialog
 			return;
 		}
 
-		std::vector<size_t>				   indexes;
-		std::vector<Util::Json::FieldPath> paths;
-		std::vector<std::string>		   requestedNames;
+		std::vector<size_t>				 indexes;
+		std::vector<IO::Json::FieldPath> paths;
+		std::vector<std::string>		 requestedNames;
 		for ( size_t i = 0; i < _entries.size(); ++i )
 		{
 			const Entry & entry = _entries[ i ];

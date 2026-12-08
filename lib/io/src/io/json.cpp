@@ -1,14 +1,14 @@
-#include "util/json.hpp"
-#include "util/constants.hpp"
-#include "util/exceptions.hpp"
+#include "io/json.hpp"
 #include <algorithm>
+#include <util/constants.hpp>
+#include <util/exceptions.hpp>
 
-namespace VTX::Util::Json
+namespace VTX::IO::Json
 {
 
 	Document read( const FilePath & p_path )
 	{
-		const std::string content = Filesystem::readPath( p_path );
+		const std::string content = VTX::Util::Filesystem::readPath( p_path );
 
 		try
 		{
@@ -21,7 +21,7 @@ namespace VTX::Util::Json
 	}
 
 	void write( const FilePath & p_path, const Document & p_document, const int p_indent )
-	{ Filesystem::writeFile( p_path, p_document.dump( p_indent ) + '\n' ); }
+	{ VTX::Util::Filesystem::writeFile( p_path, p_document.dump( p_indent ) + '\n' ); }
 
 	bool isValueArray( const Document & p_value )
 	{
@@ -217,4 +217,4 @@ namespace VTX::Util::Json
 	template std::vector<int64_t>	  readField<int64_t>( const Document &, const FieldPath & );
 	template std::vector<double>	  readField<double>( const Document &, const FieldPath & );
 	template std::vector<std::string> readField<std::string>( const Document &, const FieldPath & );
-} // namespace VTX::Util::Json
+} // namespace VTX::IO::Json

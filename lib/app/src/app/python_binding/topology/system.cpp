@@ -10,13 +10,13 @@
 #include "app/python_binding/topology/helpers.hpp"
 #include "app/python_binding/trajectory.hpp"
 #include <core/chemdb/category.hpp>
+#include <io/json.hpp>
 #include <io/metadata.hpp>
 #include <optional>
 #include <pybind11/stl.h>
 #include <pybind11/stl/filesystem.h>
 #include <python_binding/wrapper/arg.hpp>
 #include <string>
-#include <util/json.hpp>
 #include <util/math/transform.hpp>
 #include <vector>
 
@@ -169,14 +169,14 @@ namespace VTX::App::PythonBinding::Topology
 				"importProperties",
 				[]( const System & p_system, const FilePath & p_path, const std::vector<std::string> & p_fields )
 				{
-					const Util::Json::Document document = Util::Json::read( p_path );
+					const IO::Json::Document document = IO::Json::read( p_path );
 
 					std::vector<App::Action::Property::ImportField> fields;
 					fields.reserve( p_fields.size() );
 					for ( const std::string & field : p_fields )
 					{
 						fields.push_back(
-							App::Action::Property::ImportField { .path = Util::Json::parseFieldPath( field ) }
+							App::Action::Property::ImportField { .path = IO::Json::parseFieldPath( field ) }
 						);
 					}
 

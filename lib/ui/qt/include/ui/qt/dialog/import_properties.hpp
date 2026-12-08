@@ -8,8 +8,8 @@
 #include <QPushButton>
 #include <QTreeWidget>
 #include <core/struct/property.hpp>
+#include <io/json.hpp>
 #include <util/filesystem.hpp>
-#include <util/json.hpp>
 #include <vector>
 
 namespace VTX::UI::QT::Dialog
@@ -32,19 +32,19 @@ namespace VTX::UI::QT::Dialog
 		 */
 		struct Entry
 		{
-			QTreeWidgetItem *		  item = nullptr;
-			Util::Json::FieldPath	  fieldPath;
-			size_t					  size = 0;
+			QTreeWidgetItem *	item = nullptr;
+			IO::Json::FieldPath fieldPath;
+			size_t				size = 0;
 			Core::Struct::E_VALUE_TYPE type = Core::Struct::E_VALUE_TYPE::STRING;
-			QPointer<QComboBox>		  cbScope;
-			QPointer<QLineEdit>		  editName;
+			QPointer<QComboBox> cbScope;
+			QPointer<QLineEdit> editName;
 			bool					  enabled = false;
 		};
 
 		/**
 		 * @brief The full JSON document.
 		 */
-		Util::Json::Document _document;
+		IO::Json::Document _document;
 
 		/**
 		 * @brief System selection combo box.
@@ -77,14 +77,14 @@ namespace VTX::UI::QT::Dialog
 		bool _addNode(
 			QTreeWidgetItem *,
 			const QString &,
-			const Util::Json::Document &,
-			const Util::Json::Document::json_pointer &
+			const IO::Json::Document &,
+			const IO::Json::Document::json_pointer &
 		);
 
 		/**
 		 * @brief Add an entry for given JSON source.
 		 */
-		bool _addEntry( QTreeWidgetItem *, const QString &, const Util::Json::Document &, Util::Json::FieldPath );
+		bool _addEntry( QTreeWidgetItem *, const QString &, const IO::Json::Document &, IO::Json::FieldPath );
 
 		/**
 		 * @brief Update all entries.

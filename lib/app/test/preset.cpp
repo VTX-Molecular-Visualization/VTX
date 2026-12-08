@@ -17,6 +17,7 @@
 #include <app/session.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <io/json.hpp>
 #include <optional>
 #include <renderer/color.hpp>
 #include <renderer/graphics_config.hpp>
@@ -28,7 +29,6 @@
 #include <util/constants.hpp>
 #include <util/exceptions.hpp>
 #include <util/filesystem.hpp>
-#include <util/json.hpp>
 #include <vector>
 
 namespace
@@ -55,9 +55,9 @@ namespace
 		REQUIRE( view.begin() != view.end() );
 		for ( const Entity entity : view )
 		{
-			const Util::Json::Document json = view.template get<T>( entity );
-			const T					   data = json.get<T>();
-			CHECK( Util::Json::Document( data ) == json );
+			const IO::Json::Document json = view.template get<T>( entity );
+			const T					 data = json.get<T>();
+			CHECK( IO::Json::Document( data ) == json );
 		}
 	}
 
@@ -83,12 +83,12 @@ namespace
 		const std::string_view p_type = Helper::Preset::TYPE_NAME<Renderer::Representation>
 	)
 	{
-		Util::Json::Document document;
+		IO::Json::Document document;
 		document[ "version" ] = p_version;
 		document[ "type" ]	  = p_type;
 		document[ "name" ]	  = p_name;
 		document[ "data" ]	  = Renderer::Representation {};
-		Util::Json::write( p_path, document );
+		IO::Json::write( p_path, document );
 	}
 } // namespace
 
@@ -181,18 +181,18 @@ TEST_CASE( "VTX_APP - Preset - Out of range values", "[preset]" )
 	config.ssao		   = Renderer::SSAOConfig {};
 	config.ssao->scale = 0.f;
 
-	Util::Json::Document ssao;
+	IO::Json::Document ssao;
 	ssao[ "version" ] = Helper::Preset::VERSION<Renderer::GraphicsConfig>;
 	ssao[ "type" ]	  = Helper::Preset::TYPE_NAME<Renderer::GraphicsConfig>;
 	ssao[ "name" ]	  = "Clamped SSAO";
 	ssao[ "data" ]	  = config;
-	Util::Json::write( directory / "ssao.vtxpreset", ssao );
+	IO::Json::write( directory / "ssao.vtxpreset", ssao );
 
-	Util::Json::Document shading = ssao;
+	IO::Json::Document shading = ssao;
 	shading[ "name" ]							= "Invalid shading";
 	shading[ "data" ][ "ssao" ][ "scale" ]		= Renderer::SSAO_SCALE_DEFAULT;
 	shading[ "data" ][ "shading" ][ "mode" ]	= "COUNT";
-	Util::Json::write( directory / "shading.vtxpreset", shading );
+	IO::Json::write( directory / "shading.vtxpreset", shading );
 
 	ACTION().execute<Action::Preset::LoadDirectory<Renderer::GraphicsConfig>>( directory, false );
 
@@ -225,12 +225,12 @@ TEST_CASE( "VTX_APP - Preset - Import", "[preset]" )
 	writePreset( directory / "unknown.vtxpreset", 1, "Unknown type preset", "unknown" );
 	writePreset( directory / "newer.vtxpreset", Helper::Preset::VERSION<Renderer::Representation> + 1, "Newer preset" );
 
-	Util::Json::Document layout;
+	IO::Json::Document layout;
 	layout[ "version" ] = Helper::Preset::VERSION<Renderer::Color::Layout>;
 	layout[ "type" ]	= Helper::Preset::TYPE_NAME<Renderer::Color::Layout>;
 	layout[ "name" ]	= "Imported layout";
 	layout[ "data" ]	= Renderer::Color::Layout {};
-	Util::Json::write( directory / "layout.vtxpreset", layout );
+	IO::Json::write( directory / "layout.vtxpreset", layout );
 
 	ACTION().execute<Action::Preset::Import>( directory / "imported.vtxpreset" );
 	ACTION().execute<Action::Preset::Import>( directory / "layout.vtxpreset" );
@@ -265,7 +265,7 @@ TEST_CASE( "VTX_APP - Preset - Import", "[preset]" )
 
 TEST_CASE( "VTX_APP - Preset - Color layout entries", "[preset]" )
 {
-	const Util::Json::Document json = Util::Json::Document::parse( R"({
+	const IO::Json::Document json = IO::Json::Document::parse( R"({
 		"atoms": { "C": "#112233FF", "cl": "#445566FF", "XX": "#000000FF" },
 		"chains": { "B": "#778899FF", "HETATM_B": "#AABBCCFF" },
 		"ribbons": { "STRAND": "#FFC800FF" },
@@ -360,10 +360,10 @@ TEST_CASE( "VTX_APP - Preset - Default values", "[preset]" )
 	CHECK( representation.radiusCylinder == Renderer::RADIUS_CYLINDER_DEFAULT );
 	CHECK( representation.sesComputeMode == Renderer::SES_COMPUTE_MODE_DEFAULT );
 
-	const Util::Json::Document empty = Util::Json::Document::object();
-	CHECK( Util::Json::Document( empty.get<Renderer::GraphicsConfig>() ) == Util::Json::Document( config ) );
-	CHECK( Util::Json::Document( empty.get<Renderer::Representation>() ) == Util::Json::Document( representation ) );
-	CHECK( Util::Json::Document( empty.get<Renderer::Color::Layout>() ) == Util::Json::Document( layout ) );
+	const IO::Json::Document empty = IO::Json::Document::object();
+	CHECK( IO::Json::Document( empty.get<Renderer::GraphicsConfig>() ) == IO::Json::Document( config ) );
+	CHECK( IO::Json::Document( empty.get<Renderer::Representation>() ) == IO::Json::Document( representation ) );
+	CHECK( IO::Json::Document( empty.get<Renderer::Color::Layout>() ) == IO::Json::Document( layout ) );
 }
 
 TEST_CASE( "VTX_APP - Preset - Scene material", "[preset]" )

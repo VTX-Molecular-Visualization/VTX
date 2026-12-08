@@ -1,8 +1,5 @@
 #pragma once
 
-#include "util/color/rgba.hpp"
-#include "util/filesystem.hpp"
-#include "util/types.hpp"
 #include <bit>
 #include <entt/core/enum.hpp>
 #include <magic_enum/magic_enum.hpp>
@@ -12,9 +9,12 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <util/color/rgba.hpp>
+#include <util/filesystem.hpp>
+#include <util/types.hpp>
 #include <vector>
 
-namespace VTX::Util::Json
+namespace VTX::IO::Json
 {
 	/**
 	 * @brief JSon document.
@@ -110,7 +110,7 @@ namespace VTX::Util::Json
 	 */
 	template<typename T>
 	std::vector<T> readField( const Document &, const FieldPath & );
-} // namespace VTX::Util::Json
+} // namespace VTX::IO::Json
 
 namespace nlohmann
 { /**
