@@ -6,8 +6,8 @@
 #include <QObject>
 #include <QString>
 #include <QtGlobal>
-#include <app/system/property.hpp>
 #include <concepts>
+#include <core/struct/property.hpp>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -72,12 +72,12 @@ namespace VTX::UI::QT::Helper
 	/**
 	 * @brief Convert a property value to a QString.
 	 */
-	QString toQString( const App::System::PropertyValue & );
+	QString toQString( const Core::Struct::PropertyValue & );
 
 	/**
 	 * @brief Convert a QString to a property value.
 	 */
-	std::optional<App::System::PropertyValue> toPropertyValue( const QString &, const App::System::PropertyValue & );
+	std::optional<Core::Struct::PropertyValue> toPropertyValue( const QString &, const Core::Struct::PropertyValue & );
 
 	/**
 	 * @brief Create a push button from custom action.

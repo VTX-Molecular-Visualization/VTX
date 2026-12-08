@@ -6,6 +6,7 @@
 #include "app/action/selection.hpp"
 #include "app/action/visibility.hpp"
 #include "app/helper/preset.hpp"
+#include "app/helper/property.hpp"
 #include "app/python_binding/module.hpp"
 #include "app/python_binding/preset/helpers.hpp"
 #include "app/python_binding/preset/types.hpp"
@@ -101,6 +102,10 @@ namespace VTX::App::PythonBinding::Topology
 		const std::optional<ColorIndex> p_colorIndex
 	)
 	{
+		if ( p_scheme == Renderer::E_COLOR_SCHEME::PROPERTY )
+		{
+			throw pybind11::value_error( "Use setPropertyColorScheme for the property color scheme." );
+		}
 		validateColorIndex(
 			p_scheme == Renderer::E_COLOR_SCHEME::CUSTOM || p_scheme == Renderer::E_COLOR_SCHEME::CARBON_CUSTOM,
 			p_colorIndex
@@ -118,7 +123,50 @@ namespace VTX::App::PythonBinding::Topology
 	{
 		const auto & [ entity, item, ranges ] = p_target;
 		validateColorScheme( p_scheme, p_colorIndex );
-		executeSystemAction<App::Action::Color::AddItem>( entity, item, p_scheme, ranges, p_colorIndex );
+		if ( p_colorIndex )
+		{
+			executeSystemAction<App::Action::Color::AddItem>( entity, item, p_scheme, ranges, *p_colorIndex );
+		}
+		else
+		{
+			executeSystemAction<App::Action::Color::AddItem>( entity, item, p_scheme, ranges );
+		}
+	}
+
+	inline void validatePropertyScope( const SystemItem p_scope )
+	{
+		if ( p_scope != SystemItem::ATOM && p_scope != SystemItem::RESIDUE )
+		{
+			throw pybind11::value_error( "A property scope must be ATOM or RESIDUE." );
+		}
+	}
+
+	inline void setPropertyColorScheme(
+		const Target &			   p_target,
+		const std::string &		   p_property,
+		const Renderer::E_GRADIENT		 p_gradient,
+		const SystemItem				 p_scope,
+		const Renderer::E_GRADIENT_SCALE p_scale
+	)
+	{
+		validatePropertyScope( p_scope );
+
+		THREAD().synchronize(
+			[ & ]()
+			{
+				const auto & [ entity, item, ranges ] = p_target;
+
+				getTopology( entity );
+				if ( not App::Helper::Property::isNumericProperty( entity, p_scope, p_property ) )
+				{
+					throw pybind11::value_error( "Unknown numeric property: " + p_property );
+				}
+
+				executeSystemAction<App::Action::Color::AddItem>(
+					entity, item, Renderer::Color::PropertyColor { p_property, p_scope, p_gradient, p_scale }, ranges
+				);
+			}
+		);
 	}
 
 	/**
@@ -132,9 +180,16 @@ namespace VTX::App::PythonBinding::Topology
 	{
 		const auto & [ entity, item, ranges ] = p_target;
 		validateColorIndex( p_scheme == Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE::CUSTOM, p_colorIndex );
-		executeSystemAction<App::Action::Color::AddSecondaryStructureItem>(
-			entity, item, p_scheme, ranges, p_colorIndex
-		);
+		if ( p_colorIndex )
+		{
+			executeSystemAction<App::Action::Color::AddSecondaryStructureItem>(
+				entity, item, p_scheme, ranges, *p_colorIndex
+			);
+		}
+		else
+		{
+			executeSystemAction<App::Action::Color::AddSecondaryStructureItem>( entity, item, p_scheme, ranges );
+		}
 	}
 
 	/**
@@ -276,6 +331,22 @@ namespace VTX::App::PythonBinding::Topology
 				py::arg( "colorIndex" ) = py::none()
 			)
 			.def(
+				"setPropertyColorScheme",
+				[ p_getTarget ](
+					const T &						 p_object,
+					const std::string &				 p_property,
+					const Renderer::E_GRADIENT		 p_gradient,
+					const SystemItem				 p_scope,
+					const Renderer::E_GRADIENT_SCALE p_scale
+				) { setPropertyColorScheme( p_getTarget( p_object ), p_property, p_gradient, p_scope, p_scale ); },
+				"Color by a numeric property with a gradient. With a logarithmic scale, non-positive values are "
+				"treated as missing.",
+				py::arg( "property" ),
+				py::arg( "gradient" ),
+				py::arg( "scope" ) = SystemItem::ATOM,
+				py::arg( "scale" ) = Renderer::E_GRADIENT_SCALE::LINEAR
+			)
+			.def(
 				"setSecondaryStructureColorScheme",
 				[ p_getTarget ](
 					const T &										   p_object,
@@ -328,7 +399,7 @@ namespace VTX::App::PythonBinding::Topology
 			)
 			.def(
 				"setProperty",
-				[]( const T & p_object, const std::string & p_name, const App::System::PropertyValue & p_value )
+				[]( const T & p_object, const std::string & p_name, const Core::Struct::PropertyValue & p_value )
 				{
 					executeSystemAction<App::Action::Property::SetValue>(
 						p_object.entity, ITEM, p_object.index, p_name, p_value

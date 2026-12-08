@@ -24,12 +24,12 @@ namespace VTX::App::PythonBinding
 		IOBinder().bind( appModule );
 		SystemBinder().bind( appModule );
 		TrajectoryBinder().bind( appModule );
+		ColorBinder().bind( appModule );
 		TopologyBinder().bind( appModule );
 		CameraBinder().bind( appModule );
 		SelectionBinder().bind( appModule );
 		VisibilityBinder().bind( appModule );
 		PresetBinder().bind( appModule );
-		ColorBinder().bind( appModule );
 		ApplicationBinder().bind( appModule );
 	}
 } // namespace VTX::App::PythonBinding

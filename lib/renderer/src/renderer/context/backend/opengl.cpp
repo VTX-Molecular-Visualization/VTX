@@ -327,6 +327,25 @@ namespace VTX::Renderer::Context::Backend
 		_getOpenglInfos();
 		_openglInfos.print();
 
+		constexpr int REQUIRED_SHADER_STORAGE_BUFFER_BINDINGS = 15;
+		constexpr int REQUIRED_VERTEX_SHADER_STORAGE_BLOCKS	  = 10;
+		if ( _openglInfos.glMaxShaderStorageBufferBindings < REQUIRED_SHADER_STORAGE_BUFFER_BINDINGS )
+		{
+			throw GraphicException(
+				"{} shader storage buffer bindings are required, {} available",
+				REQUIRED_SHADER_STORAGE_BUFFER_BINDINGS,
+				_openglInfos.glMaxShaderStorageBufferBindings
+			);
+		}
+		if ( _openglInfos.glMaxVertexShaderStorageBlocks < REQUIRED_VERTEX_SHADER_STORAGE_BLOCKS )
+		{
+			throw GraphicException(
+				"{} vertex shader storage blocks are required, {} available",
+				REQUIRED_VERTEX_SHADER_STORAGE_BLOCKS,
+				_openglInfos.glMaxVertexShaderStorageBlocks
+			);
+		}
+
 		GLuint cudaInteropProbeBuffer = 0;
 		glCreateBuffers( 1, &cudaInteropProbeBuffer );
 		const uint32_t cudaInteropProbeData = 0;
@@ -1784,6 +1803,7 @@ namespace VTX::Renderer::Context::Backend
 		glGetIntegerv( GL_MAX_UNIFORM_BUFFER_BINDINGS, &_openglInfos.glMaxUniformBufferBindings );
 		glGetIntegerv( GL_MAX_SHADER_STORAGE_BLOCK_SIZE, &_openglInfos.glMaxShaderStorageBlockSize );
 		glGetIntegerv( GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS, &_openglInfos.glMaxShaderStorageBufferBindings );
+		glGetIntegerv( GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS, &_openglInfos.glMaxVertexShaderStorageBlocks );
 		glGetIntegerv( GL_MAX_TEXTURE_SIZE, &_openglInfos.glMaxTextureSize );
 		glGetIntegerv( GL_MAX_PATCH_VERTICES, &_openglInfos.glMaxPatchVertices );
 		glGetIntegerv( GL_MAX_TESS_GEN_LEVEL, &_openglInfos.glMaxTessGenLevel );

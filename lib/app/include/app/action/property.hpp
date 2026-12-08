@@ -1,7 +1,7 @@
 #pragma once
 
 #include "app/ecs.hpp"
-#include "app/system/property.hpp"
+#include <core/struct/property.hpp>
 #include <core/struct/topology.hpp>
 #include <optional>
 #include <string>
@@ -28,7 +28,7 @@ namespace VTX::App::Action::Property
 	 * @brief Set property values for a given system and scope.
 	 */
 	struct Set
-	{ void execute( Entity, std::string_view, Core::Struct::E_SYSTEM_ITEM, App::System::PropertyValues ); };
+	{ void execute( Entity, std::string_view, Core::Struct::E_SYSTEM_ITEM, Core::Struct::PropertyValues ); };
 
 	/**
 	 * @brief Set a single property value.
@@ -40,7 +40,7 @@ namespace VTX::App::Action::Property
 			Core::Struct::E_SYSTEM_ITEM,
 			Index,
 			std::string_view,
-			const App::System::PropertyValue &
+			const Core::Struct::PropertyValue &
 		);
 	};
 

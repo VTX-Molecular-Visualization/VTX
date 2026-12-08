@@ -45,7 +45,7 @@ TEST_CASE( "VTX_APP - Property - Names", "[property]" )
 
 TEST_CASE( "VTX_APP - Property - Detect type", "[property]" )
 {
-	using VTX::App::System::E_VALUE_TYPE;
+	using VTX::Core::Struct::E_VALUE_TYPE;
 
 	const VTX::Util::Json::Document document = VTX::Util::Json::Document::parse( R"({
 		"integers": [ 1, 2 ],

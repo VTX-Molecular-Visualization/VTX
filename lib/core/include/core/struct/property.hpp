@@ -6,7 +6,7 @@
 #include <variant>
 #include <vector>
 
-namespace VTX::App::System
+namespace VTX::Core::Struct
 {
 
 	/**
@@ -30,4 +30,4 @@ namespace VTX::App::System
 		std::unordered_map<std::string, PropertyValues> residues;
 	};
 
-} // namespace VTX::App::System
+} // namespace VTX::Core::Struct

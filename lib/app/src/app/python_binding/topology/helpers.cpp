@@ -82,7 +82,7 @@ namespace VTX::App::PythonBinding::Topology
 	bool isFullySelected( const Entity p_entity, const SystemItem p_item, const std::optional<Index> p_index )
 	{ return getSelectionState( p_entity, p_item, p_index ) == App::System::E_SELECTION_STATE::FULL; }
 
-	std::map<std::string, App::System::PropertyValue> getProperties(
+	std::map<std::string, Core::Struct::PropertyValue> getProperties(
 		const Entity	 p_entity,
 		const SystemItem p_item,
 		const Index		 p_index
@@ -92,7 +92,7 @@ namespace VTX::App::PythonBinding::Topology
 		return Helper::Property::getValues( p_entity, p_item, p_index );
 	}
 
-	App::System::PropertyValue getProperty(
+	Core::Struct::PropertyValue getProperty(
 		const Entity		p_entity,
 		const SystemItem	p_item,
 		const Index			p_index,
@@ -101,7 +101,7 @@ namespace VTX::App::PythonBinding::Topology
 	{
 		getTopology( p_entity );
 
-		std::optional<App::System::PropertyValue> value
+		std::optional<Core::Struct::PropertyValue> value
 			= Helper::Property::getValue( p_entity, p_item, p_index, p_name );
 		if ( not value )
 		{

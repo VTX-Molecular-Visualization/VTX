@@ -12,6 +12,7 @@
 #include <app/action/color.hpp>
 #include <app/action/representation.hpp>
 #include <app/action/visibility.hpp>
+#include <app/helper/property.hpp>
 #include <app/helper/system.hpp>
 #include <app/services.hpp>
 #include <optional>
@@ -120,7 +121,10 @@ namespace VTX::UI::QT::Widget::Tree
 				const auto secondaryStructureScheme
 					= App::Helper::System::getSecondaryStructureColorScheme( { _system, item, index } );
 
-				Menu::ColorScheme						   menu( this, scheme, secondaryStructureScheme );
+				const auto properties	 = App::Helper::Property::getNumericProperties( _system );
+				const auto propertyColor = App::Helper::System::getPropertyColor( { _system, item, index } );
+
+				Menu::ColorScheme menu( this, scheme, secondaryStructureScheme, properties, propertyColor );
 				std::optional<Menu::ColorScheme::Selected> selected;
 				std::optional<Menu::ColorScheme::SecondaryStructureSelected> secondaryStructureSelected;
 				QObject::connect(
@@ -142,16 +146,30 @@ namespace VTX::UI::QT::Widget::Tree
 					return;
 				}
 
-				if ( selected )
+				if ( selected && selected->property )
+				{
+					App::ACTION().execute<App::Action::Color::AddItem>( _system, item, *selected->property, index );
+				}
+				else if ( selected && selected->index )
 				{
 					App::ACTION().execute<App::Action::Color::AddItem>(
-						_system, item, selected->scheme, index, selected->index
+						_system, item, selected->scheme, index, *selected->index
+					);
+				}
+				else if ( selected )
+				{
+					App::ACTION().execute<App::Action::Color::AddItem>( _system, item, selected->scheme, index );
+				}
+				else if ( secondaryStructureSelected && secondaryStructureSelected->index )
+				{
+					App::ACTION().execute<App::Action::Color::AddSecondaryStructureItem>(
+						_system, item, secondaryStructureSelected->scheme, index, *secondaryStructureSelected->index
 					);
 				}
 				else if ( secondaryStructureSelected )
 				{
 					App::ACTION().execute<App::Action::Color::AddSecondaryStructureItem>(
-						_system, item, secondaryStructureSelected->scheme, index, secondaryStructureSelected->index
+						_system, item, secondaryStructureSelected->scheme, index
 					);
 				}
 			}

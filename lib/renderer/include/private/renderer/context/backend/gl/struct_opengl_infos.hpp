@@ -25,6 +25,7 @@ namespace VTX::Renderer::Context::Backend::GL
 		int glMaxUniformBufferBindings {};
 		int glMaxShaderStorageBlockSize {};
 		int glMaxShaderStorageBufferBindings {};
+		int glMaxVertexShaderStorageBlocks {};
 		int glMaxTextureSize {};
 		int glMaxPatchVertices {};
 		int glMaxTessGenLevel {};
@@ -50,6 +51,7 @@ namespace VTX::Renderer::Context::Backend::GL
 				Util::String::FormattedMemSize { static_cast<size_t>( glMaxShaderStorageBlockSize ) }
 			);
 			VTX_TRACE( "Max shader storage buffer bindings: {}", glMaxShaderStorageBufferBindings );
+			VTX_TRACE( "Max vertex shader storage blocks: {}", glMaxVertexShaderStorageBlocks );
 			VTX_TRACE( "Max texture size: {}", glMaxTextureSize );
 			VTX_TRACE( "Max patch vertices: {}", glMaxPatchVertices );
 			VTX_TRACE( "Max tess gen level: {}", glMaxTessGenLevel );

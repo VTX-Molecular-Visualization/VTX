@@ -51,13 +51,13 @@ namespace VTX::Renderer::Builder
 					makeUniform( "TanHalfFov", 1.f ) } );
 
 		g.buffer( "ColorLayout",
-				  E_BUFFER_USAGE::UNIFORM,
+				  E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
 				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::IMMUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  14,
-				  { makeUniformArray( "Colors", Util::Color::Rgba {}, 256 ) } );
+				  { makeUniformArray( "Colors", Util::Color::Rgba {}, static_cast<uint32_t>( Color::PALETTE_SIZE ) ) } );
 
 		g.buffer( "Models",
 				  E_BUFFER_USAGE::STORAGE,

@@ -27,7 +27,7 @@ namespace VTX::Renderer::Layout
 			attributes.push_back( { Desc::Key { RESIDUES_POSITIONS }, Desc::E_TYPE::VEC4F } );
 			attributes.push_back( { Desc::Key { RESIDUES_DIRECTIONS }, Desc::E_TYPE::VEC3F } );
 			attributes.push_back( { Desc::Key { RESIDUES_TYPES }, Desc::E_TYPE::UBYTE } );
-			attributes.push_back( { Desc::Key { RESIDUES_COLORS }, Desc::E_TYPE::UBYTE } );
+			attributes.push_back( { Desc::Key { RESIDUES_COLORS }, Desc::E_TYPE::USHORT } );
 			attributes.push_back( { Desc::Key { RESIDUES_IDS }, Desc::E_TYPE::UINT } );
 			attributes.push_back( { Desc::Key { RESIDUES_FLAGS }, Desc::E_TYPE::UBYTE } );
 			attributes.push_back( { Desc::Key { RESIDUES_REPRESENTATIONS }, Desc::E_TYPE::UBYTE } );
@@ -54,7 +54,7 @@ namespace VTX::Renderer::Layout
 			}
 			else if constexpr ( A == RESIDUE_ATTR::COLOR )
 			{
-				p_context.setBuffer<ColorIndex>( { Desc::Key { RESIDUES_COLORS } }, p_data, o );
+				p_context.setBuffer<PaletteIndex>( { Desc::Key { RESIDUES_COLORS } }, p_data, o );
 			}
 			else if constexpr ( A == RESIDUE_ATTR::ID )
 			{
@@ -80,7 +80,7 @@ namespace VTX::Renderer::Layout
 			p_context.setBuffer<Vec4f>( { Desc::Key { RESIDUES_POSITIONS } }, p_size );
 			p_context.setBuffer<Vec3f>( { Desc::Key { RESIDUES_DIRECTIONS } }, p_size );
 			p_context.setBuffer<uint8_t>( { Desc::Key { RESIDUES_TYPES } }, p_size );
-			p_context.setBuffer<ColorIndex>( { Desc::Key { RESIDUES_COLORS } }, p_size );
+			p_context.setBuffer<PaletteIndex>( { Desc::Key { RESIDUES_COLORS } }, p_size );
 			p_context.setBuffer<UID32>( { Desc::Key { RESIDUES_IDS } }, p_size );
 			p_context.setBuffer<Flag>( { Desc::Key { RESIDUES_FLAGS } }, p_size );
 			p_context.setBuffer<RepresentationIndex>( { Desc::Key { RESIDUES_REPRESENTATIONS } }, p_size );

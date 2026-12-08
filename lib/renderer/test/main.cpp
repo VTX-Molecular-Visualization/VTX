@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <renderer/builder/render_graph_build.hpp>
+#include <renderer/color.hpp>
 #include <renderer/context/command_buffer.hpp>
 #include <renderer/graph_builder.hpp>
 #include <renderer/render_graph.hpp>
@@ -737,4 +739,34 @@ TEST_CASE( "ResourceHandler: clear removes everything and resets handle numberin
 	const Handle h3 = h.emplace( "999", 30 );
 	REQUIRE( h3 == 0 );
 	REQUIRE( h.get( "999" ).value == 30 );
+}
+
+TEST_CASE( "Color: palette index of gradient pages", "[renderer][color]" )
+{
+	REQUIRE( Color::getPaletteIndex( E_GRADIENT::BATLOW, 0 ) == Color::COLOR_LAYOUT_SIZE );
+	REQUIRE( Color::getPaletteIndex( E_GRADIENT::BATLOW, 255 ) == 2 * Color::COLOR_LAYOUT_SIZE - 1 );
+	REQUIRE(
+		Color::getPaletteIndex( static_cast<E_GRADIENT>( Color::GRADIENT_COUNT - 1 ), 255 ) == Color::PALETTE_SIZE - 1
+	);
+}
+
+TEST_CASE( "Color: gradient layouts copy their tables", "[renderer][color]" )
+{
+	for ( size_t i = 0; i < Color::GRADIENT_COUNT; ++i )
+	{
+		const auto			gradient = static_cast<E_GRADIENT>( i );
+		const Color::Layout layout	 = Color::makeGradientLayout( gradient );
+		const auto			colors	 = Color::getGradientColors( gradient );
+
+		REQUIRE( colors.size() == Color::COLOR_LAYOUT_SIZE );
+		CHECK( std::equal( colors.begin(), colors.end(), layout.colors.begin() ) );
+	}
+
+	const Color::Layout gray = Color::makeGradientLayout( E_GRADIENT::GRAY_C );
+	CHECK( gray.colors.front() == VTX::Util::Color::Rgba( 0.f, 0.f, 0.f ) );
+	CHECK( gray.colors.back() == VTX::Util::Color::Rgba( 1.f, 1.f, 1.f ) );
+	for ( size_t i = 1; i < Color::COLOR_LAYOUT_SIZE; ++i )
+	{
+		CHECK( gray.colors[ i ].r() >= gray.colors[ i - 1 ].r() );
+	}
 }

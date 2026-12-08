@@ -21,19 +21,130 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <optional>
+#include <type_traits>
 #include <unordered_set>
 #include <util/chrono.hpp>
 #include <util/constants.hpp>
 #include <util/enum.hpp>
 #include <util/math.hpp>
+#include <variant>
 
 namespace VTX::Renderer::Builder
 { // namespace
 
-	inline std::vector<ColorIndex> _buildResidueColors( const Cache::System & p_system )
+	inline size_t _applyPropertyColors( std::vector<PaletteIndex> & p_atoms, const Cache::System & p_system )
+	{
+		if ( not p_system.data.propertyColorAtoms )
+		{
+			return 0;
+		}
+
+		const Core::Struct::Topology & topology = *p_system.data.topology;
+		const PaletteIndex unknown = static_cast<PaletteIndex>( Color::E_LAYOUT_COLOR_INDEX::ATOM_UNKNOWN );
+		size_t			   count   = 0;
+
+		for ( const auto & entry : *p_system.data.propertyColorAtoms )
+		{
+			const Color::PropertyColor & propertyColor = entry.first;
+			const IndexRangeList &		 ranges		   = entry.second;
+			const bool isResidueScope = propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::RESIDUE;
+
+			assert( isResidueScope || propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::ATOM );
+
+			count += ranges.count();
+			for ( const Index atom : ranges )
+			{
+				p_atoms[ atom ] = unknown;
+			}
+
+			if ( not p_system.data.properties )
+			{
+				continue;
+			}
+
+			const auto & propertyValues
+				= isResidueScope ? p_system.data.properties->residues : p_system.data.properties->atoms;
+			const auto it = propertyValues.find( propertyColor.property );
+			if ( it == propertyValues.end() )
+			{
+				continue;
+			}
+
+			std::visit(
+				[ & ]( const auto & p_values )
+				{
+					using T = typename std::decay_t<decltype( p_values )>::value_type;
+
+					if constexpr ( std::is_arithmetic_v<T> )
+					{
+						const auto getValue = [ & ]( const Index p_atom ) -> std::optional<double>
+						{
+							const size_t index = isResidueScope ? topology.atomResidueIndexes[ p_atom ] : p_atom;
+							if ( index >= p_values.size() )
+							{
+								return std::nullopt;
+							}
+
+							const double value = static_cast<double>( p_values[ index ] );
+							if ( Util::Math::isnan( value ) || Util::Math::isinf( value ) )
+							{
+								return std::nullopt;
+							}
+
+							if ( propertyColor.scale == E_GRADIENT_SCALE::LOG )
+							{
+								if ( value <= 0. )
+								{
+									return std::nullopt;
+								}
+
+								return Util::Math::log( value );
+							}
+
+							return value;
+						};
+
+						double min = TypeMax<double>;
+						double max = TypeLowest<double>;
+						for ( const Index atom : ranges )
+						{
+							const std::optional<double> value = getValue( atom );
+							if ( value )
+							{
+								min = std::min( min, *value );
+								max = std::max( max, *value );
+							}
+						}
+
+						const double halfExtent = 0.5 * max - 0.5 * min;
+						for ( const Index atom : ranges )
+						{
+							const std::optional<double> value = getValue( atom );
+							if ( not value )
+							{
+								continue;
+							}
+
+							const double	 t	   = halfExtent > 0. ? ( 0.5 * *value - 0.5 * min ) / halfExtent : 0.5;
+							const ColorIndex color = static_cast<ColorIndex>(
+								Util::Math::round( t * static_cast<double>( Color::COLOR_LAYOUT_SIZE - 1 ) )
+							);
+							p_atoms[ atom ] = Color::getPaletteIndex( propertyColor.gradient, color );
+						}
+					}
+				},
+				it->second
+			);
+		}
+
+		return count;
+	}
+
+	inline std::vector<PaletteIndex> _buildResidueColors( const Cache::System & p_system )
 	{
 		const Core::Struct::Topology & topology = *p_system.data.topology;
-		std::vector<ColorIndex>		   residues( topology.getResidueCount() );
+		std::vector<PaletteIndex>	   residues( topology.getResidueCount() );
 		[[maybe_unused]] size_t		   count = 0;
 
 		for ( const auto & [ scheme, ranges ] : *p_system.data.colorSchemeSecondaryStructureResidues )
@@ -171,10 +282,10 @@ namespace VTX::Renderer::Builder
 			uploadSelection( p_context, p_layouts, p_handle, flags );
 		}
 
-		static std::vector<ColorIndex> buildAtomColors( const Cache::System & p_system )
+		static std::vector<PaletteIndex> buildAtomColors( const Cache::System & p_system )
 		{
 			const Core::Struct::Topology & data = *p_system.data.topology;
-			std::vector<ColorIndex>		   atoms( data.getAtomCount() );
+			std::vector<PaletteIndex>	   atoms( data.getAtomCount() );
 			[[maybe_unused]] size_t		   count = 0;
 
 			for ( const auto & [ scheme, ranges ] : *p_system.data.colorSchemeAtoms )
@@ -234,6 +345,7 @@ namespace VTX::Renderer::Builder
 				}
 				count += ranges.count();
 			}
+			count += _applyPropertyColors( atoms, p_system );
 
 			assert( count == data.getAtomCount() );
 
@@ -339,10 +451,10 @@ namespace VTX::Renderer::Builder
 		}
 
 		static void uploadColors(
-			Context::ContextWrapper &	p_context,
-			Layouts &					p_layouts,
-			const Desc::Handle			p_handle,
-			std::span<const ColorIndex> p_colors
+			Context::ContextWrapper &	  p_context,
+			Layouts &					  p_layouts,
+			const Desc::Handle			  p_handle,
+			std::span<const PaletteIndex> p_colors
 		)
 		{
 			// Util::ScopedChrono timer( "[BUILDER] AtomLayout::uploadColors" );
@@ -350,7 +462,7 @@ namespace VTX::Renderer::Builder
 			using namespace Layout;
 
 			assert( p_colors.size() == p_layouts.atoms.size( p_handle ) );
-			p_layouts.atoms.upload<ATOM_ATTR::COLOR, ColorIndex>( p_context, p_handle, p_colors );
+			p_layouts.atoms.upload<ATOM_ATTR::COLOR, PaletteIndex>( p_context, p_handle, p_colors );
 		}
 
 		static void uploadRepresentations(
@@ -613,7 +725,7 @@ namespace VTX::Renderer::Builder
 			const auto						 residueColorIndexes = _buildResidueColors( p_system );
 			std::vector<UID32>				 residueIds( countResidues );
 			std::vector<uint8_t>			 residueTypes( countResidues );
-			std::vector<ColorIndex>			 residueColors( countResidues );
+			std::vector<PaletteIndex>		 residueColors( countResidues );
 			std::vector<RepresentationIndex> residueRepresentations( countResidues );
 			std::vector<Flag>				 residueFlags( countResidues, 0 );
 
@@ -636,7 +748,7 @@ namespace VTX::Renderer::Builder
 
 			p_layouts.residues.upload<RESIDUE_ATTR::ID, UID32>( p_context, p_handle, residueIds );
 			p_layouts.residues.upload<RESIDUE_ATTR::TYPE, uint8_t>( p_context, p_handle, residueTypes );
-			p_layouts.residues.upload<RESIDUE_ATTR::COLOR, ColorIndex>( p_context, p_handle, residueColors );
+			p_layouts.residues.upload<RESIDUE_ATTR::COLOR, PaletteIndex>( p_context, p_handle, residueColors );
 			p_layouts.residues.upload<RESIDUE_ATTR::REPRESENTATION, RepresentationIndex>(
 				p_context, p_handle, residueRepresentations
 			);
@@ -869,17 +981,27 @@ namespace VTX::Renderer::Builder
 
 	struct ColorLayoutState
 	{
-		static void upload( Context::ContextWrapper & p_context, const Color::Layout & p_layout )
+		static void upload( Context::ContextWrapper & p_context, const Cache::ColorLayout & p_colorLayout )
 		{
 			// Util::ScopedChrono timer( "[BUILDER] ColorLayoutState::upload" );
 
-			Color::LayoutArray linearColors = p_layout.colors;
+			_uploadPage( p_context, p_colorLayout.data, 0 );
+			for ( size_t i = 0; i < Color::GRADIENT_COUNT; ++i )
+			{
+				_uploadPage( p_context, p_colorLayout.gradients[ i ], ( 1 + i ) * Color::COLOR_LAYOUT_SIZE );
+			}
+		}
+
+	  private:
+		static void _uploadPage( Context::ContextWrapper & p_context, const Color::Layout & p_page, const size_t p_offset )
+		{
+			Color::LayoutArray linearColors = p_page.colors;
 			for ( Util::Color::Rgba & color : linearColors )
 			{
 				color = color.toLinear();
 			}
 
-			p_context.setBuffer<Util::Color::Rgba>( { "ColorLayout" }, linearColors );
+			p_context.setBuffer<Util::Color::Rgba>( { "ColorLayout" }, linearColors, p_offset );
 		}
 	};
 
@@ -1021,7 +1143,7 @@ namespace VTX::Renderer::Builder
 			const Index				countResidues		= p_layouts.residues.size( p_handle );
 			const auto				residueColorIndexes = _buildResidueColors( p_system );
 			std::vector<uint8_t>	residueTypes( countResidues );
-			std::vector<ColorIndex> residueColors( countResidues );
+			std::vector<PaletteIndex> residueColors( countResidues );
 
 			for ( Index i = 0; i < countResidues; ++i )
 			{
@@ -1032,7 +1154,7 @@ namespace VTX::Renderer::Builder
 			}
 
 			p_layouts.residues.upload<RESIDUE_ATTR::TYPE, uint8_t>( p_context, p_handle, residueTypes );
-			p_layouts.residues.upload<RESIDUE_ATTR::COLOR, ColorIndex>( p_context, p_handle, residueColors );
+			p_layouts.residues.upload<RESIDUE_ATTR::COLOR, PaletteIndex>( p_context, p_handle, residueColors );
 		}
 	};
 
