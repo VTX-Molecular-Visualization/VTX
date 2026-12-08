@@ -51,4 +51,28 @@ namespace VTX::App::System
 		std::map<Renderer::Color::PropertyColor, Core::Struct::IndexRangeList> propertyColorAtoms;
 	};
 
+	/**
+	 * @brief Iterate over all atom range lists in a color object and apply a function to each.
+	 */
+	template<typename C, typename F>
+	void forEachAtomRangeList( C & p_color, F && p_function )
+	{
+		for ( auto & [ _, rangeList ] : p_color.colorSchemeAtoms )
+		{
+			p_function( rangeList );
+		}
+		for ( auto & [ _, rangeList ] : p_color.customColorAtoms )
+		{
+			p_function( rangeList );
+		}
+		for ( auto & [ _, rangeList ] : p_color.carbonCustomColorAtoms )
+		{
+			p_function( rangeList );
+		}
+		for ( auto & [ _, rangeList ] : p_color.propertyColorAtoms )
+		{
+			p_function( rangeList );
+		}
+	}
+
 } // namespace VTX::App::System

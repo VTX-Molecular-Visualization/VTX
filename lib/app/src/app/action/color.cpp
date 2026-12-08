@@ -12,22 +12,10 @@ namespace VTX::App::Action::Color
 	{
 		void _removeAtoms( App::System::Color & p_color, const Core::Struct::IndexRangeList & p_atoms )
 		{
-			for ( auto & [ _, rangeList ] : p_color.colorSchemeAtoms )
-			{
-				rangeList.substractInPlace( p_atoms );
-			}
-			for ( auto & [ _, rangeList ] : p_color.customColorAtoms )
-			{
-				rangeList.substractInPlace( p_atoms );
-			}
-			for ( auto & [ _, rangeList ] : p_color.carbonCustomColorAtoms )
-			{
-				rangeList.substractInPlace( p_atoms );
-			}
-			for ( auto & [ _, rangeList ] : p_color.propertyColorAtoms )
-			{
-				rangeList.substractInPlace( p_atoms );
-			}
+			App::System::forEachAtomRangeList(
+				p_color,
+				[ &p_atoms ]( Core::Struct::IndexRangeList & p_rangeList ) { p_rangeList.substractInPlace( p_atoms ); }
+			);
 			std::erase_if( p_color.propertyColorAtoms, []( const auto & p_entry ) { return p_entry.second.isEmpty(); } );
 		}
 
