@@ -4,7 +4,6 @@
 #include "app/system/color.hpp"
 #include "app/system/representation.hpp"
 #include <algorithm>
-#include <cassert>
 #include <core/struct/topology.hpp>
 #include <stdexcept>
 #include <util/exceptions.hpp>
@@ -148,7 +147,7 @@ namespace VTX::App::Helper::System
 			}
 			break;
 		case E_SYSTEM_ITEM::ATOM: return p_ranges;
-		default: assert( false && "Unhandled E_SYSTEM_ITEM type in getAtomRangeList()." ); break;
+		default: throw std::invalid_argument( "Unsupported system item." );
 		}
 
 		return atoms;
@@ -192,7 +191,7 @@ namespace VTX::App::Helper::System
 				residues.addRange( IndexRange( topology.getAtomResidueIndex( index ) ) );
 			}
 			break;
-		default: assert( false && "Unhandled E_SYSTEM_ITEM type in getResidueRangeList()." ); break;
+		default: throw std::invalid_argument( "Unsupported system item." );
 		}
 
 		return residues;

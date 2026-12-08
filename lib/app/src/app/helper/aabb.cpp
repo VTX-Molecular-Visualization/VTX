@@ -134,11 +134,6 @@ namespace VTX::App::Helper::AABB
 		const Core::Struct::IndexRangeList & p_ranges
 	)
 	{
-		if ( p_item == Core::Struct::E_SYSTEM_ITEM::BOND )
-		{
-			throw std::invalid_argument( "Unsupported system item." );
-		}
-
 		const Core::Struct::IndexRangeList atoms = Helper::System::getAtomRangeList( p_entity, p_item, p_ranges );
 		Util::Math::AABB				   aabb;
 		if ( not App::Helper::Trajectory::visitCurrentFrame(
