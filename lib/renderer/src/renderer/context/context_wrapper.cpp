@@ -46,15 +46,15 @@ namespace VTX::Renderer::Context
 		template<typename B, typename... Args>
 		void _setBackend( BackendVariant & p_backend, ExecutorVariant & p_executor, Args &&... p_args )
 		{
-			p_backend.emplace<B>( std::forward<Args>( p_args )... );
-
-			// Rebuild executor to match the new backend.
-			if constexpr ( std::is_same_v<B, Backend::OpenGL> )
+			p_executor.emplace<Executor::Null>();
+			try
 			{
-				if ( std::holds_alternative<Executor::OpenGL>( p_executor ) )
-				{
-					p_executor.emplace<Executor::OpenGL>( std::get<Backend::OpenGL>( p_backend ) );
-				}
+				p_backend.emplace<B>( std::forward<Args>( p_args )... );
+			}
+			catch ( ... )
+			{
+				p_backend.emplace<std::monostate>();
+				throw;
 			}
 		}
 
