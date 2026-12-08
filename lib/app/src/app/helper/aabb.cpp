@@ -134,10 +134,11 @@ namespace VTX::App::Helper::AABB
 		const Core::Struct::IndexRangeList & p_ranges
 	)
 	{
-		const Core::Struct::IndexRangeList atoms = Helper::System::getAtomRangeList( p_entity, p_item, p_ranges );
-		Util::Math::AABB				   aabb;
+		Util::Math::AABB aabb;
 		if ( not App::Helper::Trajectory::visitCurrentFrame(
-				 p_entity, [ & ]( const Core::Struct::FrameView p_positions ) { _extend( aabb, p_positions, atoms ); }
+				 p_entity,
+				 [ & ]( const Core::Struct::FrameView p_positions )
+				 { _extend( aabb, p_positions, Helper::System::getAtomRangeList( p_entity, p_item, p_ranges ) ); }
 			 ) )
 		{
 			throw std::out_of_range( "Trajectory frame is unavailable." );
