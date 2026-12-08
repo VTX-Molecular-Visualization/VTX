@@ -87,11 +87,9 @@ namespace VTX::Util::Math
 			}
 
 			RangeType r	 = p_r;
-			auto	  it = _ranges.begin();
-			while ( it != _ranges.end() && it->last < r.first )
-			{
-				++it;
-			}
+			auto	  it = std::partition_point(
+				 _ranges.begin(), _ranges.end(), [ &r ]( const RangeType & p_range ) { return p_range.last < r.first; }
+			 );
 
 			while ( it != _ranges.end() && not( it->getFirst() > r.last || it->getLast() < r.first ) )
 			{
