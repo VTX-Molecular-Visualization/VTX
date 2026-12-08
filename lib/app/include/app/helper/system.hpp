@@ -15,145 +15,22 @@
 namespace VTX::App::Helper::System
 {
 	/**
-	 * @brief Get the atom range of an item.
-	 */
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	Core::Struct::IndexRange getAtomRange( const Entity p_ent, const std::optional<Index> p_index = std::nullopt )
-	{
-		using namespace Core::Struct;
-
-		const auto & topology = REG().get<Core::Struct::Topology>( p_ent );
-
-		if constexpr ( ITEM == E_SYSTEM_ITEM::SYSTEM )
-		{
-			return topology.getAtomRange();
-		}
-
-		assert( p_index );
-
-		if constexpr ( ITEM == E_SYSTEM_ITEM::CHAIN )
-		{
-			return topology.getChainAtomRange( *p_index );
-		}
-		else if constexpr ( ITEM == E_SYSTEM_ITEM::RESIDUE )
-		{
-			return topology.getResidueAtomRange( *p_index );
-		}
-		else if constexpr ( ITEM == E_SYSTEM_ITEM::ATOM )
-		{
-			return IndexRange { *p_index };
-		}
-		else
-		{
-			static_assert( always_false_v<ITEM>, "Unhandled E_ITEM type in getItemAtomRange()." );
-		}
-	}
-
-	/**
 	 * @brief Get the atom range list of an item.
 	 */
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
 	Core::Struct::IndexRangeList getAtomRangeList(
-		const Entity						 p_ent,
+		Entity								 p_ent,
+		Core::Struct::E_SYSTEM_ITEM			 p_item,
 		const Core::Struct::IndexRangeList & p_ranges = {}
-	)
-	{
-		using namespace Core::Struct;
-
-		const auto &   topology = REG().get<Core::Struct::Topology>( p_ent );
-		IndexRangeList atoms;
-
-		if constexpr ( ITEM == E_SYSTEM_ITEM::SYSTEM )
-		{
-			return IndexRangeList( topology.getAtomRange() );
-		}
-		else if constexpr ( ITEM == E_SYSTEM_ITEM::CHAIN )
-		{
-			for ( const auto & index : p_ranges )
-			{
-				atoms.addRange( topology.getChainAtomRange( index ) );
-			}
-		}
-		else if constexpr ( ITEM == E_SYSTEM_ITEM::CATEGORY )
-		{
-			for ( const auto & index : p_ranges )
-			{
-				atoms.mergeInPlace( topology.getCategoryAtomRangeList( index ) );
-			}
-		}
-		else if constexpr ( ITEM == E_SYSTEM_ITEM::RESIDUE )
-		{
-			for ( const auto & index : p_ranges )
-			{
-				atoms.addRange( topology.getResidueAtomRange( index ) );
-			}
-		}
-		else if constexpr ( ITEM == E_SYSTEM_ITEM::ATOM )
-		{
-			return p_ranges;
-		}
-		else
-		{
-			static_assert( always_false_v<ITEM>, "Unhandled E_ITEM type in getAtomRangeList()." );
-		}
-
-		return atoms;
-	}
+	);
 
 	/**
 	 * @brief Get the residue range list of an item.
 	 */
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
 	Core::Struct::IndexRangeList getResidueRangeList(
-		const Entity						 p_ent,
+		Entity								 p_ent,
+		Core::Struct::E_SYSTEM_ITEM			 p_item,
 		const Core::Struct::IndexRangeList & p_ranges = {}
-	)
-	{
-		using namespace Core::Struct;
-
-		const auto &   topology = REG().get<Core::Struct::Topology>( p_ent );
-		IndexRangeList residues;
-
-		if constexpr ( ITEM == E_SYSTEM_ITEM::SYSTEM )
-		{
-			return IndexRangeList( IndexRange::fromFirstCount( 0, topology.getResidueCount() ) );
-		}
-		else if constexpr ( ITEM == E_SYSTEM_ITEM::CHAIN )
-		{
-			for ( const auto & index : p_ranges )
-			{
-				residues.addRange( topology.getChainResidueRange( index ) );
-			}
-		}
-		else if constexpr ( ITEM == E_SYSTEM_ITEM::CATEGORY )
-		{
-			for ( const auto & index : p_ranges )
-			{
-				for ( const Index residue :
-					  topology.getCategoryResidues( static_cast<Core::ChemDB::Category::TYPE>( index ) ) )
-				{
-					residues.addRange( IndexRange( residue ) );
-				}
-			}
-		}
-		else if constexpr ( ITEM == E_SYSTEM_ITEM::RESIDUE )
-		{
-			return p_ranges;
-		}
-		else if constexpr ( ITEM == E_SYSTEM_ITEM::ATOM )
-		{
-			for ( const auto & index : p_ranges )
-			{
-				residues.addRange( IndexRange( topology.getAtomResidueIndex( index ) ) );
-			}
-		}
-		else
-		{
-			static_assert( always_false_v<ITEM>, "Unhandled E_ITEM type in getResidueRangeList()." );
-		}
-
-		return residues;
-	}
+	);
 
 	/**
 	 * @brief Struct that describes a system item.

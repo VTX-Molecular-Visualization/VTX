@@ -42,25 +42,17 @@ namespace VTX::App::PythonBinding::Topology
 	/**
 	 * @brief Set the visibility from App::Action.
 	 */
-	template<SystemItem ITEM>
-	void setVisible( const Entity p_entity, const RangeList & p_ranges, const bool p_visible )
-	{ executeSystemAction<App::Action::Visibility::SetVisible<ITEM>>( p_entity, p_ranges, p_visible ); }
-
 	inline void setVisible(
 		const Entity	  p_entity,
 		const SystemItem  p_item,
 		const RangeList & p_ranges,
 		const bool		  p_visible
 	)
-	{ executeSystemAction<App::Action::Visibility::SetVisibleItem>( p_entity, p_item, p_ranges, p_visible ); }
+	{ executeSystemAction<App::Action::Visibility::SetVisible>( p_entity, p_item, p_ranges, p_visible ); }
 
 	/**
 	 * @brief Set selected from App::Action.
 	 */
-	template<SystemItem ITEM>
-	void setSelected( const Entity p_entity, const RangeList & p_ranges, const bool p_selected, const bool p_append )
-	{ executeSystemAction<App::Action::Selection::SetSelected<ITEM>>( p_entity, p_ranges, p_selected, p_append ); }
-
 	inline void setSelected(
 		const Entity	  p_entity,
 		const SystemItem  p_item,
@@ -68,11 +60,7 @@ namespace VTX::App::PythonBinding::Topology
 		const bool		  p_selected,
 		const bool		  p_append
 	)
-	{
-		executeSystemAction<App::Action::Selection::SetSelectedItem>(
-			p_entity, p_item, p_ranges, p_selected, p_append
-		);
-	}
+	{ executeSystemAction<App::Action::Selection::SetSelected>( p_entity, p_item, p_ranges, p_selected, p_append ); }
 
 	using ColorIndex = Renderer::ColorIndex;
 	using Target	 = std::tuple<Entity, SystemItem, RangeList>;
@@ -125,11 +113,11 @@ namespace VTX::App::PythonBinding::Topology
 		validateColorScheme( p_scheme, p_colorIndex );
 		if ( p_colorIndex )
 		{
-			executeSystemAction<App::Action::Color::AddItem>( entity, item, p_scheme, ranges, *p_colorIndex );
+			executeSystemAction<App::Action::Color::Add>( entity, item, p_scheme, ranges, *p_colorIndex );
 		}
 		else
 		{
-			executeSystemAction<App::Action::Color::AddItem>( entity, item, p_scheme, ranges );
+			executeSystemAction<App::Action::Color::Add>( entity, item, p_scheme, ranges );
 		}
 	}
 
@@ -162,7 +150,7 @@ namespace VTX::App::PythonBinding::Topology
 					throw pybind11::value_error( "Unknown numeric property: " + p_property );
 				}
 
-				executeSystemAction<App::Action::Color::AddItem>(
+				executeSystemAction<App::Action::Color::Add>(
 					entity, item, Renderer::Color::PropertyColor { p_property, p_scope, p_gradient, p_scale }, ranges
 				);
 			}
@@ -182,13 +170,13 @@ namespace VTX::App::PythonBinding::Topology
 		validateColorIndex( p_scheme == Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE::CUSTOM, p_colorIndex );
 		if ( p_colorIndex )
 		{
-			executeSystemAction<App::Action::Color::AddSecondaryStructureItem>(
+			executeSystemAction<App::Action::Color::AddSecondaryStructure>(
 				entity, item, p_scheme, ranges, *p_colorIndex
 			);
 		}
 		else
 		{
-			executeSystemAction<App::Action::Color::AddSecondaryStructureItem>( entity, item, p_scheme, ranges );
+			executeSystemAction<App::Action::Color::AddSecondaryStructure>( entity, item, p_scheme, ranges );
 		}
 	}
 
@@ -217,7 +205,7 @@ namespace VTX::App::PythonBinding::Topology
 			{
 				const auto & [ entity, item, ranges ] = p_target;
 				Preset::validate( p_preset );
-				executeSystemAction<App::Action::Representation::AddItem>(
+				executeSystemAction<App::Action::Representation::Add>(
 					entity, item, Entity( p_preset.entity ), ranges
 				);
 			}
@@ -259,14 +247,14 @@ namespace VTX::App::PythonBinding::Topology
 			.def(
 				"setVisible",
 				[ getRanges ]( const T & p_object, const bool p_visible )
-				{ setVisible<ITEM>( p_object.entity, getRanges( p_object ), p_visible ); },
+				{ setVisible( p_object.entity, ITEM, getRanges( p_object ), p_visible ); },
 				"Show or hide.",
 				py::arg( "visible" ) = true
 			)
 			.def(
 				"setSelected",
 				[ getRanges ]( const T & p_object, const bool p_selected, const bool p_append )
-				{ setSelected<ITEM>( p_object.entity, getRanges( p_object ), p_selected, p_append ); },
+				{ setSelected( p_object.entity, ITEM, getRanges( p_object ), p_selected, p_append ); },
 				"Select or deselect. Selecting without append clears the rest of the system selection.",
 				py::arg( "selected" ) = true,
 				py::arg( "append" )	  = false

@@ -99,8 +99,11 @@ namespace VTX::UI::QT::Widget::Tree
 					p_index.data( Model::SystemModel::Roles::VisibleRole ).toInt()
 				);
 
-				App::ACTION().execute<App::Action::Visibility::SetVisibleItem>(
-					_system, item, index, visible == App::System::E_VISIBLE_STATE::HIDDEN
+				App::ACTION().execute<App::Action::Visibility::SetVisible>(
+					_system,
+					item,
+					Core::Struct::IndexRangeList( index ),
+					visible == App::System::E_VISIBLE_STATE::HIDDEN
 				);
 			}
 		);
@@ -146,30 +149,31 @@ namespace VTX::UI::QT::Widget::Tree
 					return;
 				}
 
+				const Core::Struct::IndexRangeList ranges( index );
 				if ( selected && selected->property )
 				{
-					App::ACTION().execute<App::Action::Color::AddItem>( _system, item, *selected->property, index );
+					App::ACTION().execute<App::Action::Color::Add>( _system, item, *selected->property, ranges );
 				}
 				else if ( selected && selected->index )
 				{
-					App::ACTION().execute<App::Action::Color::AddItem>(
-						_system, item, selected->scheme, index, *selected->index
+					App::ACTION().execute<App::Action::Color::Add>(
+						_system, item, selected->scheme, ranges, *selected->index
 					);
 				}
 				else if ( selected )
 				{
-					App::ACTION().execute<App::Action::Color::AddItem>( _system, item, selected->scheme, index );
+					App::ACTION().execute<App::Action::Color::Add>( _system, item, selected->scheme, ranges );
 				}
 				else if ( secondaryStructureSelected && secondaryStructureSelected->index )
 				{
-					App::ACTION().execute<App::Action::Color::AddSecondaryStructureItem>(
-						_system, item, secondaryStructureSelected->scheme, index, *secondaryStructureSelected->index
+					App::ACTION().execute<App::Action::Color::AddSecondaryStructure>(
+						_system, item, secondaryStructureSelected->scheme, ranges, *secondaryStructureSelected->index
 					);
 				}
 				else if ( secondaryStructureSelected )
 				{
-					App::ACTION().execute<App::Action::Color::AddSecondaryStructureItem>(
-						_system, item, secondaryStructureSelected->scheme, index
+					App::ACTION().execute<App::Action::Color::AddSecondaryStructure>(
+						_system, item, secondaryStructureSelected->scheme, ranges
 					);
 				}
 			}
@@ -200,7 +204,9 @@ namespace VTX::UI::QT::Widget::Tree
 
 				if ( menu.exec( QCursor::pos() ) && selected )
 				{
-					App::ACTION().execute<App::Action::Representation::AddItem>( _system, item, *selected, index );
+					App::ACTION().execute<App::Action::Representation::Add>(
+						_system, item, *selected, Core::Struct::IndexRangeList( index )
+					);
 				}
 			}
 		);
@@ -335,25 +341,7 @@ namespace VTX::UI::QT::Widget::Tree
 		Index		  itemIndex {};
 		Model::SystemModel::unpack( p_index.internalId(), item, itemIndex );
 
-		switch ( item )
-		{
-		case E_SYSTEM_ITEM::SYSTEM:
-			SELECTION().select<E_SYSTEM_ITEM::SYSTEM>( _system, Core::Struct::IndexRangeList(), p_selected, p_append );
-			break;
-		case E_SYSTEM_ITEM::CATEGORY:
-			SELECTION().select<E_SYSTEM_ITEM::CATEGORY>( _system, itemIndex, p_selected, p_append );
-			break;
-		case E_SYSTEM_ITEM::CHAIN:
-			SELECTION().select<E_SYSTEM_ITEM::CHAIN>( _system, itemIndex, p_selected, p_append );
-			break;
-		case E_SYSTEM_ITEM::RESIDUE:
-			SELECTION().select<E_SYSTEM_ITEM::RESIDUE>( _system, itemIndex, p_selected, p_append );
-			break;
-		case E_SYSTEM_ITEM::ATOM:
-			SELECTION().select<E_SYSTEM_ITEM::ATOM>( _system, itemIndex, p_selected, p_append );
-			break;
-		default: break;
-		}
+		SELECTION().select( _system, item, IndexRangeList( itemIndex ), p_selected, p_append );
 	}
 
 	void System::_selectVisibleRange( const QModelIndex & p_from, const QModelIndex & p_to )

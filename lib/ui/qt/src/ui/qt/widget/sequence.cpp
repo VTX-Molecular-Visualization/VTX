@@ -487,7 +487,7 @@ namespace VTX::UI::QT::Widget
 		if ( not shift && not ctrl )
 		{
 			// Normal.
-			SELECTION().select<E_SYSTEM_ITEM::RESIDUE>( _system, index );
+			SELECTION().select( _system, E_SYSTEM_ITEM::RESIDUE, IndexRangeList( index ) );
 
 			_anchor		 = index;
 			_lastClicked = index;
@@ -503,7 +503,7 @@ namespace VTX::UI::QT::Widget
 			const Index a = Util::Math::min( _anchor, index );
 			const Index b = Util::Math::max( _anchor, index );
 
-			SELECTION().select<E_SYSTEM_ITEM::RESIDUE>( _system, Core::Struct::IndexRange { a, b } );
+			SELECTION().select( _system, E_SYSTEM_ITEM::RESIDUE, IndexRangeList( IndexRange { a, b } ) );
 
 			_lastClicked = index;
 		}
@@ -512,11 +512,11 @@ namespace VTX::UI::QT::Widget
 			// CTRL.
 			if ( selected )
 			{
-				SELECTION().select<E_SYSTEM_ITEM::RESIDUE>( _system, index, false, true );
+				SELECTION().select( _system, E_SYSTEM_ITEM::RESIDUE, IndexRangeList( index ), false, true );
 			}
 			else
 			{
-				SELECTION().select<E_SYSTEM_ITEM::RESIDUE>( _system, index, true, true );
+				SELECTION().select( _system, E_SYSTEM_ITEM::RESIDUE, IndexRangeList( index ), true, true );
 			}
 
 			_anchor		 = index;
@@ -551,21 +551,23 @@ namespace VTX::UI::QT::Widget
 		const Index a = Util::Math::min( _dragStartIndex, index );
 		const Index b = Util::Math::max( _dragStartIndex, index );
 
+		const IndexRangeList ranges( IndexRange { a, b } );
+
 		// Normal.
 		if ( not( p_e->modifiers() & Qt::ControlModifier ) )
 		{
-			SELECTION().select<E_SYSTEM_ITEM::RESIDUE>( _system, Core::Struct::IndexRange { a, b } );
+			SELECTION().select( _system, E_SYSTEM_ITEM::RESIDUE, ranges );
 		}
 		// CTRL.
 		else
 		{
 			if ( _dragAddMode )
 			{
-				SELECTION().select<E_SYSTEM_ITEM::RESIDUE>( _system, Core::Struct::IndexRange { a, b }, true, true );
+				SELECTION().select( _system, E_SYSTEM_ITEM::RESIDUE, ranges, true, true );
 			}
 			else
 			{
-				SELECTION().select<E_SYSTEM_ITEM::RESIDUE>( _system, Core::Struct::IndexRange { a, b }, false, true );
+				SELECTION().select( _system, E_SYSTEM_ITEM::RESIDUE, ranges, false, true );
 			}
 		}
 	}

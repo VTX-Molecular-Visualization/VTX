@@ -110,8 +110,13 @@ namespace VTX::UI::QT
 		/**
 		 * @brief Select item.
 		 */
-		template<Core::Struct::E_SYSTEM_ITEM ITEM, typename S>
-		void select( const Entity p_ent, const S & p_data, const bool p_selected = true, const bool p_append = false )
+		void select(
+			const Entity						 p_ent,
+			const Core::Struct::E_SYSTEM_ITEM	 p_item,
+			const Core::Struct::IndexRangeList & p_ranges,
+			const bool							 p_selected = true,
+			const bool							 p_append	= false
+		)
 		{
 			using namespace App::Action;
 
@@ -122,7 +127,7 @@ namespace VTX::UI::QT
 				App::ACTION().execute<App::Action::Selection::Clear>( p_ent, Selection::Clear::E_MODE::OTHERS );
 			}
 
-			App::ACTION().execute<App::Action::Selection::SetSelected<ITEM>>( p_ent, p_data, p_selected, p_append );
+			App::ACTION().execute<App::Action::Selection::SetSelected>( p_ent, p_item, p_ranges, p_selected, p_append );
 		}
 
 		/**

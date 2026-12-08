@@ -39,7 +39,7 @@ TEST_CASE( "VTX_APP - Color - Property color scheme is exclusive", "[integration
 	CHECK( numericNames == std::vector<std::string> { "score" } );
 
 	const Renderer::Color::PropertyColor propertyColor { "score", E_SYSTEM_ITEM::ATOM, Renderer::E_GRADIENT::BATLOW };
-	ACTION().execute<Action::Color::AddItem>( system, E_SYSTEM_ITEM::SYSTEM, propertyColor );
+	ACTION().execute<Action::Color::Add>( system, E_SYSTEM_ITEM::SYSTEM, propertyColor );
 
 	REQUIRE( color.propertyColorAtoms.contains( propertyColor ) );
 	CHECK( color.propertyColorAtoms.at( propertyColor ).count() == topology.getAtomCount() );
@@ -53,8 +53,8 @@ TEST_CASE( "VTX_APP - Color - Property color scheme is exclusive", "[integration
 	}
 
 	const IndexRange residueAtoms = topology.getResidueAtomRange( 0 );
-	ACTION().execute<Action::Color::AddItem>(
-		system, E_SYSTEM_ITEM::RESIDUE, Renderer::E_COLOR_SCHEME::ATOM, VTX::Index { 0 }
+	ACTION().execute<Action::Color::Add>(
+		system, E_SYSTEM_ITEM::RESIDUE, Renderer::E_COLOR_SCHEME::ATOM, IndexRangeList( VTX::Index { 0 } )
 	);
 
 	CHECK( color.propertyColorAtoms.at( propertyColor ).count() == topology.getAtomCount() - residueAtoms.getCount() );
@@ -62,7 +62,7 @@ TEST_CASE( "VTX_APP - Color - Property color scheme is exclusive", "[integration
 	CHECK( Helper::System::getColorScheme( { system, E_SYSTEM_ITEM::RESIDUE, 0 } ) == Renderer::E_COLOR_SCHEME::ATOM );
 	CHECK( not Helper::System::getPropertyColor( { system, E_SYSTEM_ITEM::RESIDUE, 0 } ).has_value() );
 
-	ACTION().execute<Action::Color::AddItem>( system, E_SYSTEM_ITEM::SYSTEM, Renderer::E_COLOR_SCHEME::ATOM );
+	ACTION().execute<Action::Color::Add>( system, E_SYSTEM_ITEM::SYSTEM, Renderer::E_COLOR_SCHEME::ATOM );
 
 	CHECK( color.propertyColorAtoms.empty() );
 	CHECK( Helper::System::countAssignedColorAtoms( color ) == topology.getAtomCount() );

@@ -12,28 +12,16 @@ namespace VTX::App::Action::Color
 	{
 		void _removeAtoms( App::System::Color & p_color, const Core::Struct::IndexRangeList & p_atoms )
 		{
-			for ( auto & [ _, rangeList ] : p_color.colorSchemeAtoms )
-			{
-				rangeList.substractInPlace( p_atoms );
-			}
-			for ( auto & [ _, rangeList ] : p_color.customColorAtoms )
-			{
-				rangeList.substractInPlace( p_atoms );
-			}
-			for ( auto & [ _, rangeList ] : p_color.carbonCustomColorAtoms )
-			{
-				rangeList.substractInPlace( p_atoms );
-			}
-			for ( auto & [ _, rangeList ] : p_color.propertyColorAtoms )
-			{
-				rangeList.substractInPlace( p_atoms );
-			}
+			App::System::forEachAtomRangeList(
+				p_color,
+				[ &p_atoms ]( Core::Struct::IndexRangeList & p_rangeList ) { p_rangeList.substractInPlace( p_atoms ); }
+			);
 			std::erase_if( p_color.propertyColorAtoms, []( const auto & p_entry ) { return p_entry.second.isEmpty(); } );
 		}
 
-		template<Core::Struct::E_SYSTEM_ITEM ITEM>
 		void _add(
 			const Entity							  p_ent,
+			const Core::Struct::E_SYSTEM_ITEM		  p_item,
 			const Renderer::E_COLOR_SCHEME			  p_scheme,
 			const Core::Struct::IndexRangeList &	  p_ranges,
 			const std::optional<Renderer::ColorIndex> p_colorIndex
@@ -41,7 +29,7 @@ namespace VTX::App::Action::Color
 		{
 			auto &						  reg	 = REG();
 			[[maybe_unused]] const auto & system = reg.get<Core::Struct::Topology>( p_ent );
-			Core::Struct::IndexRangeList  atoms	 = Helper::System::getAtomRangeList<ITEM>( p_ent, p_ranges );
+			Core::Struct::IndexRangeList  atoms	 = Helper::System::getAtomRangeList( p_ent, p_item, p_ranges );
 			const bool					  isCustomScheme
 				= p_scheme == Renderer::E_COLOR_SCHEME::CUSTOM || p_scheme == Renderer::E_COLOR_SCHEME::CARBON_CUSTOM;
 
@@ -79,35 +67,6 @@ namespace VTX::App::Action::Color
 			);
 		}
 
-		void _addItem(
-			const Entity							  p_ent,
-			const Core::Struct::E_SYSTEM_ITEM		  p_item,
-			const Renderer::E_COLOR_SCHEME			  p_scheme,
-			const Core::Struct::IndexRangeList &	  p_ranges,
-			const std::optional<Renderer::ColorIndex> p_colorIndex
-		)
-		{
-			switch ( p_item )
-			{
-			case Core::Struct::E_SYSTEM_ITEM::SYSTEM:
-				_add<Core::Struct::E_SYSTEM_ITEM::SYSTEM>( p_ent, p_scheme, p_ranges, p_colorIndex );
-				break;
-			case Core::Struct::E_SYSTEM_ITEM::CATEGORY:
-				_add<Core::Struct::E_SYSTEM_ITEM::CATEGORY>( p_ent, p_scheme, p_ranges, p_colorIndex );
-				break;
-			case Core::Struct::E_SYSTEM_ITEM::CHAIN:
-				_add<Core::Struct::E_SYSTEM_ITEM::CHAIN>( p_ent, p_scheme, p_ranges, p_colorIndex );
-				break;
-			case Core::Struct::E_SYSTEM_ITEM::RESIDUE:
-				_add<Core::Struct::E_SYSTEM_ITEM::RESIDUE>( p_ent, p_scheme, p_ranges, p_colorIndex );
-				break;
-			case Core::Struct::E_SYSTEM_ITEM::ATOM:
-				_add<Core::Struct::E_SYSTEM_ITEM::ATOM>( p_ent, p_scheme, p_ranges, p_colorIndex );
-				break;
-			default: assert( false && "Unhandled E_SYSTEM_ITEM type in AddItem action." ); break;
-			}
-		}
-
 		void _addSelected(
 			const Renderer::E_COLOR_SCHEME			  p_scheme,
 			const std::optional<Renderer::ColorIndex> p_colorIndex
@@ -124,14 +83,14 @@ namespace VTX::App::Action::Color
 						return;
 					}
 
-					_add<Core::Struct::E_SYSTEM_ITEM::ATOM>( p_ent, p_scheme, ranges, p_colorIndex );
+					_add( p_ent, Core::Struct::E_SYSTEM_ITEM::ATOM, p_scheme, ranges, p_colorIndex );
 				}
 			);
 		}
 
-		template<Core::Struct::E_SYSTEM_ITEM ITEM>
 		void _addSecondaryStructure(
 			const Entity									   p_ent,
+			const Core::Struct::E_SYSTEM_ITEM				   p_item,
 			const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
 			const Core::Struct::IndexRangeList &			   p_ranges,
 			const std::optional<Renderer::ColorIndex>		   p_colorIndex
@@ -139,7 +98,7 @@ namespace VTX::App::Action::Color
 		{
 			auto &						  reg	   = REG();
 			[[maybe_unused]] const auto & system   = reg.get<Core::Struct::Topology>( p_ent );
-			Core::Struct::IndexRangeList  residues = Helper::System::getResidueRangeList<ITEM>( p_ent, p_ranges );
+			Core::Struct::IndexRangeList  residues = Helper::System::getResidueRangeList( p_ent, p_item, p_ranges );
 			const bool isCustomScheme			   = p_scheme == Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE::CUSTOM;
 
 			assert(
@@ -220,111 +179,35 @@ namespace VTX::App::Action::Color
 				}
 			);
 		}
-
-		void _addSecondaryStructureItem(
-			const Entity									   p_ent,
-			const Core::Struct::E_SYSTEM_ITEM				   p_item,
-			const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-			const Core::Struct::IndexRangeList &			   p_ranges,
-			const std::optional<Renderer::ColorIndex>		   p_colorIndex
-		)
-		{
-			switch ( p_item )
-			{
-			case Core::Struct::E_SYSTEM_ITEM::SYSTEM:
-				_addSecondaryStructure<Core::Struct::E_SYSTEM_ITEM::SYSTEM>( p_ent, p_scheme, p_ranges, p_colorIndex );
-				break;
-			case Core::Struct::E_SYSTEM_ITEM::CATEGORY:
-				_addSecondaryStructure<Core::Struct::E_SYSTEM_ITEM::CATEGORY>( p_ent, p_scheme, p_ranges, p_colorIndex );
-				break;
-			case Core::Struct::E_SYSTEM_ITEM::CHAIN:
-				_addSecondaryStructure<Core::Struct::E_SYSTEM_ITEM::CHAIN>( p_ent, p_scheme, p_ranges, p_colorIndex );
-				break;
-			case Core::Struct::E_SYSTEM_ITEM::RESIDUE:
-				_addSecondaryStructure<Core::Struct::E_SYSTEM_ITEM::RESIDUE>( p_ent, p_scheme, p_ranges, p_colorIndex );
-				break;
-			case Core::Struct::E_SYSTEM_ITEM::ATOM:
-				_addSecondaryStructure<Core::Struct::E_SYSTEM_ITEM::ATOM>( p_ent, p_scheme, p_ranges, p_colorIndex );
-				break;
-			default: assert( false && "Unhandled E_SYSTEM_ITEM type in AddSecondaryStructureItem action." ); break;
-			}
-		}
 	} // namespace
 
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void Add<ITEM>::execute(
+	void Add::execute(
 		const Entity						 p_ent,
+		const Core::Struct::E_SYSTEM_ITEM	 p_item,
 		const Renderer::E_COLOR_SCHEME		 p_scheme,
 		const Core::Struct::IndexRangeList & p_ranges
 	)
-	{ _add<ITEM>( p_ent, p_scheme, p_ranges, std::nullopt ); }
+	{ _add( p_ent, p_item, p_scheme, p_ranges, std::nullopt ); }
 
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void Add<ITEM>::execute(
-		const Entity					 p_ent,
-		const Renderer::E_COLOR_SCHEME	 p_scheme,
-		const Core::Struct::IndexRange & p_range
-	)
-	{ execute( p_ent, p_scheme, Core::Struct::IndexRangeList( p_range ) ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void Add<ITEM>::execute(
-		const Entity				   p_ent,
-		const Renderer::E_COLOR_SCHEME p_scheme,
-		const std::vector<Index> &	   p_values
-	)
-	{ execute( p_ent, p_scheme, Core::Struct::IndexRangeList( p_values ) ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void Add<ITEM>::execute( const Entity p_ent, const Renderer::E_COLOR_SCHEME p_scheme, const Index p_value )
-	{ execute( p_ent, p_scheme, Core::Struct::IndexRangeList( p_value ) ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void Add<ITEM>::execute(
+	void Add::execute(
 		const Entity						 p_ent,
+		const Core::Struct::E_SYSTEM_ITEM	 p_item,
 		const Renderer::E_COLOR_SCHEME		 p_scheme,
 		const Core::Struct::IndexRangeList & p_ranges,
 		const Renderer::ColorIndex			 p_colorIndex
 	)
-	{ _add<ITEM>( p_ent, p_scheme, p_ranges, p_colorIndex ); }
+	{ _add( p_ent, p_item, p_scheme, p_ranges, p_colorIndex ); }
 
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void Add<ITEM>::execute(
-		const Entity					 p_ent,
-		const Renderer::E_COLOR_SCHEME	 p_scheme,
-		const Core::Struct::IndexRange & p_range,
-		const Renderer::ColorIndex		 p_colorIndex
-	)
-	{ execute( p_ent, p_scheme, Core::Struct::IndexRangeList( p_range ), p_colorIndex ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void Add<ITEM>::execute(
-		const Entity				   p_ent,
-		const Renderer::E_COLOR_SCHEME p_scheme,
-		const std::vector<Index> &	   p_values,
-		const Renderer::ColorIndex	   p_colorIndex
-	)
-	{ execute( p_ent, p_scheme, Core::Struct::IndexRangeList( p_values ), p_colorIndex ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void Add<ITEM>::execute(
-		const Entity				   p_ent,
-		const Renderer::E_COLOR_SCHEME p_scheme,
-		const Index					   p_value,
-		const Renderer::ColorIndex	   p_colorIndex
-	)
-	{ execute( p_ent, p_scheme, Core::Struct::IndexRangeList( p_value ), p_colorIndex ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void Add<ITEM>::execute(
+	void Add::execute(
 		const Entity						   p_ent,
+		const Core::Struct::E_SYSTEM_ITEM	   p_item,
 		const Renderer::Color::PropertyColor & p_propertyColor,
 		const Core::Struct::IndexRangeList &   p_ranges
 	)
 	{
 		auto &						  reg	 = REG();
 		[[maybe_unused]] const auto & system = reg.get<Core::Struct::Topology>( p_ent );
-		Core::Struct::IndexRangeList  atoms	 = Helper::System::getAtomRangeList<ITEM>( p_ent, p_ranges );
+		Core::Struct::IndexRangeList  atoms	 = Helper::System::getAtomRangeList( p_ent, p_item, p_ranges );
 
 		assert(
 			p_propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::ATOM
@@ -342,132 +225,6 @@ namespace VTX::App::Action::Color
 			}
 		);
 	}
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void Add<ITEM>::execute(
-		const Entity						   p_ent,
-		const Renderer::Color::PropertyColor & p_propertyColor,
-		const Core::Struct::IndexRange &	   p_range
-	)
-	{ execute( p_ent, p_propertyColor, Core::Struct::IndexRangeList( p_range ) ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void Add<ITEM>::execute(
-		const Entity						   p_ent,
-		const Renderer::Color::PropertyColor & p_propertyColor,
-		const Index							   p_value
-	)
-	{ execute( p_ent, p_propertyColor, Core::Struct::IndexRangeList( p_value ) ); }
-
-	template struct Add<Core::Struct::E_SYSTEM_ITEM::SYSTEM>;
-	template struct Add<Core::Struct::E_SYSTEM_ITEM::CATEGORY>;
-	template struct Add<Core::Struct::E_SYSTEM_ITEM::CHAIN>;
-	template struct Add<Core::Struct::E_SYSTEM_ITEM::RESIDUE>;
-	template struct Add<Core::Struct::E_SYSTEM_ITEM::ATOM>;
-
-	void AddItem::execute(
-		const Entity						 p_ent,
-		const Core::Struct::E_SYSTEM_ITEM	 p_item,
-		const Renderer::E_COLOR_SCHEME		 p_scheme,
-		const Core::Struct::IndexRangeList & p_ranges
-	)
-	{ _addItem( p_ent, p_item, p_scheme, p_ranges, std::nullopt ); }
-
-	void AddItem::execute(
-		const Entity					  p_ent,
-		const Core::Struct::E_SYSTEM_ITEM p_item,
-		const Renderer::E_COLOR_SCHEME	  p_scheme,
-		const Core::Struct::IndexRange &  p_range
-	)
-	{ execute( p_ent, p_item, p_scheme, Core::Struct::IndexRangeList( p_range ) ); }
-
-	void AddItem::execute(
-		const Entity					  p_ent,
-		const Core::Struct::E_SYSTEM_ITEM p_item,
-		const Renderer::E_COLOR_SCHEME	  p_scheme,
-		const std::vector<Index> &		  p_values
-	)
-	{ execute( p_ent, p_item, p_scheme, Core::Struct::IndexRangeList( p_values ) ); }
-
-	void AddItem::execute(
-		const Entity					  p_ent,
-		const Core::Struct::E_SYSTEM_ITEM p_item,
-		const Renderer::E_COLOR_SCHEME	  p_scheme,
-		const Index						  p_value
-	)
-	{ execute( p_ent, p_item, p_scheme, Core::Struct::IndexRangeList( p_value ) ); }
-
-	void AddItem::execute(
-		const Entity						 p_ent,
-		const Core::Struct::E_SYSTEM_ITEM	 p_item,
-		const Renderer::E_COLOR_SCHEME		 p_scheme,
-		const Core::Struct::IndexRangeList & p_ranges,
-		const Renderer::ColorIndex			 p_colorIndex
-	)
-	{ _addItem( p_ent, p_item, p_scheme, p_ranges, p_colorIndex ); }
-
-	void AddItem::execute(
-		const Entity					  p_ent,
-		const Core::Struct::E_SYSTEM_ITEM p_item,
-		const Renderer::E_COLOR_SCHEME	  p_scheme,
-		const Core::Struct::IndexRange &  p_range,
-		const Renderer::ColorIndex		  p_colorIndex
-	)
-	{ execute( p_ent, p_item, p_scheme, Core::Struct::IndexRangeList( p_range ), p_colorIndex ); }
-
-	void AddItem::execute(
-		const Entity					  p_ent,
-		const Core::Struct::E_SYSTEM_ITEM p_item,
-		const Renderer::E_COLOR_SCHEME	  p_scheme,
-		const std::vector<Index> &		  p_values,
-		const Renderer::ColorIndex		  p_colorIndex
-	)
-	{ execute( p_ent, p_item, p_scheme, Core::Struct::IndexRangeList( p_values ), p_colorIndex ); }
-
-	void AddItem::execute(
-		const Entity					  p_ent,
-		const Core::Struct::E_SYSTEM_ITEM p_item,
-		const Renderer::E_COLOR_SCHEME	  p_scheme,
-		const Index						  p_value,
-		const Renderer::ColorIndex		  p_colorIndex
-	)
-	{ execute( p_ent, p_item, p_scheme, Core::Struct::IndexRangeList( p_value ), p_colorIndex ); }
-
-	void AddItem::execute(
-		const Entity						   p_ent,
-		const Core::Struct::E_SYSTEM_ITEM	   p_item,
-		const Renderer::Color::PropertyColor & p_propertyColor,
-		const Core::Struct::IndexRangeList &   p_ranges
-	)
-	{
-		switch ( p_item )
-		{
-		case Core::Struct::E_SYSTEM_ITEM::SYSTEM:
-			Add<Core::Struct::E_SYSTEM_ITEM::SYSTEM>().execute( p_ent, p_propertyColor, p_ranges );
-			break;
-		case Core::Struct::E_SYSTEM_ITEM::CATEGORY:
-			Add<Core::Struct::E_SYSTEM_ITEM::CATEGORY>().execute( p_ent, p_propertyColor, p_ranges );
-			break;
-		case Core::Struct::E_SYSTEM_ITEM::CHAIN:
-			Add<Core::Struct::E_SYSTEM_ITEM::CHAIN>().execute( p_ent, p_propertyColor, p_ranges );
-			break;
-		case Core::Struct::E_SYSTEM_ITEM::RESIDUE:
-			Add<Core::Struct::E_SYSTEM_ITEM::RESIDUE>().execute( p_ent, p_propertyColor, p_ranges );
-			break;
-		case Core::Struct::E_SYSTEM_ITEM::ATOM:
-			Add<Core::Struct::E_SYSTEM_ITEM::ATOM>().execute( p_ent, p_propertyColor, p_ranges );
-			break;
-		default: assert( false && "Unhandled E_SYSTEM_ITEM type in AddItem action." ); break;
-		}
-	}
-
-	void AddItem::execute(
-		const Entity						   p_ent,
-		const Core::Struct::E_SYSTEM_ITEM	   p_item,
-		const Renderer::Color::PropertyColor & p_propertyColor,
-		const Index							   p_value
-	)
-	{ execute( p_ent, p_item, p_propertyColor, Core::Struct::IndexRangeList( p_value ) ); }
 
 	void AddSelected::execute( const Renderer::E_COLOR_SCHEME p_scheme ) { _addSelected( p_scheme, std::nullopt ); }
 
@@ -492,151 +249,26 @@ namespace VTX::App::Action::Color
 					return;
 				}
 
-				Add<Core::Struct::E_SYSTEM_ITEM::ATOM>().execute( p_ent, p_propertyColor, ranges );
+				Add().execute( p_ent, Core::Struct::E_SYSTEM_ITEM::ATOM, p_propertyColor, ranges );
 			}
 		);
 	}
 
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void AddSecondaryStructure<ITEM>::execute(
-		const Entity									   p_ent,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const Core::Struct::IndexRangeList &			   p_ranges
-	)
-	{ _addSecondaryStructure<ITEM>( p_ent, p_scheme, p_ranges, std::nullopt ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void AddSecondaryStructure<ITEM>::execute(
-		const Entity									   p_ent,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const Core::Struct::IndexRange &				   p_range
-	)
-	{ execute( p_ent, p_scheme, Core::Struct::IndexRangeList( p_range ) ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void AddSecondaryStructure<ITEM>::execute(
-		const Entity									   p_ent,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const std::vector<Index> &						   p_values
-	)
-	{ execute( p_ent, p_scheme, Core::Struct::IndexRangeList( p_values ) ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void AddSecondaryStructure<ITEM>::execute(
-		const Entity									   p_ent,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const Index										   p_value
-	)
-	{ execute( p_ent, p_scheme, Core::Struct::IndexRangeList( p_value ) ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void AddSecondaryStructure<ITEM>::execute(
-		const Entity									   p_ent,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const Core::Struct::IndexRangeList &			   p_ranges,
-		const Renderer::ColorIndex						   p_colorIndex
-	)
-	{ _addSecondaryStructure<ITEM>( p_ent, p_scheme, p_ranges, p_colorIndex ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void AddSecondaryStructure<ITEM>::execute(
-		const Entity									   p_ent,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const Core::Struct::IndexRange &				   p_range,
-		const Renderer::ColorIndex						   p_colorIndex
-	)
-	{ execute( p_ent, p_scheme, Core::Struct::IndexRangeList( p_range ), p_colorIndex ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void AddSecondaryStructure<ITEM>::execute(
-		const Entity									   p_ent,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const std::vector<Index> &						   p_values,
-		const Renderer::ColorIndex						   p_colorIndex
-	)
-	{ execute( p_ent, p_scheme, Core::Struct::IndexRangeList( p_values ), p_colorIndex ); }
-
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
-	void AddSecondaryStructure<ITEM>::execute(
-		const Entity									   p_ent,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const Index										   p_value,
-		const Renderer::ColorIndex						   p_colorIndex
-	)
-	{ execute( p_ent, p_scheme, Core::Struct::IndexRangeList( p_value ), p_colorIndex ); }
-
-	template struct AddSecondaryStructure<Core::Struct::E_SYSTEM_ITEM::SYSTEM>;
-	template struct AddSecondaryStructure<Core::Struct::E_SYSTEM_ITEM::CATEGORY>;
-	template struct AddSecondaryStructure<Core::Struct::E_SYSTEM_ITEM::CHAIN>;
-	template struct AddSecondaryStructure<Core::Struct::E_SYSTEM_ITEM::RESIDUE>;
-	template struct AddSecondaryStructure<Core::Struct::E_SYSTEM_ITEM::ATOM>;
-
-	void AddSecondaryStructureItem::execute(
+	void AddSecondaryStructure::execute(
 		const Entity									   p_ent,
 		const Core::Struct::E_SYSTEM_ITEM				   p_item,
 		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
 		const Core::Struct::IndexRangeList &			   p_ranges
 	)
-	{ _addSecondaryStructureItem( p_ent, p_item, p_scheme, p_ranges, std::nullopt ); }
+	{ _addSecondaryStructure( p_ent, p_item, p_scheme, p_ranges, std::nullopt ); }
 
-	void AddSecondaryStructureItem::execute(
-		const Entity									   p_ent,
-		const Core::Struct::E_SYSTEM_ITEM				   p_item,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const Core::Struct::IndexRange &				   p_range
-	)
-	{ execute( p_ent, p_item, p_scheme, Core::Struct::IndexRangeList( p_range ) ); }
-
-	void AddSecondaryStructureItem::execute(
-		const Entity									   p_ent,
-		const Core::Struct::E_SYSTEM_ITEM				   p_item,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const std::vector<Index> &						   p_values
-	)
-	{ execute( p_ent, p_item, p_scheme, Core::Struct::IndexRangeList( p_values ) ); }
-
-	void AddSecondaryStructureItem::execute(
-		const Entity									   p_ent,
-		const Core::Struct::E_SYSTEM_ITEM				   p_item,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const Index										   p_value
-	)
-	{ execute( p_ent, p_item, p_scheme, Core::Struct::IndexRangeList( p_value ) ); }
-
-	void AddSecondaryStructureItem::execute(
+	void AddSecondaryStructure::execute(
 		const Entity									   p_ent,
 		const Core::Struct::E_SYSTEM_ITEM				   p_item,
 		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
 		const Core::Struct::IndexRangeList &			   p_ranges,
 		const Renderer::ColorIndex						   p_colorIndex
 	)
-	{ _addSecondaryStructureItem( p_ent, p_item, p_scheme, p_ranges, p_colorIndex ); }
-
-	void AddSecondaryStructureItem::execute(
-		const Entity									   p_ent,
-		const Core::Struct::E_SYSTEM_ITEM				   p_item,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const Core::Struct::IndexRange &				   p_range,
-		const Renderer::ColorIndex						   p_colorIndex
-	)
-	{ execute( p_ent, p_item, p_scheme, Core::Struct::IndexRangeList( p_range ), p_colorIndex ); }
-
-	void AddSecondaryStructureItem::execute(
-		const Entity									   p_ent,
-		const Core::Struct::E_SYSTEM_ITEM				   p_item,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const std::vector<Index> &						   p_values,
-		const Renderer::ColorIndex						   p_colorIndex
-	)
-	{ execute( p_ent, p_item, p_scheme, Core::Struct::IndexRangeList( p_values ), p_colorIndex ); }
-
-	void AddSecondaryStructureItem::execute(
-		const Entity									   p_ent,
-		const Core::Struct::E_SYSTEM_ITEM				   p_item,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const Index										   p_value,
-		const Renderer::ColorIndex						   p_colorIndex
-	)
-	{ execute( p_ent, p_item, p_scheme, Core::Struct::IndexRangeList( p_value ), p_colorIndex ); }
+	{ _addSecondaryStructure( p_ent, p_item, p_scheme, p_ranges, p_colorIndex ); }
 
 } // namespace VTX::App::Action::Color

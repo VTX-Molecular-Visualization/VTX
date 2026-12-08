@@ -11,30 +11,6 @@
 
 namespace
 {
-	VTX::App::System::E_VISIBLE_STATE _getVisibleState(
-		const VTX::Util::Math::BitSet &		p_visibility,
-		const VTX::Core::Struct::IndexRange p_range
-	)
-	{
-		using namespace VTX::App::System;
-
-		return p_visibility.test( p_range )	 ? E_VISIBLE_STATE::VISIBLE
-			   : p_visibility.any( p_range ) ? E_VISIBLE_STATE::PARTIAL
-											 : E_VISIBLE_STATE::HIDDEN;
-	}
-
-	VTX::App::System::E_SELECTION_STATE _getSelectionState(
-		const VTX::Util::Math::BitSet &		p_selection,
-		const VTX::Core::Struct::IndexRange p_range
-	)
-	{
-		using namespace VTX::App::System;
-
-		return p_selection.test( p_range )	? E_SELECTION_STATE::FULL
-			   : p_selection.any( p_range ) ? E_SELECTION_STATE::PARTIAL
-											: E_SELECTION_STATE::NONE;
-	}
-
 	VTX::Index _getIndex( const VTX::App::Helper::System::SystemItemView & p_system )
 	{
 		if ( not p_system.index )
@@ -44,29 +20,183 @@ namespace
 		return *p_system.index;
 	}
 
-	VTX::Core::Struct::IndexRangeList _getColorAtoms( const VTX::App::Helper::System::SystemItemView & p_system )
+	VTX::Core::Struct::IndexRangeList _getItemAtoms( const VTX::App::Helper::System::SystemItemView & p_system )
 	{
 		using namespace VTX::Core::Struct;
 
-		const auto &   topology = VTX::App::REG().get<Topology>( p_system.entity );
-		IndexRangeList atoms;
-
-		switch ( p_system.item )
+		if ( p_system.item == E_SYSTEM_ITEM::SYSTEM )
 		{
-		case E_SYSTEM_ITEM::SYSTEM: atoms.addRange( topology.getAtomRange() ); break;
-		case E_SYSTEM_ITEM::CATEGORY: atoms = topology.getCategoryAtomRangeList( _getIndex( p_system ) ); break;
-		case E_SYSTEM_ITEM::CHAIN: atoms.addRange( topology.getChainAtomRange( _getIndex( p_system ) ) ); break;
-		case E_SYSTEM_ITEM::RESIDUE: atoms.addRange( topology.getResidueAtomRange( _getIndex( p_system ) ) ); break;
-		case E_SYSTEM_ITEM::ATOM: atoms.addRange( IndexRange( _getIndex( p_system ) ) ); break;
-		default: break;
+			return VTX::App::Helper::System::getAtomRangeList( p_system.entity, p_system.item );
 		}
 
-		return atoms;
+		return VTX::App::Helper::System::getAtomRangeList(
+			p_system.entity, p_system.item, IndexRangeList( _getIndex( p_system ) )
+		);
+	}
+
+	VTX::Core::Struct::IndexRangeList _getItemResidues( const VTX::App::Helper::System::SystemItemView & p_system )
+	{
+		using namespace VTX::Core::Struct;
+
+		if ( p_system.item == E_SYSTEM_ITEM::SYSTEM )
+		{
+			return VTX::App::Helper::System::getResidueRangeList( p_system.entity, p_system.item );
+		}
+
+		return VTX::App::Helper::System::getResidueRangeList(
+			p_system.entity, p_system.item, IndexRangeList( _getIndex( p_system ) )
+		);
+	}
+
+	bool _isAtomRangesRoot(
+		const VTX::Core::Struct::Topology &				 p_topology,
+		const VTX::App::Helper::System::SystemItemView & p_system,
+		const VTX::Core::Struct::IndexRangeList &		 p_ranges
+	)
+	{
+		using namespace VTX::Core::Struct;
+
+		if ( p_system.item == E_SYSTEM_ITEM::SYSTEM )
+		{
+			return p_ranges.count() == p_topology.getAtomCount();
+		}
+
+		// Check if indexes contained but not parent.
+		IndexRange parentRange;
+		switch ( p_system.item )
+		{
+		case E_SYSTEM_ITEM::CATEGORY:
+		case E_SYSTEM_ITEM::CHAIN: parentRange = p_topology.getAtomRange(); break;
+		case E_SYSTEM_ITEM::RESIDUE:
+			parentRange = p_topology.getChainAtomRange( p_topology.getResidueChainIndex( _getIndex( p_system ) ) );
+			break;
+		case E_SYSTEM_ITEM::ATOM:
+			parentRange = p_topology.getResidueAtomRange( p_topology.getAtomResidueIndex( _getIndex( p_system ) ) );
+			break;
+		default: return false;
+		}
+
+		return p_ranges.contains( _getItemAtoms( p_system ) ) && not p_ranges.contains( parentRange );
+	}
+
+	bool _isResidueRangesRoot(
+		const VTX::Core::Struct::Topology &				 p_topology,
+		const VTX::App::Helper::System::SystemItemView & p_system,
+		const VTX::Core::Struct::IndexRangeList &		 p_ranges
+	)
+	{
+		using namespace VTX::Core::Struct;
+
+		if ( p_system.item == E_SYSTEM_ITEM::SYSTEM )
+		{
+			return p_ranges.count() == p_topology.getResidueCount();
+		}
+
+		IndexRange parentRange;
+		switch ( p_system.item )
+		{
+		case E_SYSTEM_ITEM::CATEGORY:
+		case E_SYSTEM_ITEM::CHAIN: parentRange = IndexRange::fromFirstCount( 0, p_topology.getResidueCount() ); break;
+		case E_SYSTEM_ITEM::RESIDUE:
+			parentRange = p_topology.getChainResidueRange( p_topology.getResidueChainIndex( _getIndex( p_system ) ) );
+			break;
+		case E_SYSTEM_ITEM::ATOM:
+			parentRange = p_topology.getChainResidueRange(
+				p_topology.getResidueChainIndex( p_topology.getAtomResidueIndex( _getIndex( p_system ) ) )
+			);
+			break;
+		default: return false;
+		}
+
+		return p_ranges.contains( _getItemResidues( p_system ) ) && not p_ranges.contains( parentRange );
 	}
 } // namespace
 
 namespace VTX::App::Helper::System
 {
+	Core::Struct::IndexRangeList getAtomRangeList(
+		const Entity						 p_ent,
+		const Core::Struct::E_SYSTEM_ITEM	 p_item,
+		const Core::Struct::IndexRangeList & p_ranges
+	)
+	{
+		using namespace Core::Struct;
+
+		const auto &   topology = REG().get<Core::Struct::Topology>( p_ent );
+		IndexRangeList atoms;
+
+		switch ( p_item )
+		{
+		case E_SYSTEM_ITEM::SYSTEM: return IndexRangeList( topology.getAtomRange() );
+		case E_SYSTEM_ITEM::CATEGORY:
+			for ( const auto & index : p_ranges )
+			{
+				atoms.mergeInPlace( topology.getCategoryAtomRangeList( index ) );
+			}
+			break;
+		case E_SYSTEM_ITEM::CHAIN:
+			for ( const auto & index : p_ranges )
+			{
+				atoms.addRange( topology.getChainAtomRange( index ) );
+			}
+			break;
+		case E_SYSTEM_ITEM::RESIDUE:
+			for ( const auto & index : p_ranges )
+			{
+				atoms.addRange( topology.getResidueAtomRange( index ) );
+			}
+			break;
+		case E_SYSTEM_ITEM::ATOM: return p_ranges;
+		default: throw std::invalid_argument( "Unsupported system item." );
+		}
+
+		return atoms;
+	}
+
+	Core::Struct::IndexRangeList getResidueRangeList(
+		const Entity						 p_ent,
+		const Core::Struct::E_SYSTEM_ITEM	 p_item,
+		const Core::Struct::IndexRangeList & p_ranges
+	)
+	{
+		using namespace Core::Struct;
+
+		const auto &   topology = REG().get<Core::Struct::Topology>( p_ent );
+		IndexRangeList residues;
+
+		switch ( p_item )
+		{
+		case E_SYSTEM_ITEM::SYSTEM:
+			return IndexRangeList( IndexRange::fromFirstCount( 0, topology.getResidueCount() ) );
+		case E_SYSTEM_ITEM::CATEGORY:
+			for ( const auto & index : p_ranges )
+			{
+				for ( const Index residue :
+					  topology.getCategoryResidues( static_cast<Core::ChemDB::Category::TYPE>( index ) ) )
+				{
+					residues.addRange( IndexRange( residue ) );
+				}
+			}
+			break;
+		case E_SYSTEM_ITEM::CHAIN:
+			for ( const auto & index : p_ranges )
+			{
+				residues.addRange( topology.getChainResidueRange( index ) );
+			}
+			break;
+		case E_SYSTEM_ITEM::RESIDUE: return p_ranges;
+		case E_SYSTEM_ITEM::ATOM:
+			for ( const auto & index : p_ranges )
+			{
+				residues.addRange( IndexRange( topology.getAtomResidueIndex( index ) ) );
+			}
+			break;
+		default: throw std::invalid_argument( "Unsupported system item." );
+		}
+
+		return residues;
+	}
+
 	Vec3f getAtomPosition( const Entity p_entity, const Index p_atom )
 	{
 		Vec3f	   position;
@@ -119,80 +249,40 @@ namespace VTX::App::Helper::System
 
 	App::System::E_VISIBLE_STATE getVisibleState( const SystemItemView & p_system )
 	{
-		using namespace Core::Struct;
 		using namespace App::System;
 
-		const Entity ent		= p_system.entity;
-		const auto & reg		= REG();
-		const auto & topology	= reg.get<Core::Struct::Topology>( ent );
-		const auto & visibility = reg.get<App::System::Visibility>( ent );
+		const auto &					   visibility = REG().get<App::System::Visibility>( p_system.entity );
+		const Core::Struct::IndexRangeList atoms	  = _getItemAtoms( p_system );
 
-		switch ( p_system.item )
+		if ( atoms.isEmpty() )
 		{
-		case E_SYSTEM_ITEM::SYSTEM: return _getVisibleState( visibility.atoms, topology.getAtomRange() );
-		case E_SYSTEM_ITEM::CATEGORY:
-		{
-			const IndexRangeList atoms = topology.getCategoryAtomRangeList( _getIndex( p_system ) );
-			if ( atoms.isEmpty() )
-			{
-				return E_VISIBLE_STATE::HIDDEN;
-			}
-			return visibility.atoms.test( atoms )  ? E_VISIBLE_STATE::VISIBLE
-				   : visibility.atoms.any( atoms ) ? E_VISIBLE_STATE::PARTIAL
-												   : E_VISIBLE_STATE::HIDDEN;
+			return E_VISIBLE_STATE::HIDDEN;
 		}
-		case E_SYSTEM_ITEM::CHAIN:
-			return _getVisibleState( visibility.atoms, topology.getChainAtomRange( _getIndex( p_system ) ) );
-		case E_SYSTEM_ITEM::RESIDUE:
-			return _getVisibleState( visibility.atoms, topology.getResidueAtomRange( _getIndex( p_system ) ) );
-		case E_SYSTEM_ITEM::ATOM:
-			return visibility.atoms.test( _getIndex( p_system ) ) ? E_VISIBLE_STATE::VISIBLE : E_VISIBLE_STATE::HIDDEN;
-		default: break;
-		}
-
-		return E_VISIBLE_STATE::HIDDEN;
+		return visibility.atoms.test( atoms )  ? E_VISIBLE_STATE::VISIBLE
+			   : visibility.atoms.any( atoms ) ? E_VISIBLE_STATE::PARTIAL
+											   : E_VISIBLE_STATE::HIDDEN;
 	}
 
 	App::System::E_SELECTION_STATE getSelectionState( const SystemItemView & p_system )
 	{
-		using namespace Core::Struct;
 		using namespace App::System;
 
-		const Entity ent	   = p_system.entity;
-		const auto & reg	   = REG();
-		const auto & topology  = reg.get<Core::Struct::Topology>( ent );
-		const auto & selection = reg.get<App::System::Selection>( ent );
+		const auto &					   selection = REG().get<App::System::Selection>( p_system.entity );
+		const Core::Struct::IndexRangeList atoms	 = _getItemAtoms( p_system );
 
-		switch ( p_system.item )
+		if ( atoms.isEmpty() )
 		{
-		case E_SYSTEM_ITEM::SYSTEM: return _getSelectionState( selection.atoms, topology.getAtomRange() );
-		case E_SYSTEM_ITEM::CATEGORY:
-		{
-			const IndexRangeList atoms = topology.getCategoryAtomRangeList( _getIndex( p_system ) );
-			if ( atoms.isEmpty() )
-			{
-				return E_SELECTION_STATE::NONE;
-			}
-			return selection.atoms.test( atoms )  ? E_SELECTION_STATE::FULL
-				   : selection.atoms.any( atoms ) ? E_SELECTION_STATE::PARTIAL
-												  : E_SELECTION_STATE::NONE;
+			return E_SELECTION_STATE::NONE;
 		}
-		case E_SYSTEM_ITEM::CHAIN:
-			return _getSelectionState( selection.atoms, topology.getChainAtomRange( _getIndex( p_system ) ) );
-		case E_SYSTEM_ITEM::RESIDUE:
-			return _getSelectionState( selection.atoms, topology.getResidueAtomRange( _getIndex( p_system ) ) );
-		case E_SYSTEM_ITEM::ATOM:
-			return selection.atoms.test( _getIndex( p_system ) ) ? E_SELECTION_STATE::FULL : E_SELECTION_STATE::NONE;
-		default: break;
-		}
-
-		return E_SELECTION_STATE::NONE;
+		return selection.atoms.test( atoms )  ? E_SELECTION_STATE::FULL
+			   : selection.atoms.any( atoms ) ? E_SELECTION_STATE::PARTIAL
+											  : E_SELECTION_STATE::NONE;
 	}
 
 	std::optional<Renderer::E_COLOR_SCHEME> getColorScheme( const SystemItemView & p_system )
 	{
 		const auto &					   color = REG().get<App::System::Color>( p_system.entity );
-		const Core::Struct::IndexRangeList atoms = _getColorAtoms( p_system );
+		const Core::Struct::IndexRangeList atoms = _getItemAtoms( p_system );
 
 		for ( const auto & [ scheme, rangeList ] : color.colorSchemeAtoms )
 		{
@@ -229,7 +319,7 @@ namespace VTX::App::Helper::System
 	std::optional<Renderer::Color::PropertyColor> getPropertyColor( const SystemItemView & p_system )
 	{
 		const auto &					   color = REG().get<App::System::Color>( p_system.entity );
-		const Core::Struct::IndexRangeList atoms = _getColorAtoms( p_system );
+		const Core::Struct::IndexRangeList atoms = _getItemAtoms( p_system );
 
 		for ( const auto & [ propertyColor, rangeList ] : color.propertyColorAtoms )
 		{
@@ -248,30 +338,8 @@ namespace VTX::App::Helper::System
 	{
 		using namespace Core::Struct;
 
-		const auto &   reg		= REG();
-		const auto &   topology = reg.get<Core::Struct::Topology>( p_system.entity );
-		const auto &   color	= reg.get<App::System::Color>( p_system.entity );
-		IndexRangeList residues;
-
-		switch ( p_system.item )
-		{
-		case E_SYSTEM_ITEM::SYSTEM:
-			residues.addRange( IndexRange::fromFirstCount( 0, topology.getResidueCount() ) );
-			break;
-		case E_SYSTEM_ITEM::CATEGORY:
-			for ( const Index residue :
-				  topology.getCategoryResidues( static_cast<Core::ChemDB::Category::TYPE>( _getIndex( p_system ) ) ) )
-			{
-				residues.addRange( IndexRange( residue ) );
-			}
-			break;
-		case E_SYSTEM_ITEM::CHAIN: residues.addRange( topology.getChainResidueRange( _getIndex( p_system ) ) ); break;
-		case E_SYSTEM_ITEM::RESIDUE: residues.addRange( IndexRange( _getIndex( p_system ) ) ); break;
-		case E_SYSTEM_ITEM::ATOM:
-			residues.addRange( IndexRange( topology.getAtomResidueIndex( _getIndex( p_system ) ) ) );
-			break;
-		default: break;
-		}
+		const auto &		 color	  = REG().get<App::System::Color>( p_system.entity );
+		const IndexRangeList residues = _getItemResidues( p_system );
 
 		for ( const auto & [ scheme, rangeList ] : color.colorSchemeSecondaryStructureResidues )
 		{
@@ -294,24 +362,9 @@ namespace VTX::App::Helper::System
 	size_t countAssignedColorAtoms( const App::System::Color & p_color )
 	{
 		size_t count = 0;
-
-		for ( const auto & [ _, rangeList ] : p_color.colorSchemeAtoms )
-		{
-			count += rangeList.count();
-		}
-		for ( const auto & [ _, rangeList ] : p_color.customColorAtoms )
-		{
-			count += rangeList.count();
-		}
-		for ( const auto & [ _, rangeList ] : p_color.carbonCustomColorAtoms )
-		{
-			count += rangeList.count();
-		}
-		for ( const auto & [ _, rangeList ] : p_color.propertyColorAtoms )
-		{
-			count += rangeList.count();
-		}
-
+		forEachAtomRangeList(
+			p_color, [ &count ]( const Core::Struct::IndexRangeList & p_rangeList ) { count += p_rangeList.count(); }
+		);
 		return count;
 	}
 
@@ -341,168 +394,27 @@ namespace VTX::App::Helper::System
 		const auto & topology = reg.get<Core::Struct::Topology>( ent );
 		const auto & color	  = reg.get<Color>( ent );
 
-		auto isRootForRanges = [ & ]( const Core::Struct::IndexRangeList & ranges )
+		bool isRoot = false;
+		forEachAtomRangeList(
+			color,
+			[ & ]( const Core::Struct::IndexRangeList & p_ranges )
+			{ isRoot = isRoot || _isAtomRangesRoot( topology, p_system, p_ranges ); }
+		);
+		if ( isRoot )
 		{
-			// Check if indexes contained but not parent.
-			switch ( p_system.item )
-			{
-			case E_SYSTEM_ITEM::SYSTEM:
-				if ( ranges.count() == topology.getAtomCount() )
-				{
-					return true;
-				}
-				break;
-			case E_SYSTEM_ITEM::CATEGORY:
-			{
-				const IndexRange systemRange = topology.getAtomRange();
-				if ( ranges.contains( topology.getCategoryAtomRangeList( _getIndex( p_system ) ) )
-					 && not ranges.contains( systemRange ) )
-				{
-					return true;
-				}
-			}
-			break;
-			case E_SYSTEM_ITEM::CHAIN:
-			{
-				const IndexRange systemRange = topology.getAtomRange();
-				if ( ranges.contains( topology.getChainAtomRange( _getIndex( p_system ) ) )
-					 && not ranges.contains( systemRange ) )
-				{
-					return true;
-				}
-			}
-			break;
-			case E_SYSTEM_ITEM::RESIDUE:
-			{
-				const IndexRange chainRange
-					= topology.getChainAtomRange( topology.getResidueChainIndex( _getIndex( p_system ) ) );
-				if ( ranges.contains( topology.getResidueAtomRange( _getIndex( p_system ) ) )
-					 && not ranges.contains( chainRange ) )
-				{
-					return true;
-				}
-			}
-			break;
-			case E_SYSTEM_ITEM::ATOM:
-			{
-				const IndexRange residueRange
-					= topology.getResidueAtomRange( topology.getAtomResidueIndex( _getIndex( p_system ) ) );
-				if ( ranges.contains( _getIndex( p_system ) ) && not ranges.contains( residueRange ) )
-				{
-					return true;
-				}
-				break;
-			}
-			default: break;
-			}
-
-			return false;
-		};
-
-		for ( const auto & [ _, ranges ] : color.colorSchemeAtoms )
-		{
-			if ( isRootForRanges( ranges ) )
-			{
-				return true;
-			}
+			return true;
 		}
-		for ( const auto & [ _, ranges ] : color.customColorAtoms )
-		{
-			if ( isRootForRanges( ranges ) )
-			{
-				return true;
-			}
-		}
-		for ( const auto & [ _, ranges ] : color.carbonCustomColorAtoms )
-		{
-			if ( isRootForRanges( ranges ) )
-			{
-				return true;
-			}
-		}
-		for ( const auto & [ _, ranges ] : color.propertyColorAtoms )
-		{
-			if ( isRootForRanges( ranges ) )
-			{
-				return true;
-			}
-		}
-
-		auto isRootForResidueRanges = [ & ]( const Core::Struct::IndexRangeList & ranges )
-		{
-			switch ( p_system.item )
-			{
-			case E_SYSTEM_ITEM::SYSTEM:
-				if ( ranges.count() == topology.getResidueCount() )
-				{
-					return true;
-				}
-				break;
-			case E_SYSTEM_ITEM::CATEGORY:
-			{
-				Core::Struct::IndexRangeList categoryResidues;
-				for ( const Index residue : topology.getCategoryResidues(
-						  static_cast<Core::ChemDB::Category::TYPE>( _getIndex( p_system ) )
-					  ) )
-				{
-					categoryResidues.addRange( Core::Struct::IndexRange( residue ) );
-				}
-				const Core::Struct::IndexRange systemRange
-					= Core::Struct::IndexRange::fromFirstCount( 0, topology.getResidueCount() );
-				if ( ranges.contains( categoryResidues ) && not ranges.contains( systemRange ) )
-				{
-					return true;
-				}
-			}
-			break;
-			case E_SYSTEM_ITEM::CHAIN:
-			{
-				const Core::Struct::IndexRange systemRange
-					= Core::Struct::IndexRange::fromFirstCount( 0, topology.getResidueCount() );
-				if ( ranges.contains( topology.getChainResidueRange( _getIndex( p_system ) ) )
-					 && not ranges.contains( systemRange ) )
-				{
-					return true;
-				}
-			}
-			break;
-			case E_SYSTEM_ITEM::RESIDUE:
-			{
-				const Core::Struct::IndexRange chainRange
-					= topology.getChainResidueRange( topology.getResidueChainIndex( _getIndex( p_system ) ) );
-				if ( ranges.contains( _getIndex( p_system ) ) && not ranges.contains( chainRange ) )
-				{
-					return true;
-				}
-			}
-			break;
-			case E_SYSTEM_ITEM::ATOM:
-			{
-				const Index					   residueIndex = topology.getAtomResidueIndex( _getIndex( p_system ) );
-				const Core::Struct::IndexRange chainRange
-					= topology.getChainResidueRange( topology.getResidueChainIndex( residueIndex ) );
-				if ( ranges.contains( residueIndex ) && not ranges.contains( chainRange ) )
-				{
-					return true;
-				}
-				break;
-			}
-			default: break;
-			}
-
-			return false;
-		};
 
 		for ( const auto & [ _, ranges ] : color.colorSchemeSecondaryStructureResidues )
 		{
-			if ( isRootForResidueRanges( ranges ) )
+			if ( _isResidueRangesRoot( topology, p_system, ranges ) )
 			{
 				return true;
 			}
 		}
 		return std::ranges::any_of(
 			color.customSecondaryStructureColorResidues,
-			[ &isRootForResidueRanges ]( const auto & entry ) { return isRootForResidueRanges( entry.second ); }
+			[ & ]( const auto & p_entry ) { return _isResidueRangesRoot( topology, p_system, p_entry.second ); }
 		);
 	}
 
@@ -510,20 +422,8 @@ namespace VTX::App::Helper::System
 	{
 		using namespace Core::Struct;
 
-		const auto &   reg			  = REG();
-		const auto &   topology		  = reg.get<Core::Struct::Topology>( p_system.entity );
-		const auto &   representation = reg.get<App::System::Representation>( p_system.entity );
-		IndexRangeList atoms;
-
-		switch ( p_system.item )
-		{
-		case E_SYSTEM_ITEM::SYSTEM: atoms.addRange( topology.getAtomRange() ); break;
-		case E_SYSTEM_ITEM::CATEGORY: atoms = topology.getCategoryAtomRangeList( _getIndex( p_system ) ); break;
-		case E_SYSTEM_ITEM::CHAIN: atoms.addRange( topology.getChainAtomRange( _getIndex( p_system ) ) ); break;
-		case E_SYSTEM_ITEM::RESIDUE: atoms.addRange( topology.getResidueAtomRange( _getIndex( p_system ) ) ); break;
-		case E_SYSTEM_ITEM::ATOM: atoms.addRange( IndexRange( _getIndex( p_system ) ) ); break;
-		default: break;
-		}
+		const auto &		 representation = REG().get<App::System::Representation>( p_system.entity );
+		const IndexRangeList atoms			= _getItemAtoms( p_system );
 
 		for ( const auto & [ scheme, rangeList ] : representation.presetAtoms )
 		{
@@ -546,63 +446,10 @@ namespace VTX::App::Helper::System
 		const auto & topology		= reg.get<Core::Struct::Topology>( ent );
 		const auto & representation = reg.get<Representation>( ent );
 
-		for ( const auto & [ _, ranges ] : representation.presetAtoms )
-		{
-			// Check if indexes contained but not parent.
-			switch ( p_system.item )
-			{
-			case E_SYSTEM_ITEM::SYSTEM:
-				if ( ranges.count() == topology.getAtomCount() )
-				{
-					return true;
-				}
-				break;
-			case E_SYSTEM_ITEM::CATEGORY:
-			{
-				const IndexRange systemRange = topology.getAtomRange();
-				if ( ranges.contains( topology.getCategoryAtomRangeList( _getIndex( p_system ) ) )
-					 && not ranges.contains( systemRange ) )
-				{
-					return true;
-				}
-			}
-			break;
-			case E_SYSTEM_ITEM::CHAIN:
-			{
-				const IndexRange systemRange = topology.getAtomRange();
-				if ( ranges.contains( topology.getChainAtomRange( _getIndex( p_system ) ) )
-					 && not ranges.contains( systemRange ) )
-				{
-					return true;
-				}
-			}
-			break;
-			case E_SYSTEM_ITEM::RESIDUE:
-			{
-				const IndexRange chainRange
-					= topology.getChainAtomRange( topology.getResidueChainIndex( _getIndex( p_system ) ) );
-				if ( ranges.contains( topology.getResidueAtomRange( _getIndex( p_system ) ) )
-					 && not ranges.contains( chainRange ) )
-				{
-					return true;
-				}
-			}
-			break;
-			case E_SYSTEM_ITEM::ATOM:
-			{
-				const IndexRange residueRange
-					= topology.getResidueAtomRange( topology.getAtomResidueIndex( _getIndex( p_system ) ) );
-				if ( ranges.contains( _getIndex( p_system ) ) && not ranges.contains( residueRange ) )
-				{
-					return true;
-				}
-				break;
-			}
-			default: break;
-			}
-		}
-
-		return false;
+		return std::ranges::any_of(
+			representation.presetAtoms,
+			[ & ]( const auto & p_entry ) { return _isAtomRangesRoot( topology, p_system, p_entry.second ); }
+		);
 	}
 
 } // namespace VTX::App::Helper::System
