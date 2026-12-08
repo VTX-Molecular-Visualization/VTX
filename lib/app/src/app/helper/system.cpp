@@ -4,6 +4,7 @@
 #include "app/system/color.hpp"
 #include "app/system/representation.hpp"
 #include <algorithm>
+#include <cassert>
 #include <core/struct/topology.hpp>
 #include <stdexcept>
 #include <util/exceptions.hpp>
@@ -67,6 +68,89 @@ namespace
 
 namespace VTX::App::Helper::System
 {
+	Core::Struct::IndexRangeList getAtomRangeList(
+		const Entity						 p_ent,
+		const Core::Struct::E_SYSTEM_ITEM	 p_item,
+		const Core::Struct::IndexRangeList & p_ranges
+	)
+	{
+		using namespace Core::Struct;
+
+		const auto &   topology = REG().get<Core::Struct::Topology>( p_ent );
+		IndexRangeList atoms;
+
+		switch ( p_item )
+		{
+		case E_SYSTEM_ITEM::SYSTEM: return IndexRangeList( topology.getAtomRange() );
+		case E_SYSTEM_ITEM::CATEGORY:
+			for ( const auto & index : p_ranges )
+			{
+				atoms.mergeInPlace( topology.getCategoryAtomRangeList( index ) );
+			}
+			break;
+		case E_SYSTEM_ITEM::CHAIN:
+			for ( const auto & index : p_ranges )
+			{
+				atoms.addRange( topology.getChainAtomRange( index ) );
+			}
+			break;
+		case E_SYSTEM_ITEM::RESIDUE:
+			for ( const auto & index : p_ranges )
+			{
+				atoms.addRange( topology.getResidueAtomRange( index ) );
+			}
+			break;
+		case E_SYSTEM_ITEM::ATOM: return p_ranges;
+		default: assert( false && "Unhandled E_SYSTEM_ITEM type in getAtomRangeList()." ); break;
+		}
+
+		return atoms;
+	}
+
+	Core::Struct::IndexRangeList getResidueRangeList(
+		const Entity						 p_ent,
+		const Core::Struct::E_SYSTEM_ITEM	 p_item,
+		const Core::Struct::IndexRangeList & p_ranges
+	)
+	{
+		using namespace Core::Struct;
+
+		const auto &   topology = REG().get<Core::Struct::Topology>( p_ent );
+		IndexRangeList residues;
+
+		switch ( p_item )
+		{
+		case E_SYSTEM_ITEM::SYSTEM:
+			return IndexRangeList( IndexRange::fromFirstCount( 0, topology.getResidueCount() ) );
+		case E_SYSTEM_ITEM::CATEGORY:
+			for ( const auto & index : p_ranges )
+			{
+				for ( const Index residue :
+					  topology.getCategoryResidues( static_cast<Core::ChemDB::Category::TYPE>( index ) ) )
+				{
+					residues.addRange( IndexRange( residue ) );
+				}
+			}
+			break;
+		case E_SYSTEM_ITEM::CHAIN:
+			for ( const auto & index : p_ranges )
+			{
+				residues.addRange( topology.getChainResidueRange( index ) );
+			}
+			break;
+		case E_SYSTEM_ITEM::RESIDUE: return p_ranges;
+		case E_SYSTEM_ITEM::ATOM:
+			for ( const auto & index : p_ranges )
+			{
+				residues.addRange( IndexRange( topology.getAtomResidueIndex( index ) ) );
+			}
+			break;
+		default: assert( false && "Unhandled E_SYSTEM_ITEM type in getResidueRangeList()." ); break;
+		}
+
+		return residues;
+	}
+
 	Vec3f getAtomPosition( const Entity p_entity, const Index p_atom )
 	{
 		Vec3f	   position;

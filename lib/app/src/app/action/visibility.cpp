@@ -63,29 +63,51 @@ namespace VTX::App::Action::Visibility
 			} );
 	}
 
-	void SetVisibleItem::execute( const Entity						   p_ent,
-								  const Core::Struct::E_SYSTEM_ITEM	   p_item,
-								  const Core::Struct::IndexRangeList & p_ranges,
-								  const bool						   p_visible )
+	void SetVisible::execute( const Entity						   p_ent,
+							  const Core::Struct::E_SYSTEM_ITEM	   p_item,
+							  const Core::Struct::IndexRangeList & p_ranges,
+							  const bool						   p_visible )
 	{
-		switch ( p_item )
+		const Util::ScopedChrono timer( "App::Action::SetVisible" );
+
+		const auto & visibility = REG().get<System::Visibility>( p_ent );
+
+		if ( p_item == Core::Struct::E_SYSTEM_ITEM::SYSTEM )
 		{
-		case Core::Struct::E_SYSTEM_ITEM::SYSTEM:
-			SetVisible<Core::Struct::E_SYSTEM_ITEM::SYSTEM>().execute( p_ent, p_ranges, p_visible );
-			break;
-		case Core::Struct::E_SYSTEM_ITEM::CATEGORY:
-			SetVisible<Core::Struct::E_SYSTEM_ITEM::CATEGORY>().execute( p_ent, p_ranges, p_visible );
-			break;
-		case Core::Struct::E_SYSTEM_ITEM::CHAIN:
-			SetVisible<Core::Struct::E_SYSTEM_ITEM::CHAIN>().execute( p_ent, p_ranges, p_visible );
-			break;
-		case Core::Struct::E_SYSTEM_ITEM::RESIDUE:
-			SetVisible<Core::Struct::E_SYSTEM_ITEM::RESIDUE>().execute( p_ent, p_ranges, p_visible );
-			break;
-		case Core::Struct::E_SYSTEM_ITEM::ATOM:
-			SetVisible<Core::Struct::E_SYSTEM_ITEM::ATOM>().execute( p_ent, p_ranges, p_visible );
-			break;
-		default: assert( false && "Unhandled E_SYSTEM_ITEM type in SetVisibleItem action." ); break;
+			if ( p_visible )
+			{
+				if ( visibility.atoms.all() )
+				{
+					return;
+				}
+
+				patchVisibility( p_ent, Util::Math::BitSet( visibility.atoms.size(), true ) );
+			}
+			else
+			{
+				if ( visibility.atoms.none() )
+				{
+					return;
+				}
+
+				patchVisibility( p_ent, Util::Math::BitSet( visibility.atoms.size() ) );
+			}
+		}
+		else
+		{
+			const Core::Struct::IndexRangeList atoms   = Helper::System::getAtomRangeList( p_ent, p_item, p_ranges );
+			Util::Math::BitSet				   current = visibility.atoms;
+
+			if ( p_visible )
+			{
+				current.mergeInPlace( atoms );
+			}
+			else
+			{
+				current.subtractInPlace( atoms );
+			}
+
+			patchVisibility( p_ent, std::move( current ) );
 		}
 	}
 } // namespace VTX::App::Action::Visibility

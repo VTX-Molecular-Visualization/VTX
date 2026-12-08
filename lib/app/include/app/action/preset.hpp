@@ -175,7 +175,7 @@ namespace VTX::App::Action::Preset
 				auto view = REG().view<App::System::Representation>();
 				for ( const Entity entity : view )
 				{
-					ACTION().execute<Action::Representation::Add<Core::Struct::E_SYSTEM_ITEM::SYSTEM>>( entity, p_e );
+					ACTION().execute<Action::Representation::Add>( entity, Core::Struct::E_SYSTEM_ITEM::SYSTEM, p_e );
 				}
 			}
 			else

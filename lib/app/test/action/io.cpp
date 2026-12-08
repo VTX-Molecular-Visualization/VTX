@@ -37,8 +37,10 @@ TEST_CASE( "VTX_APP - Action - Io - WriteSelection", "[integration][visibility][
 	const auto [ ent, topology, visibility ]
 		= App::ECS::getFirstEntityWithComponents<VTX::Core::Struct::Topology, VTX::App::System::Visibility>();
 
-	VTX::App::Action::Visibility::SetVisible<Core::Struct::E_SYSTEM_ITEM::ATOM> setVisible;
-	VTX::App::ACTION().execute( setVisible, ent, Core::Struct::IndexRangeList { { 0, 1 } }, false );
+	VTX::App::Action::Visibility::SetVisible setVisible;
+	VTX::App::ACTION().execute(
+		setVisible, ent, Core::Struct::E_SYSTEM_ITEM::ATOM, Core::Struct::IndexRangeList { { 0, 1 } }, false
+	);
 	const uint initialAtomCount = topology.getAtomCount();
 
 	const VTX::FilePath outDir = VTX::Util::Filesystem::getExecutableDir() / "out";
