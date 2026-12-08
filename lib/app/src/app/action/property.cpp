@@ -11,7 +11,7 @@ namespace VTX::App::Action::Property
 {
 	void Import::execute(
 		const Entity					 p_system,
-		const Util::Json::Document &	 p_document,
+		const VTX::IO::Json::Document &	 p_document,
 		const std::vector<ImportField> & p_fields
 	)
 	{
@@ -19,8 +19,8 @@ namespace VTX::App::Action::Property
 		const size_t				   atomCount	= topology.getAtomCount();
 		const size_t				   residueCount = topology.getOriginalResidueCount();
 
-		std::vector<Util::Json::FieldPath> paths;
-		std::vector<std::string>		   requestedNames;
+		std::vector<VTX::IO::Json::FieldPath> paths;
+		std::vector<std::string>			  requestedNames;
 		paths.reserve( p_fields.size() );
 		requestedNames.reserve( p_fields.size() );
 		for ( const ImportField & field : p_fields )
@@ -40,8 +40,8 @@ namespace VTX::App::Action::Property
 
 		for ( const ImportField & field : p_fields )
 		{
-			const std::string path		 = Util::Json::toString( field.path );
-			const size_t	  valueCount = Util::Json::resolve( p_document, field.path ).size();
+			const std::string path		 = VTX::IO::Json::toString( field.path );
+			const size_t	  valueCount = VTX::IO::Json::resolve( p_document, field.path ).size();
 
 			const std::optional<Core::Struct::E_VALUE_TYPE> type = Helper::Property::detectType( p_document, field.path );
 			if ( not type )

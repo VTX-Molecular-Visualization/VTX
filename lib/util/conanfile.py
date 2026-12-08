@@ -28,7 +28,6 @@ class VTXUtilRecipe(ConanFile):
         self.requires("exiv2/0.28.3")
         self.requires("catch2/3.16.1")
         self.requires("platformfolders/4.3.0")
-        self.requires("nlohmann_json/3.12.0", transitive_headers=True)
         
     def config_options(self):
         if self.settings.os == "Windows":

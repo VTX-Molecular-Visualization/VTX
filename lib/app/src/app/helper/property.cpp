@@ -10,9 +10,9 @@ namespace VTX::App::Helper::Property
 {
 	using Core::Struct::E_VALUE_TYPE;
 
-	std::optional<E_VALUE_TYPE> detectType( const Util::Json::Document & p_document, const Util::Json::FieldPath & p_path )
+	std::optional<E_VALUE_TYPE> detectType( const VTX::IO::Json::Document & p_document, const VTX::IO::Json::FieldPath & p_path )
 	{
-		const Util::Json::FieldAnalysis analysis = Util::Json::analyzeField( p_document, p_path );
+		const VTX::IO::Json::FieldAnalysis analysis = VTX::IO::Json::analyzeField( p_document, p_path );
 
 		if ( analysis.allIntegers )
 		{
@@ -30,23 +30,23 @@ namespace VTX::App::Helper::Property
 	}
 
 	Core::Struct::PropertyValues readValues(
-		const Util::Json::Document &  p_document,
-		const Util::Json::FieldPath & p_path,
-		const E_VALUE_TYPE			  p_type
+		const VTX::IO::Json::Document &	 p_document,
+		const VTX::IO::Json::FieldPath & p_path,
+		const E_VALUE_TYPE				 p_type
 	)
 	{
 		switch ( p_type )
 		{
-		case E_VALUE_TYPE::INT: return Util::Json::readField<int64_t>( p_document, p_path );
-		case E_VALUE_TYPE::DOUBLE: return Util::Json::readField<double>( p_document, p_path );
+		case E_VALUE_TYPE::INT: return VTX::IO::Json::readField<int64_t>( p_document, p_path );
+		case E_VALUE_TYPE::DOUBLE: return VTX::IO::Json::readField<double>( p_document, p_path );
 		case E_VALUE_TYPE::STRING:
-		default: return Util::Json::readField<std::string>( p_document, p_path );
+		default: return VTX::IO::Json::readField<std::string>( p_document, p_path );
 		}
 	}
 
 	std::vector<std::string> getNames(
-		const std::vector<Util::Json::FieldPath> & p_paths,
-		const std::vector<std::string> &		   p_requestedNames
+		const std::vector<VTX::IO::Json::FieldPath> & p_paths,
+		const std::vector<std::string> &			  p_requestedNames
 	)
 	{
 		std::vector<std::string> names( p_paths.size() );
@@ -72,7 +72,7 @@ namespace VTX::App::Helper::Property
 		{
 			if ( names[ i ].empty() )
 			{
-				const std::string key = Util::String::trim( Util::Json::getLastKey( p_paths[ i ] ) );
+				const std::string key = Util::String::trim( VTX::IO::Json::getLastKey( p_paths[ i ] ) );
 				assign( i, key.empty() ? "property" : key );
 			}
 		}

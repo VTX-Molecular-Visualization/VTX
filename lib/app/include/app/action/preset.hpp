@@ -14,6 +14,7 @@
 #include <exception>
 #include <filesystem>
 #include <io/file_format.hpp>
+#include <io/json.hpp>
 #include <optional>
 #include <renderer/color.hpp>
 #include <renderer/graphics_config.hpp>
@@ -24,7 +25,6 @@
 #include <util/event_hub.hpp>
 #include <util/exceptions.hpp>
 #include <util/filesystem.hpp>
-#include <util/json.hpp>
 #include <util/logger.hpp>
 #include <util/type_traits.hpp>
 #include <util/types.hpp>
@@ -188,7 +188,7 @@ namespace VTX::App::Action::Preset
 	namespace Detail
 	{
 		template<typename T>
-		T read( const Util::Json::Document & p_document )
+		T read( const VTX::IO::Json::Document & p_document )
 		{
 			const uint version = p_document.at( "version" ).get<uint>();
 			if ( version > Helper::Preset::VERSION<T> )
@@ -248,8 +248,8 @@ namespace VTX::App::Action::Preset
 		{
 			try
 			{
-				const Util::Json::Document document = Util::Json::read( p_path );
-				T						   data		= Detail::read<T>( document );
+				const VTX::IO::Json::Document document = VTX::IO::Json::read( p_path );
+				T							  data	   = Detail::read<T>( document );
 
 				const std::string name = document.at( "name" ).get<std::string>();
 				Detail::create<T>( name, std::move( data ), p_path, p_readOnly );
@@ -332,6 +332,6 @@ namespace VTX::App::Action::Preset
 
 	  private:
 		template<typename T>
-		void _import( Util::Json::Document & p_document, const FilePath & p_path, const FilePath & p_userDirectory );
+		void _import( VTX::IO::Json::Document & p_document, const FilePath & p_path, const FilePath & p_userDirectory );
 	};
 } // namespace VTX::App::Action::Preset

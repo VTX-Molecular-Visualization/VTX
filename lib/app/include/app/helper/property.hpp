@@ -4,11 +4,11 @@
 #include <compare>
 #include <core/struct/property.hpp>
 #include <core/struct/topology.hpp>
+#include <io/json.hpp>
 #include <map>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <util/json.hpp>
 #include <vector>
 
 namespace VTX::App::Helper::Property
@@ -27,14 +27,17 @@ namespace VTX::App::Helper::Property
 	/**
 	 * @brief Detects the type of property values.
 	 */
-	std::optional<Core::Struct::E_VALUE_TYPE> detectType( const Util::Json::Document &, const Util::Json::FieldPath & );
+	std::optional<Core::Struct::E_VALUE_TYPE> detectType(
+		const VTX::IO::Json::Document &,
+		const VTX::IO::Json::FieldPath &
+	);
 
 	/**
 	 * @brief Reads values from a JSON array and converts them to the specified type.
 	 */
 	Core::Struct::PropertyValues readValues(
-		const Util::Json::Document &,
-		const Util::Json::FieldPath &,
+		const VTX::IO::Json::Document &,
+		const VTX::IO::Json::FieldPath &,
 		Core::Struct::E_VALUE_TYPE
 	);
 
@@ -42,7 +45,7 @@ namespace VTX::App::Helper::Property
 	 * @brief Avoid collision of property names.
 	 */
 	std::vector<std::string> getNames(
-		const std::vector<Util::Json::FieldPath> &,
+		const std::vector<VTX::IO::Json::FieldPath> &,
 		const std::vector<std::string> & = {}
 	);
 
