@@ -53,7 +53,7 @@ namespace VTX::App::Pass
 		std::vector<Renderer::Desc::Handle> _systemRemoved;
 		std::vector<Entity>					_representationAdded;
 		std::vector<Renderer::Desc::Handle> _representationRemoved;
-		bool								_propertyConstructed = false;
+		std::vector<Entity>					_propertyAdded;
 
 		/**
 		 * @brief Compute renderer-ready data.
