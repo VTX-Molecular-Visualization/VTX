@@ -12,30 +12,6 @@
 
 namespace
 {
-	VTX::App::System::E_VISIBLE_STATE _getVisibleState(
-		const VTX::Util::Math::BitSet &		p_visibility,
-		const VTX::Core::Struct::IndexRange p_range
-	)
-	{
-		using namespace VTX::App::System;
-
-		return p_visibility.test( p_range )	 ? E_VISIBLE_STATE::VISIBLE
-			   : p_visibility.any( p_range ) ? E_VISIBLE_STATE::PARTIAL
-											 : E_VISIBLE_STATE::HIDDEN;
-	}
-
-	VTX::App::System::E_SELECTION_STATE _getSelectionState(
-		const VTX::Util::Math::BitSet &		p_selection,
-		const VTX::Core::Struct::IndexRange p_range
-	)
-	{
-		using namespace VTX::App::System;
-
-		return p_selection.test( p_range )	? E_SELECTION_STATE::FULL
-			   : p_selection.any( p_range ) ? E_SELECTION_STATE::PARTIAL
-											: E_SELECTION_STATE::NONE;
-	}
-
 	VTX::Index _getIndex( const VTX::App::Helper::System::SystemItemView & p_system )
 	{
 		if ( not p_system.index )
@@ -274,74 +250,34 @@ namespace VTX::App::Helper::System
 
 	App::System::E_VISIBLE_STATE getVisibleState( const SystemItemView & p_system )
 	{
-		using namespace Core::Struct;
 		using namespace App::System;
 
-		const Entity ent		= p_system.entity;
-		const auto & reg		= REG();
-		const auto & topology	= reg.get<Core::Struct::Topology>( ent );
-		const auto & visibility = reg.get<App::System::Visibility>( ent );
+		const auto &					   visibility = REG().get<App::System::Visibility>( p_system.entity );
+		const Core::Struct::IndexRangeList atoms	  = _getItemAtoms( p_system );
 
-		switch ( p_system.item )
+		if ( atoms.isEmpty() )
 		{
-		case E_SYSTEM_ITEM::SYSTEM: return _getVisibleState( visibility.atoms, topology.getAtomRange() );
-		case E_SYSTEM_ITEM::CATEGORY:
-		{
-			const IndexRangeList atoms = topology.getCategoryAtomRangeList( _getIndex( p_system ) );
-			if ( atoms.isEmpty() )
-			{
-				return E_VISIBLE_STATE::HIDDEN;
-			}
-			return visibility.atoms.test( atoms )  ? E_VISIBLE_STATE::VISIBLE
-				   : visibility.atoms.any( atoms ) ? E_VISIBLE_STATE::PARTIAL
-												   : E_VISIBLE_STATE::HIDDEN;
+			return E_VISIBLE_STATE::HIDDEN;
 		}
-		case E_SYSTEM_ITEM::CHAIN:
-			return _getVisibleState( visibility.atoms, topology.getChainAtomRange( _getIndex( p_system ) ) );
-		case E_SYSTEM_ITEM::RESIDUE:
-			return _getVisibleState( visibility.atoms, topology.getResidueAtomRange( _getIndex( p_system ) ) );
-		case E_SYSTEM_ITEM::ATOM:
-			return visibility.atoms.test( _getIndex( p_system ) ) ? E_VISIBLE_STATE::VISIBLE : E_VISIBLE_STATE::HIDDEN;
-		default: break;
-		}
-
-		return E_VISIBLE_STATE::HIDDEN;
+		return visibility.atoms.test( atoms )  ? E_VISIBLE_STATE::VISIBLE
+			   : visibility.atoms.any( atoms ) ? E_VISIBLE_STATE::PARTIAL
+											   : E_VISIBLE_STATE::HIDDEN;
 	}
 
 	App::System::E_SELECTION_STATE getSelectionState( const SystemItemView & p_system )
 	{
-		using namespace Core::Struct;
 		using namespace App::System;
 
-		const Entity ent	   = p_system.entity;
-		const auto & reg	   = REG();
-		const auto & topology  = reg.get<Core::Struct::Topology>( ent );
-		const auto & selection = reg.get<App::System::Selection>( ent );
+		const auto &					   selection = REG().get<App::System::Selection>( p_system.entity );
+		const Core::Struct::IndexRangeList atoms	 = _getItemAtoms( p_system );
 
-		switch ( p_system.item )
+		if ( atoms.isEmpty() )
 		{
-		case E_SYSTEM_ITEM::SYSTEM: return _getSelectionState( selection.atoms, topology.getAtomRange() );
-		case E_SYSTEM_ITEM::CATEGORY:
-		{
-			const IndexRangeList atoms = topology.getCategoryAtomRangeList( _getIndex( p_system ) );
-			if ( atoms.isEmpty() )
-			{
-				return E_SELECTION_STATE::NONE;
-			}
-			return selection.atoms.test( atoms )  ? E_SELECTION_STATE::FULL
-				   : selection.atoms.any( atoms ) ? E_SELECTION_STATE::PARTIAL
-												  : E_SELECTION_STATE::NONE;
+			return E_SELECTION_STATE::NONE;
 		}
-		case E_SYSTEM_ITEM::CHAIN:
-			return _getSelectionState( selection.atoms, topology.getChainAtomRange( _getIndex( p_system ) ) );
-		case E_SYSTEM_ITEM::RESIDUE:
-			return _getSelectionState( selection.atoms, topology.getResidueAtomRange( _getIndex( p_system ) ) );
-		case E_SYSTEM_ITEM::ATOM:
-			return selection.atoms.test( _getIndex( p_system ) ) ? E_SELECTION_STATE::FULL : E_SELECTION_STATE::NONE;
-		default: break;
-		}
-
-		return E_SELECTION_STATE::NONE;
+		return selection.atoms.test( atoms )  ? E_SELECTION_STATE::FULL
+			   : selection.atoms.any( atoms ) ? E_SELECTION_STATE::PARTIAL
+											  : E_SELECTION_STATE::NONE;
 	}
 
 	std::optional<Renderer::E_COLOR_SCHEME> getColorScheme( const SystemItemView & p_system )
