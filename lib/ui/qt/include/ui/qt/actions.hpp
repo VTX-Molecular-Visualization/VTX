@@ -359,31 +359,32 @@ namespace VTX::UI::QT
 
 		namespace Selection
 		{
-			inline constexpr std::string_view LOCK					  = "selection.lock";
-			inline constexpr std::string_view SAVE					  = "selection.save";
-			inline constexpr std::string_view CLEAR					  = "selection.clear";
-			inline constexpr std::string_view SELECT_ALL			  = "selection.selectAll";
-			inline constexpr std::string_view INVERT				  = "selection.invert";
-			inline constexpr std::string_view EXTEND				  = "selection.extend";
-			inline constexpr std::string_view EXTEND_TO_RESIDUE		  = "selection.extendToResidue";
-			inline constexpr std::string_view SET_GRANULARITY_SYSTEM  = "selection.setGranularitySystem";
-			inline constexpr std::string_view SET_GRANULARITY_CHAIN	  = "selection.setGranularityChain";
-			inline constexpr std::string_view SET_GRANULARITY_RESIDUE = "selection.setGranularityResidue";
-			inline constexpr std::string_view SET_GRANULARITY_ATOM	  = "selection.setGranularityAtom";
-			inline constexpr std::string_view SHOW					  = "selection.show";
-			inline constexpr std::string_view HIDE					  = "selection.hide";
-			inline constexpr std::string_view SOLO					  = "selection.solo";
-			inline constexpr std::string_view SET_COLOR_SCHEME		  = "selection.setColorScheme";
-			inline constexpr std::string_view SET_REPRESENTATION	  = "selection.setRepresentation";
-			inline constexpr std::string_view DELETE				  = "selection.delete";
-			inline constexpr std::string_view PARAM_COLOR_SCHEME	  = "colorScheme";
-			inline constexpr std::string_view PARAM_COLOR_INDEX		  = "colorIndex";
-			inline constexpr std::string_view PARAM_PROPERTY		  = "property";
-			inline constexpr std::string_view PARAM_PROPERTY_SCOPE	  = "propertyScope";
-			inline constexpr std::string_view PARAM_GRADIENT		  = "gradient";
-			inline constexpr std::string_view PARAM_GRADIENT_SCALE	  = "gradientScale";
-			inline constexpr std::string_view PARAM_REPRESENTATION	  = "representation";
-			inline constexpr std::string_view PARAM_DISTANCE		  = "distance";
+			inline constexpr std::string_view LOCK					   = "selection.lock";
+			inline constexpr std::string_view SAVE					   = "selection.save";
+			inline constexpr std::string_view CLEAR					   = "selection.clear";
+			inline constexpr std::string_view SELECT_ALL			   = "selection.selectAll";
+			inline constexpr std::string_view INVERT				   = "selection.invert";
+			inline constexpr std::string_view EXTEND				   = "selection.extend";
+			inline constexpr std::string_view EXTEND_TO_RESIDUE		   = "selection.extendToResidue";
+			inline constexpr std::string_view SET_GRANULARITY_SYSTEM   = "selection.setGranularitySystem";
+			inline constexpr std::string_view SET_GRANULARITY_CHAIN	   = "selection.setGranularityChain";
+			inline constexpr std::string_view SET_GRANULARITY_RESIDUE  = "selection.setGranularityResidue";
+			inline constexpr std::string_view SET_GRANULARITY_ATOM	   = "selection.setGranularityAtom";
+			inline constexpr std::string_view SET_GRANULARITY_MOLECULE = "selection.setGranularityMolecule";
+			inline constexpr std::string_view SHOW					   = "selection.show";
+			inline constexpr std::string_view HIDE					   = "selection.hide";
+			inline constexpr std::string_view SOLO					   = "selection.solo";
+			inline constexpr std::string_view SET_COLOR_SCHEME		   = "selection.setColorScheme";
+			inline constexpr std::string_view SET_REPRESENTATION	   = "selection.setRepresentation";
+			inline constexpr std::string_view DELETE				   = "selection.delete";
+			inline constexpr std::string_view PARAM_COLOR_SCHEME	   = "colorScheme";
+			inline constexpr std::string_view PARAM_COLOR_INDEX		   = "colorIndex";
+			inline constexpr std::string_view PARAM_PROPERTY		   = "property";
+			inline constexpr std::string_view PARAM_PROPERTY_SCOPE	   = "propertyScope";
+			inline constexpr std::string_view PARAM_GRADIENT		   = "gradient";
+			inline constexpr std::string_view PARAM_GRADIENT_SCALE	   = "gradientScale";
+			inline constexpr std::string_view PARAM_REPRESENTATION	   = "representation";
+			inline constexpr std::string_view PARAM_DISTANCE		   = "distance";
 
 			inline App::UI::DescAction lockAction()
 			{
@@ -493,6 +494,17 @@ namespace VTX::UI::QT
 				action.name	 = "Atom";
 				action.tip	 = "Set selection granularity to atom";
 				action.icon	 = Style::Icons::ATOM;
+				action.group = "SelectionGranularity";
+				return action;
+			}
+
+			inline App::UI::DescAction setGranularityMoleculeAction()
+			{
+				App::UI::DescAction action;
+				action.key	 = SET_GRANULARITY_MOLECULE;
+				action.name	 = "Molecule";
+				action.tip	 = "Set selection granularity to molecule";
+				action.icon	 = Style::Icons::CHAIN;
 				action.group = "SelectionGranularity";
 				return action;
 			}

@@ -309,6 +309,17 @@ namespace VTX::UI::QT::Action
 			)
 		);
 		p_registry.registerAction(
+			Selection::setGranularityMoleculeAction(),
+			handler(
+				[]()
+				{
+					const int granularity = toUnderlying( App::Action::Selection::E_GRANULARITY::MOLECULE );
+					SETTINGS().setValue( SETTING_KEY_GRANULARITY, granularity );
+					App::HUB().trigger<Events::SelectionGranularityChanged>( granularity );
+				}
+			)
+		);
+		p_registry.registerAction(
 			Selection::showAction(),
 			handler( []() { App::ACTION().execute<App::Action::Visibility::SetVisibleSelected>( true ); } )
 		);

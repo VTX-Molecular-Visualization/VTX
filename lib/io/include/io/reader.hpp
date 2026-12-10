@@ -2,6 +2,7 @@
 
 #include "io/constants.hpp"
 #include "io/metadata.hpp"
+#include <core/struct/molecule.hpp>
 #include <core/struct/trajectory.hpp>
 #include <memory>
 #include <string>
@@ -39,13 +40,19 @@ namespace VTX::IO
 		/**
 		 * @brief Read topology and metadata.
 		 */
-		void get( const VTX::Core::ChemDB::Category::Dictionary &, VTX::Core::Struct::Topology &, Metadata & );
+		void get(
+			const VTX::Core::ChemDB::Category::Dictionary &,
+			VTX::Core::Struct::Topology &,
+			Metadata &,
+			VTX::Core::Struct::Molecules &
+		);
 		void get(
 			const VTX::Core::ChemDB::Category::Dictionary &,
 			VTX::Core::Struct::Topology &,
 			Metadata &,
 			VTX::Util::Math::AABB &,
-			VTX::Util::Math::Grid<Index> &
+			VTX::Util::Math::Grid<Index> &,
+			VTX::Core::Struct::Molecules &
 		);
 
 		/**
@@ -72,7 +79,9 @@ namespace VTX::IO
 		struct Impl;
 
 		struct Del
-		{ void operator()( Impl * ) noexcept; };
+		{
+			void operator()( Impl * ) noexcept;
+		};
 
 		std::unique_ptr<Impl, Del> _impl = nullptr;
 	};

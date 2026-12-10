@@ -7,6 +7,7 @@
 #include "app/helper/trajectory.hpp"
 #include "app/services.hpp"
 #include "app/system/color.hpp"
+#include "app/system/molecule.hpp"
 #include "app/system/representation.hpp"
 #include "app/system/selection.hpp"
 #include "app/system/uid.hpp"
@@ -47,6 +48,7 @@ namespace VTX::App::Extractor
 			std::optional<std::string>							   buffer;
 			std::optional<IO::SystemReader>						   reader;
 			Core::Struct::Topology								   topology;
+			Core::Struct::Molecules								   molecule;
 			IO::Metadata										   metadata;
 			Util::Math::AABB									   aabb;
 			Util::Math::Grid<Index>								   atomGrid;
@@ -64,12 +66,16 @@ namespace VTX::App::Extractor
 		 * @brief Event triggered with the end of the deliver free function.
 		 */
 		struct EntityDelivered
-		{ Entity entity; };
+		{
+			Entity entity;
+		};
 
 	} // namespace
 
 	struct System::Data
-	{ Pending data; };
+	{
+		Pending data;
+	};
 
 	System::System( FilePath p_path, IO::READER_OPTION p_options, const TrajectoryBufferSettings p_bufferSettings ) :
 		_attributesPtr( std::make_shared<Data>() )
@@ -134,7 +140,8 @@ namespace VTX::App::Extractor
 				pendingData.topology,
 				pendingData.metadata,
 				pendingData.aabb,
-				pendingData.atomGrid
+				pendingData.atomGrid,
+				pendingData.molecule
 			);
 		}
 		else if ( pendingData.entity )
@@ -202,6 +209,8 @@ namespace VTX::App::Extractor
 			return 0;
 		}
 
+		// App::System::parseMolecules( pendingData.topology, pendingData.molecule );
+
 		THREAD().synchronize( [ &pendingData ]() { deliver( pendingData ); } );
 		return 0;
 	}
@@ -237,6 +246,7 @@ namespace VTX::App::Extractor
 			auto & data		= reg.emplace<Core::Struct::Topology>( p_entity, std::move( p_data.topology ) );
 			reg.emplace<IO::Metadata>( p_entity, std::move( p_data.metadata ) );
 			reg.emplace<Util::Math::Transform>( p_entity );
+			reg.emplace<Core::Struct::Molecules>( p_entity, std::move( p_data.molecule ) );
 			auto & aabb = reg.emplace<Util::Math::AABB>( p_entity, p_data.aabb );
 			reg.emplace<Util::Math::Grid<Index>>( p_entity, std::move( p_data.atomGrid ) );
 			auto & uid = reg.emplace<App::System::UID>( p_entity );

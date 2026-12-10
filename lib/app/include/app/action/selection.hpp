@@ -43,7 +43,9 @@ namespace VTX::App::Action::Selection
 	};
 
 	struct SelectAll
-	{ void execute(); };
+	{
+		void execute();
+	};
 
 	/**
 	 * @brief Clear selection.
@@ -76,32 +78,50 @@ namespace VTX::App::Action::Selection
 		ATOM,
 		RESIDUE,
 		CHAIN,
-		SYSTEM
+		SYSTEM,
+		MOLECULE
 	};
 
 	/**
 	 * @brief Pick item at mouse position.
 	 */
 	struct Pick
-	{ void execute( const Vec2i &, E_GRANULARITY = E_GRANULARITY::RESIDUE, bool = false ); };
+	{
+		void execute( const Vec2i &, E_GRANULARITY = E_GRANULARITY::RESIDUE, bool = false );
+	};
 
 	/**
 	 * @brief Select whole residues from selected atoms.
 	 * Only visible atoms are added.
 	 */
 	struct ExtendSelectionToResidue
-	{ void execute(); };
+	{
+		void execute();
+	};
+
+	/**
+	 * @brief Select whole molecules from selected atoms.
+	 * Only visible atoms are added.
+	 */
+	struct ExtendSelectionToMolecule
+	{
+		void execute(); // TODO
+	};
 
 	/**
 	 * @brief Invert current selection.
 	 */
 	struct InvertSelection
-	{ void execute(); };
+	{
+		void execute();
+	};
 
 	/**
 	 * @brief Extend current selection to given distance (angstrom).
 	 * Only visible atoms are added.
 	 */
 	struct ExtendSelection
-	{ void execute( float p_distance ); };
+	{
+		void execute( float p_distance );
+	};
 } // namespace VTX::App::Action::Selection

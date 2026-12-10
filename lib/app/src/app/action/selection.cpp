@@ -11,6 +11,7 @@
 #include "util/math/transform.hpp"
 #include <cassert>
 #include <cmath>
+#include <core/struct/molecule.hpp>
 #include <optional>
 #include <renderer/renderer.hpp>
 #include <util/action_manager.hpp>
@@ -192,6 +193,25 @@ namespace VTX::App::Action::Selection
 				break;
 			}
 			case E_GRANULARITY::SYSTEM: item = Core::Struct::E_SYSTEM_ITEM::SYSTEM; break;
+			case E_GRANULARITY::MOLECULE:
+			{
+				item				   = Core::Struct::E_SYSTEM_ITEM::ATOM;
+				const auto & molecules = REG().get<Core::Struct::Molecules>( firstEnt );
+				if ( molecules.noBonds )
+				{
+					toSelect.addRange( firstAtomIndex );
+					break;
+				}
+				for ( const auto & it_molecule : molecules.molecules )
+				{
+					if ( it_molecule.contains( firstAtomIndex ) )
+					{
+						toSelect = it_molecule;
+						break;
+					}
+				}
+				break;
+			}
 
 			default: assert( false ); return;
 			}
@@ -231,6 +251,7 @@ namespace VTX::App::Action::Selection
 				toSelect.addRange( system.getResidueChainIndex( residueIndex ) );
 				break;
 			case E_GRANULARITY::SYSTEM: item = Core::Struct::E_SYSTEM_ITEM::SYSTEM; break;
+			case E_GRANULARITY::MOLECULE: item = Core::Struct::E_SYSTEM_ITEM::ATOM; break;
 
 			default: assert( false ); return;
 			}
@@ -408,9 +429,9 @@ namespace VTX::App::Action::Selection
 					for ( size_t k = 0; k < systems.size(); ++k )
 					{
 						SystemData & testingSystem = systems[ k ];
-						const Vec3f	 q1			   = &testingSystem == &testedSystem
-														 ? testedSystem.positions[ i ]
-														 : transformPoint( toTestingLocal[ k ], testedSystem.positions[ i ] );
+						const Vec3f	 q1 = &testingSystem == &testedSystem
+											  ? testedSystem.positions[ i ]
+											  : transformPoint( toTestingLocal[ k ], testedSystem.positions[ i ] );
 						// atom i voxel
 						const Util::Math::Grid<Index>::CellPosition cell = testingSystem.grid.gridPosition( q1 );
 						// neighbor voxels loop
@@ -485,9 +506,9 @@ namespace VTX::App::Action::Selection
 					for ( size_t k = 0; k < systems.size(); ++k )
 					{
 						SystemData & testedSystem = systems[ k ];
-						const Vec3f	 q1			  = &testedSystem == &testingSystem
-														? testingSystem.positions[ i ]
-														: transformPoint( toTestedLocal[ k ], testingSystem.positions[ i ] );
+						const Vec3f	 q1 = &testedSystem == &testingSystem
+											  ? testingSystem.positions[ i ]
+											  : transformPoint( toTestedLocal[ k ], testingSystem.positions[ i ] );
 						// atom i voxel
 						const Util::Math::Grid<Index>::CellPosition cell = testedSystem.grid.gridPosition( q1 );
 						// neighbor voxels loop

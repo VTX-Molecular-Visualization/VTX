@@ -1,0 +1,63 @@
+#include <app/system/molecule.hpp>
+#include <ranges>
+#include <unordered_set>
+
+namespace VTX::App::System
+{
+	void parseMolecules( const Core::Struct::Topology & p_topology, Core::Struct::Molecules & p_molecule )
+	{
+		p_molecule.molecules.clear();
+		p_molecule.noBonds = true;
+		if ( p_topology.bondPairAtomIndexes.size() == 0 )
+		{
+			return;
+		}
+
+		for ( size_t it_bondIdx = 0; it_bondIdx < p_topology.bondPairAtomIndexes.size() - 1; it_bondIdx += 2 )
+		{
+			const Index &firstAtom = p_topology.bondPairAtomIndexes[ it_bondIdx ],
+						secondAtom = p_topology.bondPairAtomIndexes[ it_bondIdx + 1 ];
+
+			bool mustCreateNewMolecule = true;
+			for ( auto & it_molecule : p_molecule.molecules )
+			{
+				bool containsFirstAtom	= it_molecule.contains( firstAtom );
+				bool containsSecondAtom = it_molecule.contains( secondAtom );
+				if ( containsFirstAtom and containsSecondAtom )
+				{
+					mustCreateNewMolecule = false;
+					break;
+				}
+				else if ( containsFirstAtom )
+				{
+					it_molecule.addValue( secondAtom );
+					mustCreateNewMolecule = false;
+					break;
+				}
+				else if ( containsSecondAtom )
+				{
+					it_molecule.addValue( firstAtom );
+					mustCreateNewMolecule = false;
+					break;
+				}
+			}
+
+			if ( mustCreateNewMolecule ) // No molecule contains current bond. Ne need to create a new molecule
+			{
+				// We use emplace_front because although not garanteed, bonds from the same molecule are likely to be
+				// consecutive. By inserting it up front, we reduce the likelyhood of iterating over all molecules to
+				// find common atom.
+				p_molecule.molecules.emplace_front(
+					Core::Struct::IndexRangeList { std::initializer_list<Index> { firstAtom, secondAtom } }
+				);
+			}
+		}
+		if ( p_molecule.molecules.size() > 0
+			 and std::ranges::any_of(
+				 p_molecule.molecules, []( const Core::Struct::IndexRangeList & mol ) { return mol.size() > 1; }
+			 ) )
+		{
+			p_molecule.noBonds = false;
+		}
+	}
+} // namespace VTX::App::System
