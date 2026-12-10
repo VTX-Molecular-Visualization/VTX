@@ -209,8 +209,6 @@ namespace VTX::App::Extractor
 			return 0;
 		}
 
-		// App::System::parseMolecules( pendingData.topology, pendingData.molecule );
-
 		THREAD().synchronize( [ &pendingData ]() { deliver( pendingData ); } );
 		return 0;
 	}

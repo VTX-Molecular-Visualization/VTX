@@ -792,6 +792,37 @@ namespace VTX::IO
 				_fillBond( validBondIndexes[ bondIdx ], bondIdx, p_topology, p_molecule, p_oldAtomToNewAtom );
 			}
 
+			std::list<IndexRangeList> & mergedMolecules = p_molecule.molecules;
+			if ( mergedMolecules.size() > 1 )
+			{
+				for ( size_t it_sweepNum = 0; it_sweepNum < mergedMolecules.size() - 1; )
+				{
+					IndexRangeList & currentMolecule   = mergedMolecules.back();
+					IndexRangeList & referenceMolecule = *std::next( mergedMolecules.begin(), it_sweepNum );
+					bool			 mergeMolecules	   = false;
+					for ( auto it_currentMoleculeRange = currentMolecule.rangeBegin();
+						  it_currentMoleculeRange != currentMolecule.rangeEnd();
+						  it_currentMoleculeRange++ )
+					{
+						if ( referenceMolecule.intersects( *it_currentMoleculeRange ) )
+						{
+							mergeMolecules = true;
+							break;
+						}
+					}
+					if ( mergeMolecules )
+					{
+						referenceMolecule.mergeInPlace( currentMolecule );
+						mergedMolecules.pop_back();
+						it_sweepNum = 0;
+					}
+					else
+					{
+						it_sweepNum++;
+					}
+				}
+			}
+
 			if ( p_molecule.molecules.size() > 0
 				 and std::ranges::any_of(
 					 p_molecule.molecules, []( const Core::Struct::IndexRangeList & mol ) { return mol.size() > 1; }
@@ -863,9 +894,9 @@ namespace VTX::IO
 
 			if ( mustCreateNewMolecule ) // No molecule contains current bond. Ne need to create a new molecule
 			{
-				// We use emplace_front because although not garanteed, bonds from the same molecule are likely to be
-				// consecutive. By inserting it up front, we reduce the likelyhood of iterating over all molecules to
-				// find common atom.
+				// We use emplace_front because although not garanteed, bonds from the same molecule are likely to
+				// be consecutive. By inserting it up front, we reduce the likelyhood of iterating over all
+				// molecules to find common atom.
 				p_molecule.molecules.emplace_front(
 					Core::Struct::IndexRangeList { std::initializer_list<Index> { firstAtom, secondAtom } }
 				);
