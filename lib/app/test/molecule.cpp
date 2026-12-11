@@ -92,12 +92,32 @@ TEST_CASE( "VTX_APP - Molecule parsing - 1AGA", "[molecule][1aga]" )
 	CHECK( results.noBonds );
 }
 
-TEST_CASE( "VTX_APP - Molecule parsing - 2qwo", "[molecule][2qwo]" )
+TEST_CASE( "VTX_APP - Molecule parsing - 2qwo", "[molecule][2qwo][pdb]" )
 {
+	// This one may be subject to controversy in the future as the bonding pattern with the dative bonds is not carried
+	// the same way in other file formats. Opening the PDB file and the bcif default download file format yield
+	// different results in terms of what is considered to be molecules.
 	TestMoleculeResults results;
+
 	testMolecule(
 		TestMoleculeArgs {
-			.fileName = "2qwo.pdb", .expectedAtomCount = 3793, .expectedMoleculeCount = 7, .expectedNoBonds = false },
+			.fileName = "2qwo.pdb", .expectedAtomCount = 3793, .expectedMoleculeCount = 4, .expectedNoBonds = false },
+		results
+	);
+	CHECK( results.atomCount );
+	CHECK( results.moleculeCount );
+	CHECK( results.noBonds );
+}
+
+TEST_CASE( "VTX_APP - Molecule parsing - 2qwo", "[molecule][2qwo][bcif]" )
+{
+	TestMoleculeResults results;
+
+	testMolecule(
+		TestMoleculeArgs { .fileName			  = "2qwo.bcif.gz",
+						   .expectedAtomCount	  = 3793,
+						   .expectedMoleculeCount = 6,
+						   .expectedNoBonds		  = false },
 		results
 	);
 	CHECK( results.atomCount );

@@ -1,11 +1,50 @@
 #include <app/system/molecule.hpp>
+#include <core/struct/topology.hpp>
 #include <ranges>
 #include <unordered_set>
 
 namespace VTX::App::System
 {
+	namespace
+	{
+		/**
+		 * @brief Look into each molecule for common atoms. Merge molecules that share at least one.
+		 * @param p_molecule
+		 */
+		void mergeMolecules( Core::Struct::Molecules & p_molecule )
+		{
+			using namespace VTX::Core::Struct;
+			std::list<IndexRangeList> & mergedMolecules = p_molecule.molecules;
+			if ( mergedMolecules.size() > 1 )
+			{
+				for ( size_t it_refMoleculeIdx = 0; it_refMoleculeIdx < mergedMolecules.size() - 1;
+					  it_refMoleculeIdx++ )
+				{
+					IndexRangeList & referenceMolecule = *std::next( mergedMolecules.begin(), it_refMoleculeIdx );
+
+					for ( size_t it_comparedMoleculeIdx = it_refMoleculeIdx + 1;
+						  it_comparedMoleculeIdx < mergedMolecules.size();
+						  it_comparedMoleculeIdx++ )
+					{
+						IndexRangeList & currentMolecule
+							= *std::next( mergedMolecules.begin(), it_comparedMoleculeIdx );
+
+						if ( currentMolecule.intersects( referenceMolecule ) )
+						{
+							referenceMolecule.mergeInPlace( currentMolecule );
+							mergedMolecules.remove( currentMolecule );
+							it_comparedMoleculeIdx--;
+						}
+					}
+				}
+			}
+		}
+	} // namespace
+
 	void parseMolecules( const Core::Struct::Topology & p_topology, Core::Struct::Molecules & p_molecule )
 	{
+		using namespace VTX::Core::Struct;
+
 		p_molecule.molecules.clear();
 		p_molecule.noBonds = true;
 		if ( p_topology.bondPairAtomIndexes.size() == 0 )
@@ -30,13 +69,13 @@ namespace VTX::App::System
 				}
 				else if ( containsFirstAtom )
 				{
-					it_molecule.addValue( secondAtom );
+					it_molecule.addRange( secondAtom );
 					mustCreateNewMolecule = false;
 					break;
 				}
 				else if ( containsSecondAtom )
 				{
-					it_molecule.addValue( firstAtom );
+					it_molecule.addRange( firstAtom );
 					mustCreateNewMolecule = false;
 					break;
 				}
@@ -44,14 +83,18 @@ namespace VTX::App::System
 
 			if ( mustCreateNewMolecule ) // No molecule contains current bond. Ne need to create a new molecule
 			{
-				// We use emplace_front because although not garanteed, bonds from the same molecule are likely to be
-				// consecutive. By inserting it up front, we reduce the likelyhood of iterating over all molecules to
-				// find common atom.
+				// We use emplace_front because although not garanteed, bonds from the same molecule are likely to
+				// be consecutive. By inserting it up front, we reduce the likelyhood of iterating over all
+				// molecules to find common atom.
 				p_molecule.molecules.emplace_front(
-					Core::Struct::IndexRangeList { std::initializer_list<Index> { firstAtom, secondAtom } }
+					IndexRangeList { std::initializer_list<Index> { firstAtom, secondAtom } }
 				);
 			}
 		}
+		mergeMolecules( p_molecule );
+
+		p_molecule.molecules.sort( []( const IndexRangeList & p_l, const IndexRangeList & p_r )
+								   { return p_l.size() > p_r.size(); } );
 		if ( p_molecule.molecules.size() > 0
 			 and std::ranges::any_of(
 				 p_molecule.molecules, []( const Core::Struct::IndexRangeList & mol ) { return mol.size() > 1; }

@@ -209,6 +209,16 @@ namespace VTX::App::Extractor
 			return 0;
 		}
 
+		// At first it was implemented while reading, in the IO module. But the problem is that bonds could be
+		// recomputed and it would spread code specific to molecules all over the place. After some trial, the results
+		// were not satisfying so a all-contained do-it-all free function is the implementation that was kept.
+		App::System::parseMolecules( pendingData.topology, pendingData.molecule );
+
+		if ( p_stopToken.stop_requested() )
+		{
+			return 0;
+		}
+
 		THREAD().synchronize( [ &pendingData ]() { deliver( pendingData ); } );
 		return 0;
 	}

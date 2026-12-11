@@ -792,50 +792,6 @@ namespace VTX::IO
 				_fillBond( validBondIndexes[ bondIdx ], bondIdx, p_topology, p_molecule, p_oldAtomToNewAtom );
 			}
 
-			std::list<IndexRangeList> & mergedMolecules = p_molecule.molecules;
-			if ( mergedMolecules.size() > 1 )
-			{
-				for ( size_t it_sweepNum = 0; it_sweepNum < mergedMolecules.size() - 1; )
-				{
-					IndexRangeList & currentMolecule   = mergedMolecules.back();
-					IndexRangeList & referenceMolecule = *std::next( mergedMolecules.begin(), it_sweepNum );
-					bool			 mergeMolecules	   = false;
-					for ( auto it_currentMoleculeRange = currentMolecule.rangeBegin();
-						  it_currentMoleculeRange != currentMolecule.rangeEnd();
-						  it_currentMoleculeRange++ )
-					{
-						if ( referenceMolecule.intersects( *it_currentMoleculeRange ) )
-						{
-							mergeMolecules = true;
-							break;
-						}
-					}
-					if ( mergeMolecules )
-					{
-						referenceMolecule.mergeInPlace( currentMolecule );
-						mergedMolecules.pop_back();
-						it_sweepNum = 0;
-					}
-					else
-					{
-						it_sweepNum++;
-					}
-				}
-			}
-			p_molecule.molecules.sort( []( const IndexRangeList & p_l, const IndexRangeList & p_r )
-									   { return p_l.size() > p_r.size(); } );
-			// std::ranges::sort(
-			//	p_molecule.molecules,
-			//	[]( const IndexRangeList & p_l, const IndexRangeList & p_r ) { return p_l.size() > p_r.size(); }
-			//);
-			if ( p_molecule.molecules.size() > 0
-				 and std::ranges::any_of(
-					 p_molecule.molecules, []( const Core::Struct::IndexRangeList & mol ) { return mol.size() > 1; }
-				 ) )
-			{
-				p_molecule.noBonds = false;
-			}
-
 			assert( p_topology.getBondCount() == static_cast<Index>( validBondIndexes.size() ) );
 		}
 
@@ -872,40 +828,6 @@ namespace VTX::IO
 			p_topology.bondPairAtomIndexes[ static_cast<size_t>( p_targetBondIndex ) * 2 ]	   = firstAtom;
 			p_topology.bondPairAtomIndexes[ static_cast<size_t>( p_targetBondIndex ) * 2 + 1 ] = secondAtom;
 			p_topology.bondOrders[ p_targetBondIndex ]										   = bondOrder;
-
-			bool mustCreateNewMolecule = true;
-			for ( auto & it_molecule : p_molecule.molecules )
-			{
-				bool containsFirstAtom	= it_molecule.contains( firstAtom );
-				bool containsSecondAtom = it_molecule.contains( secondAtom );
-				if ( containsFirstAtom and containsSecondAtom )
-				{
-					mustCreateNewMolecule = false;
-					break;
-				}
-				else if ( containsFirstAtom )
-				{
-					it_molecule.addRange( secondAtom );
-					mustCreateNewMolecule = false;
-					break;
-				}
-				else if ( containsSecondAtom )
-				{
-					it_molecule.addRange( firstAtom );
-					mustCreateNewMolecule = false;
-					break;
-				}
-			}
-
-			if ( mustCreateNewMolecule ) // No molecule contains current bond. Ne need to create a new molecule
-			{
-				// We use emplace_front because although not garanteed, bonds from the same molecule are likely to
-				// be consecutive. By inserting it up front, we reduce the likelyhood of iterating over all
-				// molecules to find common atom.
-				p_molecule.molecules.emplace_front(
-					Core::Struct::IndexRangeList { std::initializer_list<Index> { firstAtom, secondAtom } }
-				);
-			}
 		}
 
 		void _recomputeMissingData(
