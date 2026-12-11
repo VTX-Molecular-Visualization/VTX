@@ -88,8 +88,8 @@ namespace VTX::Util::Math
 
 			RangeType r	 = p_r;
 			auto	  it = std::partition_point(
-				 _ranges.begin(), _ranges.end(), [ &r ]( const RangeType & p_range ) { return p_range.last < r.first; }
-			 );
+				_ranges.begin(), _ranges.end(), [ &r ]( const RangeType & p_range ) { return p_range.last < r.first; }
+			);
 
 			while ( it != _ranges.end() && not( it->getFirst() > r.last || it->getLast() < r.first ) )
 			{
@@ -228,6 +228,21 @@ namespace VTX::Util::Math
 			for ( const auto & r : _ranges )
 			{
 				if ( r.intersects( p_other ) )
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/**
+		 * @brief Check if a rangeList intersects.
+		 */
+		constexpr bool intersects( const RangeList<T> & p_other ) const noexcept
+		{
+			for ( auto r = p_other.rangeBegin(); r != p_other.rangeEnd(); ++r )
+			{
+				if ( intersects( *r ) )
 				{
 					return true;
 				}
@@ -476,9 +491,7 @@ namespace VTX::Util::Math
 		 * @brief Returns the size in bytes taken by this instance. Heap size and stack size are summed up.
 		 */
 		constexpr size_t currentSize() const noexcept
-		{
-			return sizeof( RangeList<T> ) + Memory::dynamicMemoryUsage( _ranges );
-		}
+		{ return sizeof( RangeList<T> ) + Memory::dynamicMemoryUsage( _ranges ); }
 
 		/**
 		 * @brief To vector of values.
