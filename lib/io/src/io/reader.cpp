@@ -822,7 +822,12 @@ namespace VTX::IO
 					}
 				}
 			}
-
+			p_molecule.molecules.sort( []( const IndexRangeList & p_l, const IndexRangeList & p_r )
+									   { return p_l.size() > p_r.size(); } );
+			// std::ranges::sort(
+			//	p_molecule.molecules,
+			//	[]( const IndexRangeList & p_l, const IndexRangeList & p_r ) { return p_l.size() > p_r.size(); }
+			//);
 			if ( p_molecule.molecules.size() > 0
 				 and std::ranges::any_of(
 					 p_molecule.molecules, []( const Core::Struct::IndexRangeList & mol ) { return mol.size() > 1; }

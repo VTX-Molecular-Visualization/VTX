@@ -33,10 +33,12 @@ namespace VTX::UI::QT::Style::Icons
 	constexpr Codepoint INFO				  = 0xe88e;	 // INFO
 	constexpr Codepoint LOCK				  = 0xe897;	 // LOCK
 	constexpr Codepoint NEW					  = 0xf710;	 // NEW_WINDOW
+	constexpr Codepoint NEXT				  = 0xe5cc;	 // CHEVRON_RIGHT
 	constexpr Codepoint OPEN				  = 0xe2c8;	 // FOLDER_OPEN
 	constexpr Codepoint OPTIONS				  = 0xe8b8;	 // SETTINGS
 	constexpr Codepoint PAUSE				  = 0xe034;	 // PAUSE
 	constexpr Codepoint PLAY				  = 0xe037;	 // PLAY_ARROW
+	constexpr Codepoint PREVIOUS			  = 0xe5cb;	 // CHEVRON_LEFT
 	constexpr Codepoint PYTHON				  = 0xfff8e; // TERMINAL2
 	constexpr Codepoint QUIT				  = 0xe879;	 // EXIT_TO_APP
 	constexpr Codepoint REPRESENTATION		  = 0xe429;	 // TUNE
