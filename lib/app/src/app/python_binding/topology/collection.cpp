@@ -158,5 +158,11 @@ namespace VTX::App::PythonBinding::Topology
 			"Collection of categories. Supports len, iteration, indexing and slicing.",
 			SystemItem::CATEGORY
 		);
+		bindCollection<Molecule>(
+			p_module,
+			"MoleculeCollection",
+			"Collection of molecules. Supports len, iteration, indexing and slicing.",
+			SystemItem::MOLECULE
+		);
 	}
 } // namespace VTX::App::PythonBinding::Topology

@@ -25,13 +25,28 @@ namespace VTX::App::PythonBinding::Topology
 		return { entity, toUnderlying( topology.getResidueCategory( topology.getAtomResidueIndex( index ) ) ) };
 	}
 
+	Molecule Atom::getMolecule() const
+	{
+		const Core::Struct::Molecules & molecules	= getMolecules( entity );
+		Index							moleculeIdx = 0;
+		for ( const auto it_molecule : molecules.molecules )
+		{
+			if ( it_molecule.contains( index ) )
+			{
+				return Molecule { entity, moleculeIdx };
+			}
+			moleculeIdx++;
+		}
+		// We assume noBonds
+		return Molecule { entity, index };
+	}
+
 	void bindAtom( pybind11::module_ & p_module )
 	{
 		py::class_<Atom> binding( p_module, "Atom", "Handle to an atom of a system.", py::module_local() );
 		bindStyle(
 			binding,
-			[]( const Atom & p_atom )
-			{ return Target { p_atom.entity, SystemItem::ATOM, RangeList( p_atom.index ) }; }
+			[]( const Atom & p_atom ) { return Target { p_atom.entity, SystemItem::ATOM, RangeList( p_atom.index ) }; }
 		);
 		bindState<SystemItem::ATOM>( binding );
 		bindIdentity( binding );
@@ -95,6 +110,7 @@ namespace VTX::App::PythonBinding::Topology
 			.def( "getSystem", synchronized( &Atom::getSystem ), "Return the parent system." )
 			.def( "getResidue", synchronized( &Atom::getResidue ), "Return the parent residue." )
 			.def( "getChain", synchronized( &Atom::getChain ), "Return the parent chain." )
-			.def( "getCategory", synchronized( &Atom::getCategory ), "Return the residue category." );
+			.def( "getCategory", synchronized( &Atom::getCategory ), "Return the atom's category." )
+			.def( "getMolecule", synchronized( &Atom::getMolecule ), "Return the atom's molecule." );
 	}
 } // namespace VTX::App::PythonBinding::Topology

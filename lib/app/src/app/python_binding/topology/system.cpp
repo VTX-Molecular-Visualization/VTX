@@ -10,6 +10,7 @@
 #include "app/python_binding/topology/helpers.hpp"
 #include "app/python_binding/trajectory.hpp"
 #include <core/chemdb/category.hpp>
+#include <core/struct/molecule.hpp>
 #include <io/json.hpp>
 #include <io/metadata.hpp>
 #include <optional>
@@ -142,6 +143,18 @@ namespace VTX::App::PythonBinding::Topology
 
 		getTopology( entity );
 		return { entity, p_index };
+	}
+
+	MoleculeCollection System::getMolecules() const
+	{
+		using namespace Core::Struct;
+		const Molecules & molecules = PythonBinding::Topology::getMolecules( entity );
+		if ( molecules.noBonds )
+		{
+			return MoleculeCollection { entity, RangeList { Range { 0, getTopology( entity ).getAtomCount() } } };
+		}
+		return MoleculeCollection { entity,
+									RangeList { Range { 0, static_cast<Index>( molecules.molecules.size() ) } } };
 	}
 
 	void bindSystem( Module & p_vtxModule, pybind11::module_ & p_module )
@@ -420,7 +433,8 @@ namespace VTX::App::PythonBinding::Topology
 				synchronized( &System::getCategory ),
 				"Return a category by index. Raises IndexError if out of range.",
 				py::arg( "index" )
-			);
+			)
+			.def( "getMolecules", synchronized( &System::getMolecules ), "Return a collection of Molecules." );
 
 		p_vtxModule.def(
 			"getSystem",

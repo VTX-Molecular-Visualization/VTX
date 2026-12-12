@@ -21,6 +21,7 @@ namespace VTX::App::PythonBinding::Topology
 	struct Atom;
 	struct Bond;
 	struct Category;
+	struct Molecule;
 
 	/**
 	 * @brief Describes a collection of topology items (entity + ranges).
@@ -40,6 +41,7 @@ namespace VTX::App::PythonBinding::Topology
 	using AtomCollection	 = Collection<Atom>;
 	using BondCollection	 = Collection<Bond>;
 	using CategoryCollection = Collection<Category>;
+	using MoleculeCollection = Collection<Molecule>;
 
 	/**
 	 * @brief System API.
@@ -48,11 +50,12 @@ namespace VTX::App::PythonBinding::Topology
 	{
 		Entity entity = InvalidEntity;
 
-		Chain	 getChain( Index p_index ) const;
-		Residue	 getResidue( Index p_index ) const;
-		Atom	 getAtom( Index p_index ) const;
-		Bond	 getBond( Index p_index ) const;
-		Category getCategory( Index p_index ) const;
+		Chain			   getChain( Index p_index ) const;
+		Residue			   getResidue( Index p_index ) const;
+		Atom			   getAtom( Index p_index ) const;
+		Bond			   getBond( Index p_index ) const;
+		Category		   getCategory( Index p_index ) const;
+		MoleculeCollection getMolecules() const;
 	};
 
 	/**
@@ -83,6 +86,7 @@ namespace VTX::App::PythonBinding::Topology
 		Category	   getCategory() const;
 		AtomCollection getAtoms() const;
 		Atom		   getAtom( Index p_index ) const;
+		Molecule	   getMolecule() const;
 	};
 
 	/**
@@ -97,6 +101,7 @@ namespace VTX::App::PythonBinding::Topology
 		Residue	 getResidue() const;
 		Chain	 getChain() const;
 		Category getCategory() const;
+		Molecule getMolecule() const;
 	};
 
 	/**
@@ -107,15 +112,29 @@ namespace VTX::App::PythonBinding::Topology
 		Entity entity = InvalidEntity;
 		Index  index  = INVALID_INDEX;
 
-		System getSystem() const;
-		Atom   getFirstAtom() const;
-		Atom   getSecondAtom() const;
+		System	 getSystem() const;
+		Molecule getMolecule() const;
+		Atom	 getFirstAtom() const;
+		Atom	 getSecondAtom() const;
 	};
 
 	/**
 	 * @brief Category API.
 	 */
 	struct Category
+	{
+		Entity entity = InvalidEntity;
+		Index  index  = INVALID_INDEX;
+
+		System			  getSystem() const;
+		ResidueCollection getResidues() const;
+		AtomCollection	  getAtoms() const;
+	};
+
+	/**
+	 * @brief Molecule API.
+	 */
+	struct Molecule
 	{
 		Entity entity = InvalidEntity;
 		Index  index  = INVALID_INDEX;

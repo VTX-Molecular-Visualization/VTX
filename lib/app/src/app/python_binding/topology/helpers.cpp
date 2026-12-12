@@ -19,6 +19,16 @@ namespace VTX::App::PythonBinding::Topology
 		return REG().get<Core::Struct::Topology>( p_entity );
 	}
 
+	const Core::Struct::Molecules & getMolecules( const Entity p_entity )
+	{
+		if ( p_entity == InvalidEntity || not REG().all_of<Core::Struct::Molecules>( p_entity ) )
+		{
+			throw py::value_error( "Invalid system" );
+		}
+
+		return REG().get<Core::Struct::Molecules>( p_entity );
+	}
+
 	void validateSystem( const Entity p_entity )
 	{
 		synchronizeCopy( [ p_entity ]() { getTopology( p_entity ); } );
