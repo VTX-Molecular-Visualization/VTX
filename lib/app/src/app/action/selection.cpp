@@ -202,13 +202,19 @@ namespace VTX::App::Action::Selection
 					toSelect.addRange( firstAtomIndex );
 					break;
 				}
+				bool moleculeFound = false;
 				for ( const auto & it_molecule : molecules.molecules )
 				{
 					if ( it_molecule.contains( firstAtomIndex ) )
 					{
-						toSelect = it_molecule;
+						toSelect	  = it_molecule;
+						moleculeFound = true;
 						break;
 					}
+				}
+				if ( not moleculeFound )
+				{
+					toSelect.addValue( firstAtomIndex );
 				}
 				break;
 			}
