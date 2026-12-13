@@ -32,6 +32,7 @@ namespace VTX::UI::QT::Style::Icons
 	constexpr Codepoint GPU					  = 0xe322;	 // MEMORY
 	constexpr Codepoint INFO				  = 0xe88e;	 // INFO
 	constexpr Codepoint LOCK				  = 0xe897;	 // LOCK
+	constexpr Codepoint MOLECULE			  = 0xe6dd;	 // BUBBLE_CHART
 	constexpr Codepoint NEW					  = 0xf710;	 // NEW_WINDOW
 	constexpr Codepoint NEXT				  = 0xe5cc;	 // CHEVRON_RIGHT
 	constexpr Codepoint OPEN				  = 0xe2c8;	 // FOLDER_OPEN

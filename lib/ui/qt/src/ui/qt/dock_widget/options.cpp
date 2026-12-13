@@ -89,6 +89,7 @@ namespace VTX::UI::QT::DockWidget
 
 		_comboBoxTreeViewMode->addItem( "By chain", toUnderlying( Model::SystemModel::ViewMode::ByChain ) );
 		_comboBoxTreeViewMode->addItem( "By category", toUnderlying( Model::SystemModel::ViewMode::ByCategory ) );
+		_comboBoxTreeViewMode->addItem( "By molecule", toUnderlying( Model::SystemModel::ViewMode::ByMolecule ) );
 
 		const int treeViewMode
 			= SETTINGS()

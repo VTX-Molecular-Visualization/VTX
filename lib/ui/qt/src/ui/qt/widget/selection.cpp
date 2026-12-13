@@ -75,37 +75,6 @@ namespace VTX::UI::QT::Widget
 				p_list.item( MAX_SELECTION_LIST_LINE_NB - 1 )->setText( "..." );
 			}
 		}
-
-		/**
-		 * @brief Build a molecule label, by priority:
-		 * 1 - single residue: "residue [residue name] (# atoms)"
-		 * 2 - otherwise: "[category of first atom] (# atoms)"
-		 */
-		QString _moleculeLabel(
-			const Core::Struct::Topology &		 p_topology,
-			const Core::Struct::IndexRangeList & p_molecule
-		)
-		{
-			const QString atomCount	   = Helper::formatNumber( p_molecule.count() );
-			const Index	  firstResidue = p_topology.getAtomResidueIndex( p_molecule.getFirst() );
-			const Index	  lastResidue
-				= p_topology.getAtomResidueIndex( p_molecule.getLast() - 1 ); // getLast() is exclusive.
-
-			// Residue atoms are contiguous, so first and last atoms in the same residue => single residue.
-			if ( firstResidue == lastResidue )
-			{
-				return QString( "Residue %1 (%2 atoms)" )
-					.arg( QString::fromStdString( p_topology.getResidueName( firstResidue ) ) )
-					.arg( atomCount );
-			}
-
-			const size_t category = toUnderlying( p_topology.getResidueCategory( firstResidue ) );
-			assert( category < Core::ChemDB::Category::TYPE_STR.size() );
-			const std::string_view categoryName = Core::ChemDB::Category::TYPE_STR[ category ];
-			return QString( "%1 (%2 atoms)" )
-				.arg( QString::fromUtf8( categoryName.data(), static_cast<qsizetype>( categoryName.size() ) ) )
-				.arg( atomCount );
-		}
 	} // namespace
 
 	void Selection::_addPropertyGroup(
@@ -334,7 +303,7 @@ namespace VTX::UI::QT::Widget
 
 			if ( itMolecule != endMolecule )
 			{
-				moleculeSlot.selectButton->setText( _moleculeLabel( topology, *itMolecule ) );
+				moleculeSlot.selectButton->setText( Helper::moleculeLabel( topology, *itMolecule ) );
 				moleculeSlot.selectButton->setToolTip( QString( "Select molecule %1" ).arg( firstIndex + slot + 1 ) );
 				moleculeSlot.row->setVisible( true );
 				++itMolecule;

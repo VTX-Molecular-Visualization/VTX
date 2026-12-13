@@ -8,6 +8,7 @@
 #include <QtGlobal>
 #include <concepts>
 #include <core/struct/property.hpp>
+#include <core/struct/topology.hpp>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -42,6 +43,13 @@ namespace VTX::UI::QT::Helper
 	 * @brief Handle different file types.
 	 */
 	void openFile( const FilePath & );
+
+	/**
+	 * @brief Label of a molecule (set of atoms), by priority:
+	 * 1 - single residue: "Residue [residue name] (# atoms)"
+	 * 2 - otherwise: "[category of first atom] (# atoms)"
+	 */
+	QString moleculeLabel( const Core::Struct::Topology &, const Core::Struct::IndexRangeList & );
 
 	/**
 	 * @brief Format number with current locale.
