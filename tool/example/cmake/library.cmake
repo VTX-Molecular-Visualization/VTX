@@ -34,6 +34,7 @@ if(VTX_BUILD_TESTS)
 
 	if (VTX_RENDERER)
 		vtx_link_cuda(vtx_tool_example_test)
+		vtx_renderer_copy_runtime(vtx_tool_example_test)
 	endif()
 
 	if (VTX_PYTHON_BINDING)

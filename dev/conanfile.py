@@ -81,6 +81,7 @@ class VTXRecipe(ConanFile):
         self.requires("argparse/3.2")
         if self.options.renderer:
             self.requires("ktx/4.4.2")
+            self.requires("slang/2026.24")
         self.requires("stb/cci.20261021", force=True)
         self.requires("tinyexr/1.0.7")
         self.requires("exiv2/0.28.3")

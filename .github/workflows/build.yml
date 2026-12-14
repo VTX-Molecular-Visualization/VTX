@@ -105,6 +105,7 @@ jobs:
         conan export lib/core
         conan export lib/io
         conan export lib/renderer
+        conan export lib/renderer/conan/slang
         conan export lib/python_binding
         conan export lib/app
         conan export lib/ui/qt

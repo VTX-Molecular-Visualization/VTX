@@ -16,7 +16,7 @@ namespace VTX::Renderer::Builder::PostProcess
 				.in( "DepthRaw" )
 				.out( Desc::Key { OUTPUT } )
 				.program( Desc::Key { PASS } )
-				.shaders( { "default.vert", "linearize_depth.frag" } )
+				.shaders( { "linearize_depth.slang" } )
 				.endProgram()
 				.endPass();
 
