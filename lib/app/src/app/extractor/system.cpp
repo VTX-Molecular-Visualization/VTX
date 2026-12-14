@@ -48,7 +48,7 @@ namespace VTX::App::Extractor
 			std::optional<std::string>							   buffer;
 			std::optional<IO::SystemReader>						   reader;
 			Core::Struct::Topology								   topology;
-			Core::Struct::Molecules								   molecule;
+			Core::Struct::Molecules								   molecules;
 			IO::Metadata										   metadata;
 			Util::Math::AABB									   aabb;
 			Util::Math::Grid<Index>								   atomGrid;
@@ -140,8 +140,7 @@ namespace VTX::App::Extractor
 				pendingData.topology,
 				pendingData.metadata,
 				pendingData.aabb,
-				pendingData.atomGrid,
-				pendingData.molecule
+				pendingData.atomGrid
 			);
 		}
 		else if ( pendingData.entity )
@@ -212,7 +211,7 @@ namespace VTX::App::Extractor
 		// At first it was implemented while reading, in the IO module. But the problem is that bonds could be
 		// recomputed and it would spread code specific to molecules all over the place. After some trial, the results
 		// were not satisfying so a all-contained do-it-all free function is the implementation that was kept.
-		App::System::parseMolecules( pendingData.topology, pendingData.molecule );
+		App::System::parseMolecules( pendingData.topology, pendingData.molecules );
 
 		if ( p_stopToken.stop_requested() )
 		{
@@ -254,7 +253,7 @@ namespace VTX::App::Extractor
 			auto & data		= reg.emplace<Core::Struct::Topology>( p_entity, std::move( p_data.topology ) );
 			reg.emplace<IO::Metadata>( p_entity, std::move( p_data.metadata ) );
 			reg.emplace<Util::Math::Transform>( p_entity );
-			reg.emplace<Core::Struct::Molecules>( p_entity, std::move( p_data.molecule ) );
+			reg.emplace<Core::Struct::Molecules>( p_entity, std::move( p_data.molecules ) );
 			auto & aabb = reg.emplace<Util::Math::AABB>( p_entity, p_data.aabb );
 			reg.emplace<Util::Math::Grid<Index>>( p_entity, std::move( p_data.atomGrid ) );
 			auto & uid = reg.emplace<App::System::UID>( p_entity );
