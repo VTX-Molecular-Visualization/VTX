@@ -45,6 +45,11 @@ namespace VTX::App::PythonBinding::Topology
 		const Index &					firstAtom = topology.getResidueFirstAtom( index );
 		const Core::Struct::Molecules & molecules = getMolecules( entity );
 
+		if ( molecules.noBonds )
+		{
+			return Molecule { entity, firstAtom };
+		}
+
 		Index moleculeIdx = 0;
 		for ( const auto & it_molecule : molecules.molecules )
 		{
@@ -54,7 +59,7 @@ namespace VTX::App::PythonBinding::Topology
 			}
 			moleculeIdx++;
 		}
-		return Molecule { entity, firstAtom };
+		throw py::index_error( "No molecular data on this residue" );
 	}
 
 	void bindResidue( pybind11::module_ & p_module )

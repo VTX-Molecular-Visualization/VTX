@@ -29,6 +29,11 @@ namespace VTX::App::PythonBinding::Topology
 	{
 		const Core::Struct::Molecules & molecules	= getMolecules( entity );
 		Index							moleculeIdx = 0;
+		if ( molecules.noBonds )
+		{
+			return Molecule { entity, index };
+		}
+
 		for ( const auto & it_molecule : molecules.molecules )
 		{
 			if ( it_molecule.contains( index ) )
@@ -37,8 +42,7 @@ namespace VTX::App::PythonBinding::Topology
 			}
 			moleculeIdx++;
 		}
-		// We assume noBonds
-		return Molecule { entity, index };
+		throw py::index_error( "Atom not in a molecule" );
 	}
 
 	void bindAtom( pybind11::module_ & p_module )

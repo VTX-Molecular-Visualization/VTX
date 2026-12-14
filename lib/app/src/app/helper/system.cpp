@@ -152,7 +152,6 @@ namespace VTX::App::Helper::System
 			break;
 		case E_SYSTEM_ITEM::MOLECULE:
 		{
-			// Molecules are stored in a std::list: walk it once, in index order (ranges are sorted).
 			const auto * const molecules = REG().try_get<Core::Struct::Molecules>( p_ent );
 			if ( molecules == nullptr )
 			{

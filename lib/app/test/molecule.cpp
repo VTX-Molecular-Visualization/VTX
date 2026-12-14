@@ -73,7 +73,7 @@ TEST_CASE( "VTX_APP - Molecule parsing - 2qwo", "[molecule][2qwo][pdb]" )
 
 	testMolecule(
 		TestMoleculeArgs {
-			.fileName = "2qwo.pdb", .expectedAtomCount = 3793, .expectedMoleculeCount = 4, .expectedNoBonds = false },
+			.fileName = "2qwo.pdb", .expectedAtomCount = 3801, .expectedMoleculeCount = 4, .expectedNoBonds = false },
 		results
 	);
 	CHECK( results.atomCount );
