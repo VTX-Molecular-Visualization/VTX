@@ -13,7 +13,7 @@
 #include "renderer/context/backend/gl/vertex_array.hpp"
 #include "renderer/context/backend/interop/opengl_cuda_interop.hpp"
 #include "renderer/context/command_buffer.hpp"
-#include "renderer/context/opengl_context.hpp"
+#include "renderer/context/context_info.hpp"
 #include "renderer/descriptors.hpp"
 #include "renderer/resource_handler.hpp"
 #include "renderer/struct_infos.hpp"
@@ -22,6 +22,11 @@
 #include <span>
 #include <string_view>
 #include <vector>
+
+namespace VTX::Renderer::Context::Executor
+{
+	class OpenGL;
+} // namespace VTX::Renderer::Context::Executor
 
 namespace VTX::Renderer::Context::Backend
 {
@@ -66,7 +71,7 @@ namespace VTX::Renderer::Context::Backend
 		 * @brief Default constructor.
 		 */
 		OpenGL( size_t p_width, size_t p_height, const Context::HeadlessContextInfo &, FilePath p_shaderDir );
-		OpenGL( size_t p_width, size_t p_height, const Context::ExternalContextInfo &, FilePath p_shaderDir );
+		OpenGL( size_t p_width, size_t p_height, const Context::OpenGLSurface &, FilePath p_shaderDir );
 		~OpenGL();
 
 		/**
@@ -149,6 +154,11 @@ namespace VTX::Renderer::Context::Backend
 		void fillInfos( StructInfos & p_infos ) const;
 
 		/**
+		 * @brief Get the executor.
+		 */
+		Executor::OpenGL executor() const noexcept;
+
+		/**
 		 * @brief Resources accessors.
 		 */
 		const ResourceTable & resourceTable( const Desc::Handle p_handle ) const noexcept
@@ -179,7 +189,7 @@ namespace VTX::Renderer::Context::Backend
 		 * @brief Context.
 		 */
 		std::optional<GL::GLContextWrapper> _glContext;
-		Context::ExternalContextInfo		_externalContext;
+		Context::OpenGLSurface				_externalContext;
 
 		/**
 		 * @brief Render target (default framebuffer or offscreen).

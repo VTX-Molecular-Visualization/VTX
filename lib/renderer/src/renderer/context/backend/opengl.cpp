@@ -1,7 +1,8 @@
 #include "renderer/context/backend/opengl.hpp"
 #include "renderer/binary_buffer.hpp"
 #include "renderer/context/backend/gl/debug.hpp"
-#include "renderer/context/opengl_context.hpp"
+#include "renderer/context/context_info.hpp"
+#include "renderer/context/executor/opengl.hpp"
 #include <array>
 #include <numeric>
 #include <string>
@@ -278,14 +279,14 @@ namespace VTX::Renderer::Context::Backend
 	}
 
 	OpenGL::OpenGL(
-		const size_t						 p_width,
-		const size_t						 p_height,
-		const Context::ExternalContextInfo & p_contextInfo,
-		FilePath							 p_shaderDir
+		const size_t				   p_width,
+		const size_t				   p_height,
+		const Context::OpenGLSurface & p_surface,
+		FilePath					   p_shaderDir
 	) : OpenGL( p_width, p_height, std::move( p_shaderDir ) )
 	{
-		_externalContext	  = p_contextInfo;
-		_defaultFramebufferId = p_contextInfo.defaultFramebuffer;
+		_externalContext	  = p_surface;
+		_defaultFramebufferId = p_surface.defaultFramebuffer;
 		if ( not _externalContext.getProcAddress )
 		{
 			throw GraphicException( "External OpenGL context has no loader" );
@@ -1757,6 +1758,8 @@ namespace VTX::Renderer::Context::Backend
 		default: break;
 		}
 	}
+
+	Executor::OpenGL OpenGL::executor() const noexcept { return Executor::OpenGL { *this }; }
 
 	void OpenGL::fillInfos( StructInfos & p_infos ) const
 	{

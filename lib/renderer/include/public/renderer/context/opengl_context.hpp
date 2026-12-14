@@ -12,16 +12,9 @@ namespace VTX::Renderer::Context
 	constexpr uint32_t OPENGL_MINOR_VERSION = 6;
 
 	/**
-	 * @brief Context infos for no-gui mode.
+	 * @brief OpenGL surface descriptor.
 	 */
-	struct HeadlessContextInfo
-	{
-	};
-
-	/**
-	 * @brief Context infos created by gui.
-	 */
-	struct ExternalContextInfo
+	struct OpenGLSurface
 	{
 		std::function<void *( const char * )> getProcAddress;
 		std::function<void()>				  swapBuffers;
