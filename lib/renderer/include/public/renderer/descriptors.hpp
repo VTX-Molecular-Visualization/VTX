@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cassert>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -18,16 +19,11 @@
 #include <vector>
 
 /**
- * @brief Describes all the meta-data used by the render graph.
+ * @brief Describes all the metadata used by the render graph.
+ * Must be graphic backend API-agnostic.
  */
 namespace VTX::Renderer::Desc
 {
-
-	/**
-	 * @brief Version.
-	 */
-	constexpr uint32_t OPENGL_MAJOR_VERSION = 4;
-	constexpr uint32_t OPENGL_MINOR_VERSION = 6;
 
 	/**
 	 * @brief All data types.
@@ -268,24 +264,6 @@ namespace VTX::Renderer::Desc
 	};
 
 	/**
-	 * @brief Context infos for no-gui mode.
-	 */
-	struct HeadlessContextInfo
-	{
-	};
-
-	/**
-	 * @brief Context infos created by gui.
-	 */
-	struct ExternalContextInfo
-	{
-		std::function<void *( const char * )> getProcAddress;
-		std::function<void()>				  swapBuffers;
-		std::function<void( int )>			  setSwapInterval;
-		uint32_t							  defaultFramebuffer = 0;
-	};
-
-	/**
 	 * @brief Aliases.
 	 */
 	using Key = std::string;
@@ -337,6 +315,9 @@ namespace VTX::Renderer::Desc
 		bool				   external = false;
 	};
 
+	/**
+	 * @brief Sampler descriptor.
+	 */
 	struct Sampler
 	{
 		E_WRAPPING	wrapS;
@@ -417,9 +398,7 @@ namespace VTX::Renderer::Desc
 	 * @brief Vertex layout descriptor.
 	 */
 	struct VertexLayout
-	{
-		std::vector<VertexAttribute> attributes;
-	};
+	{ std::vector<VertexAttribute> attributes; };
 
 	/**
 	 * @brief Geometry descriptor.
@@ -443,6 +422,9 @@ namespace VTX::Renderer::Desc
 		uint32_t baseInstance;
 	};
 
+	/**
+	 * @brief Indirect draw record descriptor.
+	 */
 	struct DrawIndirectRecord
 	{
 		DrawIndirectCommand command {};
@@ -452,6 +434,9 @@ namespace VTX::Renderer::Desc
 		uint32_t			padding2 = 0;
 	};
 
+	/**
+	 * @brief Indirect indexed draw command descriptors.
+	 */
 	struct DrawIndexedIndirectCommand
 	{
 		uint32_t indexCount;
@@ -461,6 +446,9 @@ namespace VTX::Renderer::Desc
 		uint32_t baseInstance;
 	};
 
+	/**
+	 * @brief Indirect indexed draw record descriptor.
+	 */
 	struct DrawIndexedIndirectRecord
 	{
 		DrawIndexedIndirectCommand command {};
@@ -469,9 +457,15 @@ namespace VTX::Renderer::Desc
 		uint32_t				   padding1 = 0;
 	};
 
+	/**
+	 * @brief Static asserts to validate record sizes.
+	 */
 	static_assert( sizeof( DrawIndirectRecord ) == 32 );
 	static_assert( sizeof( DrawIndexedIndirectRecord ) == 32 );
 
+	/**
+	 * @brief Offsets and sizes for indirect draw records.
+	 */
 	inline constexpr uint32_t DRAW_INDIRECT_COUNT_OFFSET		= 0u;
 	inline constexpr uint32_t DRAW_INDIRECT_COMMANDS_OFFSET		= 16u;
 	inline constexpr uint32_t DRAW_INDIRECT_RECORD_SIZE			= sizeof( DrawIndirectRecord );
@@ -493,9 +487,7 @@ namespace VTX::Renderer::Desc
 		};
 
 		struct Indirect
-		{
-			std::optional<BufferChunk> chunk = std::nullopt;
-		};
+		{ std::optional<BufferChunk> chunk = std::nullopt; };
 
 		// Could be a direct range, or an indirect draw buffer whose draw count lives on the GPU.
 		using RangesVariant	 = std::variant<Range, Indirect>;
@@ -513,6 +505,9 @@ namespace VTX::Renderer::Desc
 		E_MEMORY_BARRIER barriers = E_MEMORY_BARRIER::NONE;
 	};
 
+	/**
+	 * @brief Indirect compute dispatch descriptors.
+	 */
 	struct DispatchIndirect
 	{
 		Key				 indirectBuffer;
@@ -573,6 +568,33 @@ namespace VTX::Renderer::Desc
 	 * @brief Ordered list of passes for execution.
 	 */
 	using RenderQueue = std::vector<const Pass *>;
+
+	/**
+	 * @brief Size of a type in bytes.
+	 */
+	constexpr size_t sizeOf( const E_TYPE p_type ) noexcept
+	{
+		switch ( p_type )
+		{
+		case E_TYPE::BOOL:
+		case E_TYPE::BYTE:
+		case E_TYPE::UBYTE: return 1;
+		case E_TYPE::SHORT:
+		case E_TYPE::USHORT: return 2;
+		case E_TYPE::INT:
+		case E_TYPE::UINT:
+		case E_TYPE::FLOAT: return 4;
+		case E_TYPE::VEC2I:
+		case E_TYPE::VEC2U:
+		case E_TYPE::VEC2F: return 8;
+		case E_TYPE::VEC3F: return 12;
+		case E_TYPE::VEC4F:
+		case E_TYPE::VEC4U: return 16;
+		case E_TYPE::MAT3F: return 36;
+		case E_TYPE::MAT4F: return 64;
+		default: assert( false ); return 0;
+		}
+	}
 
 	/**
 	 * @brief Descriptor hash functions.

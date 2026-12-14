@@ -19,8 +19,6 @@ namespace VTX::Renderer::Builder
 											const Layouts &		   p_layouts,
 											const Geometries &	   p_geometries )
 	{
-		// Util::ScopedChrono timer( "[BUILDER] DefaultRenderGraph::build" );
-
 		using namespace Desc;
 		using CylinderGeometry = VTX::Renderer::Geometry::Cylinder;
 		using GridGeometry	   = VTX::Renderer::Geometry::Grid;
@@ -87,7 +85,7 @@ namespace VTX::Renderer::Builder
 					makeUniform( "SESMaxProbeNeighborNb", SESGeometry::MAX_PROBE_NEIGHBOR_NB ) } );
 
 		// Vertex streams.
-		g.vertexLayout( Desc::Key { SphereGeometry::VERTEX_LAYOUT_ATOMS }, p_layouts.atoms );
+		g.vertexLayout( Desc::Key { SphereGeometry::VERTEX_LAYOUT_ATOMS }, p_layouts.atoms.vertexLayout() );
 		g.buffer(
 			Desc::Key { Layout::Atoms::ATOMS_POSITIONS }, E_BUFFER_USAGE::CUDA_READ, E_UPDATE_FREQUENCY::DYNAMIC );
 		g.buffer( Desc::Key { Layout::Atoms::ATOMS_SYMBOLS }, E_BUFFER_USAGE::CUDA_READ, E_UPDATE_FREQUENCY::DYNAMIC );
@@ -105,9 +103,9 @@ namespace VTX::Renderer::Builder
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  Layout::Atoms::BINDING_ATOMS_FLAGS );
-		g.vertexLayout( Desc::Key { RibbonGeometry::VERTEX_LAYOUT_RESIDUES }, p_layouts.residues );
-		g.vertexLayout( Desc::Key { GridGeometry::VERTEX_LAYOUT_VOXELS }, p_layouts.voxels );
-		g.vertexLayout( Desc::Key { TriangleGeometry::VERTEX_LAYOUT_MESHES }, p_layouts.meshes );
+		g.vertexLayout( Desc::Key { RibbonGeometry::VERTEX_LAYOUT_RESIDUES }, p_layouts.residues.vertexLayout() );
+		g.vertexLayout( Desc::Key { GridGeometry::VERTEX_LAYOUT_VOXELS }, p_layouts.voxels.vertexLayout() );
+		g.vertexLayout( Desc::Key { TriangleGeometry::VERTEX_LAYOUT_MESHES }, p_layouts.meshes.vertexLayout() );
 		g.buffer( Desc::Key { SphereGeometry::INDIRECT_SPHERES },
 				  E_BUFFER_USAGE::INDIRECT | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
@@ -574,8 +572,6 @@ namespace VTX::Renderer::Builder
 										   const Layouts &				   p_layouts,
 										   const Geometries &			   p_geometries )
 	{
-		// Util::ScopedChrono timer( "[BUILDER] RenderGraphRuntime::refreshGraph" );
-
 		const PipelineConfig config = pipelineConfig( p_config );
 
 		if ( p_currentConfig && *p_currentConfig == config )
@@ -596,8 +592,6 @@ namespace VTX::Renderer::Builder
 
 	bool RenderGraphRuntime::syncGeometryChunks( RenderGraph & p_graph, const Geometries & p_geometries )
 	{
-		// Util::ScopedChrono timer( "[BUILDER] RenderGraphRuntime::syncGeometryChunks" );
-
 		bool changed = false;
 
 		auto sync = [ & ]( const Desc::Key & p_geometry, const Desc::Geometry & p_source )
@@ -622,8 +616,6 @@ namespace VTX::Renderer::Builder
 												 const uintptr_t		   p_function,
 												 const uintptr_t		   p_contextPtr )
 	{
-		// Util::ScopedChrono timer( "[BUILDER] RenderGraphRuntime::bindExternalPasses" );
-
 		if ( not p_context.containsPass( Desc::Key { Geometry::SES::PASS_COMPUTE } ) )
 		{
 			return;
@@ -634,8 +626,6 @@ namespace VTX::Renderer::Builder
 
 	void RenderGraphRuntime::markSESDirty( Context::ContextWrapper & p_context, const Geometries & p_geometries )
 	{
-		// Util::ScopedChrono timer( "[BUILDER] RenderGraphRuntime::markSESDirty" );
-
 		if ( p_context.containsPass( Desc::Key { Geometry::SES::PASS_COMPUTE } )
 			 && p_geometries.ses.hasPendingCompute() )
 		{
@@ -649,8 +639,6 @@ namespace VTX::Renderer::Builder
 												   const uintptr_t			 p_externalFunction,
 												   const uintptr_t			 p_externalContext )
 	{
-		// Util::ScopedChrono timer( "[BUILDER] RenderGraphRuntime::rebuildCommandBuffer" );
-
 		p_context.build( p_queue, p_resources );
 		bindExternalPasses( p_context, p_externalFunction, p_externalContext );
 	}

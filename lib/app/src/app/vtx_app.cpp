@@ -164,7 +164,7 @@ namespace VTX::App
 		{
 			try
 			{
-				RENDERER().setOpenGL( Renderer::Desc::HeadlessContextInfo {}, SESSION().getApplicationDir() );
+				RENDERER().setOpenGL( Renderer::Context::HeadlessContextInfo {}, SESSION().getApplicationDir() );
 			}
 			catch ( const std::exception & p_e )
 			{

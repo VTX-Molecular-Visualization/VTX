@@ -37,8 +37,8 @@ namespace VTX::UI::QT::Widget
 		QSurfaceFormat format;
 		format.setRenderableType( QSurfaceFormat::OpenGL );
 		format.setVersion(
-			static_cast<int>( VTX::Renderer::Desc::OPENGL_MAJOR_VERSION ),
-			static_cast<int>( VTX::Renderer::Desc::OPENGL_MINOR_VERSION )
+			static_cast<int>( VTX::Renderer::Context::OPENGL_MAJOR_VERSION ),
+			static_cast<int>( VTX::Renderer::Context::OPENGL_MINOR_VERSION )
 		);
 		format.setProfile( QSurfaceFormat::CoreProfile );
 		format.setRedBufferSize( 8 );
@@ -78,8 +78,8 @@ namespace VTX::UI::QT::Widget
 		const QSurfaceFormat obtained = context.format();
 		context.doneCurrent();
 
-		const std::pair required { static_cast<int>( VTX::Renderer::Desc::OPENGL_MAJOR_VERSION ),
-								   static_cast<int>( VTX::Renderer::Desc::OPENGL_MINOR_VERSION ) };
+		const std::pair required { static_cast<int>( VTX::Renderer::Context::OPENGL_MAJOR_VERSION ),
+								   static_cast<int>( VTX::Renderer::Context::OPENGL_MINOR_VERSION ) };
 		const std::pair available { obtained.majorVersion(), obtained.minorVersion() };
 		if ( available < required )
 		{

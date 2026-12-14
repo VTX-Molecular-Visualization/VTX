@@ -185,10 +185,10 @@ namespace VTX::Renderer::Context
 	ContextWrapper::~ContextWrapper() = default;
 
 	void ContextWrapper::setOpenGL(
-		const size_t					  p_width,
-		const size_t					  p_height,
-		const Desc::HeadlessContextInfo & p_contextInfo,
-		const FilePath &				  p_shaderDir
+		const size_t				p_width,
+		const size_t				p_height,
+		const HeadlessContextInfo &	p_contextInfo,
+		const FilePath &			p_shaderDir
 	)
 	{
 		_setBackend<Backend::OpenGL>( _impl->backend, _impl->executor, p_width, p_height, p_contextInfo, p_shaderDir );
@@ -198,10 +198,10 @@ namespace VTX::Renderer::Context
 	}
 
 	void ContextWrapper::setOpenGL(
-		const size_t					  p_width,
-		const size_t					  p_height,
-		const Desc::ExternalContextInfo & p_contextInfo,
-		const FilePath &				  p_shaderDir
+		const size_t				p_width,
+		const size_t				p_height,
+		const ExternalContextInfo &	p_contextInfo,
+		const FilePath &			p_shaderDir
 	)
 	{
 		_setBackend<Backend::OpenGL>( _impl->backend, _impl->executor, p_width, p_height, p_contextInfo, p_shaderDir );

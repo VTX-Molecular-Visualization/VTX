@@ -11,40 +11,22 @@ namespace VTX::Renderer::Layout
 		MAXS
 	};
 
-	class Voxels : public BaseLayout
+	class Voxels : public BaseLayout<VOXEL_ATTR>
 	{
 	  public:
-		Voxels()
+		Voxels() :
+			BaseLayout( {
+				{ Desc::Key { VOXELS_MINS }, Desc::E_TYPE::VEC3F },
+				{ Desc::Key { VOXELS_MAXS }, Desc::E_TYPE::VEC3F },
+			} )
 		{
-			attributes.push_back( { Desc::Key { VOXELS_MINS }, Desc::E_TYPE::VEC3F } );
-			attributes.push_back( { Desc::Key { VOXELS_MAXS }, Desc::E_TYPE::VEC3F } );
 		}
 
 		void resizeStorage( Context::ContextWrapper & p_context, const Index p_size )
-		{ _resize( p_context, p_size == 0 ? 1 : p_size ); }
-
-		template<VOXEL_ATTR A, typename T>
-		void upload( Context::ContextWrapper & p_context, const Desc::Handle, std::span<const T> p_data )
 		{
-			if constexpr ( A == VOXEL_ATTR::MINS )
-			{
-				p_context.setBuffer<Vec3f>( { Desc::Key { VOXELS_MINS } }, p_data );
-			}
-			else if constexpr ( A == VOXEL_ATTR::MAXS )
-			{
-				p_context.setBuffer<Vec3f>( { Desc::Key { VOXELS_MAXS } }, p_data );
-			}
-			else
-			{
-				static_assert( always_false_v<A>, "Invalid voxel attribute." );
-			}
-		}
-
-	  protected:
-		void _resize( Context::ContextWrapper & p_context, const Index p_size ) override
-		{
-			p_context.setBuffer<Vec3f>( { Desc::Key { VOXELS_MINS } }, p_size );
-			p_context.setBuffer<Vec3f>( { Desc::Key { VOXELS_MAXS } }, p_size );
+			clear();
+			add( Desc::NO_HANDLE, p_size );
+			resize( p_context );
 		}
 
 	  private:
