@@ -204,11 +204,9 @@ namespace VTX::UI::QT
 			if ( App::ARGS().noGraphics )
 			{
 				VTX_WARNING( "No graphics backend initialization" );
-				App::RENDERER().setDefault();
 			}
 			else if ( not _setQtOpenGL() )
 			{
-				App::RENDERER().setDefault();
 				if ( Widget::OpenGLRenderer * const openGLRenderer = MAIN_WINDOW().getOpenGLRenderer() )
 				{
 					openGLRenderer->deleteLater();
@@ -247,12 +245,12 @@ namespace VTX::UI::QT
 
 		Widget::OpenGLRenderer & glRenderer = *openGLRenderer;
 
-		Renderer::Context::ExternalContextInfo contextInfo;
-		contextInfo.getProcAddress
+		Renderer::Context::OpenGLSurface surface;
+		surface.getProcAddress
 			= [ &glRenderer ]( const char * const p_name ) { return glRenderer.getGLProcAddress( p_name ); };
-		contextInfo.swapBuffers		   = [ &glRenderer ]() { glRenderer.swapGLBuffers(); };
-		contextInfo.defaultFramebuffer = glRenderer.getGLDefaultFramebuffer();
-		contextInfo.setSwapInterval	   = [ &glRenderer ]( const int p_interval )
+		surface.swapBuffers		   = [ &glRenderer ]() { glRenderer.swapGLBuffers(); };
+		surface.defaultFramebuffer = glRenderer.getGLDefaultFramebuffer();
+		surface.setSwapInterval	   = [ &glRenderer ]( const int p_interval )
 		{
 			if ( not glRenderer.setGLSwapInterval( p_interval ) )
 			{
@@ -262,7 +260,9 @@ namespace VTX::UI::QT
 
 		try
 		{
-			App::RENDERER().setOpenGL( contextInfo, App::SESSION().getApplicationDir() );
+			App::RENDERER().setBackend(
+				Renderer::Context::ExternalContextInfo { surface }, App::SESSION().getApplicationDir()
+			);
 			return true;
 		}
 		catch ( const std::exception & p_e )

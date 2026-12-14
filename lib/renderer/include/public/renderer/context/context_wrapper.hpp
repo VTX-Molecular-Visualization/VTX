@@ -2,7 +2,7 @@
 
 #include "renderer/binary_buffer.hpp"
 #include "renderer/context/command_buffer.hpp"
-#include "renderer/context/opengl_context.hpp"
+#include "renderer/context/context_info.hpp"
 #include "renderer/descriptors.hpp"
 #include "renderer/struct_infos.hpp"
 #include <functional>
@@ -13,7 +13,7 @@
 namespace VTX::Renderer::Context
 {
 	/**
-	 * @brief Wrapper to switch between different backends and executors at runtime.
+	 * @brief Wrapper to switch between graphic backends at runtime.
 	 */
 	class ContextWrapper
 	{
@@ -25,15 +25,15 @@ namespace VTX::Renderer::Context
 		~ContextWrapper();
 
 		/**
-		 * @brief Set OpenGL 4.5 graphic context backkend and executor.
+		 * @brief Set the graphic backend, headless or on an external context.
 		 */
-		void setOpenGL(
+		void setBackend(
 			size_t p_width,
 			size_t p_height,
 			const HeadlessContextInfo &,
 			const FilePath & p_shaderDir
 		);
-		void setOpenGL(
+		void setBackend(
 			size_t p_width,
 			size_t p_height,
 			const ExternalContextInfo &,
@@ -41,9 +41,9 @@ namespace VTX::Renderer::Context
 		);
 
 		/**
-		 * @brief Set null executor.
+		 * @brief Set the null backend (rendering disabled).
 		 */
-		void setNull();
+		void setNullBackend();
 
 		/**
 		 * @brief Execute the current command buffer.

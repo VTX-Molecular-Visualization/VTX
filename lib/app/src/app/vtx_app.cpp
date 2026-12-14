@@ -153,24 +153,21 @@ namespace VTX::App
 		if ( ARGS().noGraphics )
 		{
 			VTX_WARNING( "No graphics backend initialization" );
-			RENDERER().setDefault();
 		}
 		else if ( not ARGS().noGui )
 		{
-			VTX_WARNING( "No UI graphics context available, using default backend" );
-			RENDERER().setDefault();
+			VTX_WARNING( "No UI graphics context available, rendering disabled" );
 		}
 		else
 		{
 			try
 			{
-				RENDERER().setOpenGL( Renderer::Context::HeadlessContextInfo {}, SESSION().getApplicationDir() );
+				RENDERER().setBackend( Renderer::Context::HeadlessContextInfo {}, SESSION().getApplicationDir() );
 			}
 			catch ( const std::exception & p_e )
 			{
 				VTX_ERROR( "{}", p_e.what() );
-				VTX_WARNING( "Headless OpenGL context unavailable, using default backend" );
-				RENDERER().setDefault();
+				VTX_WARNING( "Headless OpenGL context unavailable, rendering disabled" );
 			}
 		}
 

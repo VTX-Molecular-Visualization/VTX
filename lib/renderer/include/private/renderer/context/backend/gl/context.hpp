@@ -13,7 +13,7 @@
 
 #include <GL/wglext.h>
 #include <Windows.h>
-#include <renderer/context/opengl_context.hpp>
+#include <renderer/context/context_info.hpp>
 #include <renderer/descriptors.hpp>
 #include <util/logger.hpp>
 
@@ -298,7 +298,7 @@ namespace VTX::Renderer::Context::Backend::GL
 // ============================================================
 #elif defined( __APPLE__ )
 
-#include <renderer/context/opengl_context.hpp>
+#include <renderer/context/context_info.hpp>
 #include <renderer/descriptors.hpp>
 
 namespace VTX::Renderer::Context::Backend::GL
@@ -336,7 +336,7 @@ namespace VTX::Renderer::Context::Backend::GL
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <array>
-#include <renderer/context/opengl_context.hpp>
+#include <renderer/context/context_info.hpp>
 #include <renderer/descriptors.hpp>
 #include <string_view>
 #include <util/logger.hpp>

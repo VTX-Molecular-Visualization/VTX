@@ -50,9 +50,8 @@ namespace VTX::Renderer
 		/**
 		 * @brief Set graphic context.
 		 */
-		void setDefault();
-		void setOpenGL( const Context::HeadlessContextInfo &, const FilePath & p_applicationDir );
-		void setOpenGL( const Context::ExternalContextInfo &, const FilePath & p_applicationDir );
+		void setBackend( const Context::HeadlessContextInfo &, const FilePath & p_applicationDir );
+		void setBackend( const Context::ExternalContextInfo &, const FilePath & p_applicationDir );
 
 		/**
 		 * @brief Resize the renderer.
@@ -288,7 +287,9 @@ namespace VTX::Renderer
 		/**
 		 * @brief Rebuild command buffer and fire event.
 		 */
-		void _onOpenGLSet();
+		void _onBackendSet();
+
+		void _setNullBackend();
 
 		/**
 		 * @brief The main render loop that call each generated instruction.

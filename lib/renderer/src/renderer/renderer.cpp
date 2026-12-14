@@ -10,11 +10,11 @@ namespace VTX::Renderer
 {
 	Renderer::Renderer( const size_t p_width, const size_t p_height ) : _width( p_width ), _height( p_height ) {}
 
-	void Renderer::setDefault()
+	void Renderer::_setNullBackend()
 	{
-		const Util::ScopedChrono timer( "[RENDERER] setDefault" );
+		const Util::ScopedChrono timer( "[RENDERER] setNullBackend" );
 
-		_context.setNull();
+		_context.setNullBackend();
 		try
 		{
 			_rebuildCommandBuffer();
@@ -22,29 +22,29 @@ namespace VTX::Renderer
 		catch ( const std::exception & p_e )
 		{
 			VTX_ERROR( "{}", p_e.what() );
-			VTX_ERROR( "Can not build default backend" );
+			VTX_ERROR( "Can not disable rendering" );
 		}
 	}
 
 	FilePath Renderer::getShadersDir( const FilePath & p_applicationDir ) { return p_applicationDir / "shaders"; }
 
-	void Renderer::setOpenGL( const Context::HeadlessContextInfo & p_contextInfo, const FilePath & p_applicationDir )
+	void Renderer::setBackend( const Context::HeadlessContextInfo & p_contextInfo, const FilePath & p_applicationDir )
 	{
-		const Util::ScopedChrono timer( "[RENDERER] setOpenGL46 / headless context" );
+		const Util::ScopedChrono timer( "[RENDERER] setBackend / headless context" );
 
-		_context.setOpenGL( _width, _height, p_contextInfo, getShadersDir( p_applicationDir ) );
-		_onOpenGLSet();
+		_context.setBackend( _width, _height, p_contextInfo, getShadersDir( p_applicationDir ) );
+		_onBackendSet();
 	}
 
-	void Renderer::setOpenGL( const Context::ExternalContextInfo & p_contextInfo, const FilePath & p_applicationDir )
+	void Renderer::setBackend( const Context::ExternalContextInfo & p_contextInfo, const FilePath & p_applicationDir )
 	{
-		const Util::ScopedChrono timer( "[RENDERER] setOpenGL46 / external context" );
+		const Util::ScopedChrono timer( "[RENDERER] setBackend / external context" );
 
-		_context.setOpenGL( _width, _height, p_contextInfo, getShadersDir( p_applicationDir ) );
-		_onOpenGLSet();
+		_context.setBackend( _width, _height, p_contextInfo, getShadersDir( p_applicationDir ) );
+		_onBackendSet();
 	}
 
-	void Renderer::_onOpenGLSet()
+	void Renderer::_onBackendSet()
 	{
 		try
 		{
@@ -59,8 +59,8 @@ namespace VTX::Renderer
 		catch ( const std::exception & p_e )
 		{
 			VTX_ERROR( "{}", p_e.what() );
-			VTX_ERROR( "Can not build openGL 4.6 backend" );
-			setDefault();
+			VTX_ERROR( "Can not build backend" );
+			_setNullBackend();
 		}
 	}
 
@@ -123,7 +123,7 @@ namespace VTX::Renderer
 				return;
 			}
 
-			setDefault();
+			_setNullBackend();
 			_clearDirty();
 		};
 
