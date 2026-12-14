@@ -2,6 +2,7 @@
 
 #include "renderer/binary_buffer.hpp"
 #include "renderer/context/command_buffer.hpp"
+#include "renderer/context/opengl_context.hpp"
 #include "renderer/descriptors.hpp"
 #include "renderer/struct_infos.hpp"
 #include <functional>
@@ -29,13 +30,13 @@ namespace VTX::Renderer::Context
 		void setOpenGL(
 			size_t p_width,
 			size_t p_height,
-			const Desc::HeadlessContextInfo &,
+			const HeadlessContextInfo &,
 			const FilePath & p_shaderDir
 		);
 		void setOpenGL(
 			size_t p_width,
 			size_t p_height,
-			const Desc::ExternalContextInfo &,
+			const ExternalContextInfo &,
 			const FilePath & p_shaderDir
 		);
 

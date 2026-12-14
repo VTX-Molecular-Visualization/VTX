@@ -13,6 +13,7 @@
 #include "renderer/context/backend/gl/vertex_array.hpp"
 #include "renderer/context/backend/interop/opengl_cuda_interop.hpp"
 #include "renderer/context/command_buffer.hpp"
+#include "renderer/context/opengl_context.hpp"
 #include "renderer/descriptors.hpp"
 #include "renderer/resource_handler.hpp"
 #include "renderer/struct_infos.hpp"
@@ -64,8 +65,8 @@ namespace VTX::Renderer::Context::Backend
 		/**
 		 * @brief Default constructor.
 		 */
-		OpenGL( size_t p_width, size_t p_height, const Desc::HeadlessContextInfo &, FilePath p_shaderDir );
-		OpenGL( size_t p_width, size_t p_height, const Desc::ExternalContextInfo &, FilePath p_shaderDir );
+		OpenGL( size_t p_width, size_t p_height, const Context::HeadlessContextInfo &, FilePath p_shaderDir );
+		OpenGL( size_t p_width, size_t p_height, const Context::ExternalContextInfo &, FilePath p_shaderDir );
 		~OpenGL();
 
 		/**
@@ -178,7 +179,7 @@ namespace VTX::Renderer::Context::Backend
 		 * @brief Context.
 		 */
 		std::optional<GL::GLContextWrapper> _glContext;
-		Desc::ExternalContextInfo			_externalContext;
+		Context::ExternalContextInfo		_externalContext;
 
 		/**
 		 * @brief Render target (default framebuffer or offscreen).

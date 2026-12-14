@@ -1,0 +1,28 @@
+#include "renderer/builder/state/representation.hpp"
+#include "renderer/binary_buffer.hpp"
+#include "renderer/geometry/ses.hpp"
+
+namespace VTX::Renderer::Builder::State
+{
+	void Representation::upload(
+		Context::ContextWrapper &					   p_context,
+		std::span<const RepresentationAttribute::Data> p_representations
+	)
+	{
+		BinaryBuffer<E_LAYOUT_TYPE::Std140> buffer;
+		for ( const RepresentationAttribute::Data & representation : p_representations )
+		{
+			buffer.write( representation.sphereRadiusFixed );
+			buffer.write( representation.radiusSphereAdd );
+			buffer.write( static_cast<uint>( representation.isSphereRadiusFixed ) );
+			buffer.write( representation.radiusCylinder );
+			buffer.write( static_cast<uint>( representation.cylinderColorBlending ) );
+			buffer.write( static_cast<uint>( representation.ribbonColorBlending ) );
+			buffer.write( representation.sesProbeRadius );
+			buffer.write( Geometry::SES::MAX_PROBE_NEIGHBOR_NB );
+		}
+
+		buffer.close();
+		p_context.setBuffer( { "Representations" }, buffer.bytes() );
+	}
+} // namespace VTX::Renderer::Builder::State

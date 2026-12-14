@@ -1,6 +1,7 @@
 #include "renderer/context/backend/opengl.hpp"
 #include "renderer/binary_buffer.hpp"
 #include "renderer/context/backend/gl/debug.hpp"
+#include "renderer/context/opengl_context.hpp"
 #include <array>
 #include <numeric>
 #include <string>
@@ -242,7 +243,7 @@ namespace VTX::Renderer::Context::Backend
 	OpenGL::OpenGL( const size_t p_width, const size_t p_height, FilePath p_shaderDir ) :
 		_shaderPath( std::move( p_shaderDir ) )
 	{
-		VTX_INFO( "Initializing OpenGL {}.{} context", Desc::OPENGL_MAJOR_VERSION, Desc::OPENGL_MINOR_VERSION );
+		VTX_INFO( "Initializing OpenGL {}.{} context", Context::OPENGL_MAJOR_VERSION, Context::OPENGL_MINOR_VERSION );
 
 		assert( p_width > 0 );
 		assert( p_height > 0 );
@@ -255,10 +256,10 @@ namespace VTX::Renderer::Context::Backend
 	}
 
 	OpenGL::OpenGL(
-		const size_t					  p_width,
-		const size_t					  p_height,
-		const Desc::HeadlessContextInfo & p_contextInfo,
-		FilePath						  p_shaderDir
+		const size_t						 p_width,
+		const size_t						 p_height,
+		const Context::HeadlessContextInfo & p_contextInfo,
+		FilePath							 p_shaderDir
 
 	) : OpenGL( p_width, p_height, std::move( p_shaderDir ) )
 	{
@@ -277,10 +278,10 @@ namespace VTX::Renderer::Context::Backend
 	}
 
 	OpenGL::OpenGL(
-		const size_t					  p_width,
-		const size_t					  p_height,
-		const Desc::ExternalContextInfo & p_contextInfo,
-		FilePath						  p_shaderDir
+		const size_t						 p_width,
+		const size_t						 p_height,
+		const Context::ExternalContextInfo & p_contextInfo,
+		FilePath							 p_shaderDir
 	) : OpenGL( p_width, p_height, std::move( p_shaderDir ) )
 	{
 		_externalContext	  = p_contextInfo;
@@ -301,14 +302,14 @@ namespace VTX::Renderer::Context::Backend
 	void OpenGL::_initOpenGL()
 	{
 		// Check version.
-		if constexpr ( Desc::OPENGL_MINOR_VERSION == 6 )
+		if constexpr ( Context::OPENGL_MINOR_VERSION == 6 )
 		{
 			if ( not GLAD_GL_VERSION_4_6 )
 			{
 				throw GraphicException( "OpenGL 4.6 or higher is required" );
 			}
 		}
-		else if constexpr ( Desc::OPENGL_MINOR_VERSION == 5 )
+		else if constexpr ( Context::OPENGL_MINOR_VERSION == 5 )
 		{
 			if ( not GLAD_GL_VERSION_4_5 )
 			{
@@ -318,8 +319,8 @@ namespace VTX::Renderer::Context::Backend
 		else
 		{
 			static_assert(
-				Desc::OPENGL_MAJOR_VERSION == 4
-					&& ( Desc::OPENGL_MINOR_VERSION == 5 || Desc::OPENGL_MINOR_VERSION == 6 ),
+				Context::OPENGL_MAJOR_VERSION == 4
+					&& ( Context::OPENGL_MINOR_VERSION == 5 || Context::OPENGL_MINOR_VERSION == 6 ),
 				"Unsupported OpenGL version"
 			);
 		}
@@ -1013,12 +1014,10 @@ namespace VTX::Renderer::Context::Backend
 		return std::visit(
 			[ & ]( auto & p_buf )
 			{
-				using BB = std::decay_t<decltype( p_buf )>;
-
 				for ( const UniformValue & value : p_buffer.values )
 				{
 					const uint32_t	count = value.arrayCount ? *value.arrayCount : 1u;
-					const size_t	elem  = BB::rawElementSizeBytes( value.type );
+					const size_t	elem  = Desc::sizeOf( value.type );
 					const SpanBytes bytes { reinterpret_cast<const std::byte *>( value.data.data() ), elem };
 					for ( uint32_t i = 0; i < count; ++i )
 					{
@@ -1355,7 +1354,7 @@ namespace VTX::Renderer::Context::Backend
 			const Handle	   hBuffer	 = _bufferHandle( bufferKey, p_resources, p_chunk );
 			const GL::Buffer & vbo		 = _buffers.get( hBuffer );
 
-			const GLsizei stride = static_cast<GLsizei>( ga.columns * ga.components * ga.bytesPerComp );
+			const GLsizei stride = static_cast<GLsizei>( Desc::sizeOf( a.type ) );
 			for ( uint8_t col = 0; col < ga.columns; ++col )
 			{
 				const GLuint bindingIndex = location;

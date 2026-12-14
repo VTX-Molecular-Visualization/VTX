@@ -355,8 +355,6 @@ namespace VTX::Renderer::Geometry
 		std::span<const Index>	  p_atomIndices
 	)
 	{
-		// Util::ScopedChrono chrono( "SES construct" );
-
 		auto construction				 = std::make_unique<SurfaceConstruction>();
 		construction->surface			 = p_surface;
 		construction->rendererAtomOffset = p_inputAtomOffset;

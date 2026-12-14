@@ -1,11 +1,8 @@
 #include "renderer/renderer.hpp"
-#include "renderer/builder/mesh_build.hpp"
-#include "renderer/builder/model_build.hpp"
 #include "renderer/builder/render_graph_build.hpp"
-#include "renderer/builder/system_build.hpp"
-#include <unordered_map>
+#include "renderer/builder/state/representation_attribute.hpp"
+#include "renderer/builder/system/registry.hpp"
 #include <util/chrono.hpp>
-#include <util/enum.hpp>
 #include <util/exceptions.hpp>
 #include <vector>
 
@@ -20,13 +17,7 @@ namespace VTX::Renderer
 		_context.setNull();
 		try
 		{
-			Builder::RenderGraphRuntime::rebuildCommandBuffer(
-				_context,
-				_queue,
-				_graph.getResources(),
-				reinterpret_cast<uintptr_t>( &Renderer::_executeSESExternalPass ),
-				reinterpret_cast<uintptr_t>( this )
-			);
+			_rebuildCommandBuffer();
 		}
 		catch ( const std::exception & p_e )
 		{
@@ -37,7 +28,7 @@ namespace VTX::Renderer
 
 	FilePath Renderer::getShadersDir( const FilePath & p_applicationDir ) { return p_applicationDir / "shaders"; }
 
-	void Renderer::setOpenGL( const Desc::HeadlessContextInfo & p_contextInfo, const FilePath & p_applicationDir )
+	void Renderer::setOpenGL( const Context::HeadlessContextInfo & p_contextInfo, const FilePath & p_applicationDir )
 	{
 		const Util::ScopedChrono timer( "[RENDERER] setOpenGL46 / headless context" );
 
@@ -45,7 +36,7 @@ namespace VTX::Renderer
 		_onOpenGLSet();
 	}
 
-	void Renderer::setOpenGL( const Desc::ExternalContextInfo & p_contextInfo, const FilePath & p_applicationDir )
+	void Renderer::setOpenGL( const Context::ExternalContextInfo & p_contextInfo, const FilePath & p_applicationDir )
 	{
 		const Util::ScopedChrono timer( "[RENDERER] setOpenGL46 / external context" );
 
@@ -57,13 +48,7 @@ namespace VTX::Renderer
 	{
 		try
 		{
-			Builder::RenderGraphRuntime::rebuildCommandBuffer(
-				_context,
-				_queue,
-				_graph.getResources(),
-				reinterpret_cast<uintptr_t>( &Renderer::_executeSESExternalPass ),
-				reinterpret_cast<uintptr_t>( this )
-			);
+			_rebuildCommandBuffer();
 			_markDirty( Cache::E_RENDERER_DIRTY::ENVIRONMENT );
 			_context.fillInfos( _infos );
 			if ( onReady )
@@ -118,11 +103,8 @@ namespace VTX::Renderer
 	{
 		_context.clear();
 		_graph.clear();
-		_voxels		   = {};
-		_dirtyRenderer = Cache::E_RENDERER_DIRTY::NONE;
-		_dirtySystems.clear();
-		_dirtyRepresentations.clear();
-		_flushRetried = false;
+		_voxels = {};
+		_clearDirty();
 	}
 
 	bool Renderer::render( const float p_deltaTime, const float p_elapsedTime ) noexcept
@@ -141,11 +123,8 @@ namespace VTX::Renderer
 				return;
 			}
 
-			_flushRetried = false;
 			setDefault();
-			_dirtyRenderer = Cache::E_RENDERER_DIRTY::NONE;
-			_dirtySystems.clear();
-			_dirtyRepresentations.clear();
+			_clearDirty();
 		};
 
 		if ( hasDirty )
@@ -319,392 +298,15 @@ namespace VTX::Renderer
 		return _infos;
 	}
 
-	void Renderer::_flushDirty()
+	void Renderer::_rebuildCommandBuffer()
 	{
-		using RendererDirty		  = Cache::E_RENDERER_DIRTY;
-		using RepresentationDirty = Cache::E_REPRESENTATION_DIRTY;
-		using SystemDirty		  = Cache::E_SYSTEM_DIRTY;
-
-		auto hasDirty = []( const auto p_flags, const auto p_bit ) { return Util::Enum::hasAnyBit( p_flags, p_bit ); };
-
-		std::unordered_map<Desc::Handle, SystemDirty>		  dirtySystems;
-		std::unordered_map<Desc::Handle, RepresentationDirty> dirtyRepresentations;
-		std::unordered_set<Desc::Handle>					  geometryRefreshSystems;
-		std::vector<Desc::Handle>							  deletingSystems;
-		for ( const DirtySystem & dirty : _dirtySystems )
-		{
-			if ( not _systems.contains( dirty.handle ) )
-			{
-				continue;
-			}
-
-			dirtySystems[ dirty.handle ] |= dirty.flags;
-		}
-
-		for ( const auto & [ system, flags ] : dirtySystems )
-		{
-			if ( hasDirty( flags, SystemDirty::DELETING ) )
-			{
-				deletingSystems.emplace_back( system );
-			}
-		}
-
-		if ( not deletingSystems.empty() )
-		{
-			for ( const Desc::Handle system : deletingSystems )
-			{
-				Builder::SystemRegistry::removeSystemConstruction( _context, _geometries, system );
-				_systems.erase( system );
-				dirtySystems.erase( system );
-			}
-			std::erase_if(
-				_dirtySystems,
-				[ this ]( const DirtySystem & p_dirty ) { return not _systems.contains( p_dirty.handle ); }
-			);
-
-			_dirtyRenderer |= RendererDirty::ALL;
-		}
-		for ( const DirtyRepresentation & dirty : _dirtyRepresentations )
-		{
-			if ( not _representations.contains( dirty.handle ) )
-			{
-				continue;
-			}
-
-			dirtyRepresentations[ dirty.handle ] |= dirty.flags;
-		}
-
-		for ( const auto & [ system, flags ] : dirtySystems )
-		{
-			if ( hasDirty( flags, SystemDirty::STRUCTURE ) )
-			{
-				_dirtyRenderer |= RendererDirty::ALL;
-				break;
-			}
-		}
-
-		const bool fullRefresh				   = Util::Enum::hasAllBits( _dirtyRenderer, RendererDirty::ALL );
-		bool	   geometryVisibilityRefreshed = false;
-		bool	   geometryIndexesUploaded	   = false;
-		if ( fullRefresh )
-		{
-			Builder::SystemRegistry::clearSystemRanges( _layouts, _geometries, geometryRefreshSystems );
-			Builder::MeshRegistry::clear( _layouts, _geometries );
-
-			for ( const auto entry : _systems.entries() )
-			{
-				Builder::SystemRegistry::registerSystem( _systems, _geometries, _layouts, entry.handle );
-				geometryRefreshSystems.insert( entry.handle );
-			}
-			for ( const auto entry : _meshes.entries() )
-			{
-				Builder::MeshRegistry::registerMesh( _meshes, _geometries, _layouts, entry.handle );
-			}
-		}
-
-		bool graphChanged = false;
-		if ( fullRefresh || hasDirty( _dirtyRenderer, RendererDirty::GRAPH ) )
-		{
-			graphChanged = Builder::RenderGraphRuntime::refreshGraph(
-				_graphicsConfig.data, _config, _graph, _queue, _layouts, _geometries
-			);
-			if ( graphChanged )
-			{
-				Builder::RenderGraphRuntime::rebuildCommandBuffer(
-					_context,
-					_queue,
-					_graph.getResources(),
-					reinterpret_cast<uintptr_t>( &Renderer::_executeSESExternalPass ),
-					reinterpret_cast<uintptr_t>( this )
-				);
-			}
-		}
-		bool updateGraphicsConfig
-			= fullRefresh || graphChanged || hasDirty( _dirtyRenderer, RendererDirty::GRAPHICS_CONFIG );
-		const bool updateColorLayout
-			= fullRefresh || graphChanged || hasDirty( _dirtyRenderer, RendererDirty::COLOR_LAYOUT );
-		if ( fullRefresh )
-		{
-			dirtyRepresentations.clear();
-			for ( const auto entry : _representations.entries() )
-			{
-				dirtyRepresentations.emplace( entry.handle, RepresentationDirty::ALL );
-			}
-		}
-		const bool updateRepresentations = fullRefresh || hasDirty( _dirtyRenderer, RendererDirty::REPRESENTATIONS )
-										   || not dirtyRepresentations.empty();
-
-		if ( not dirtyRepresentations.empty() )
-		{
-			for ( const auto & [ representation, flags ] : dirtyRepresentations )
-			{
-				Builder::RepresentationState::refreshCache( _representations.get( representation ) );
-			}
-		}
-
-		if ( updateRepresentations )
-		{
-			for ( const auto entry : _systems.entries() )
-			{
-				dirtySystems[ entry.handle ] |= SystemDirty::REPRESENTATION;
-			}
-		}
-		if ( fullRefresh )
-		{
-			Builder::AtomLayout::allocateInputs( _context, _layouts );
-
-			for ( const auto entry : _systems.entries() )
-			{
-				const Desc::Handle system = entry.handle;
-				Builder::AtomLayout::uploadInput( _context, _systems, _layouts, system, geometryRefreshSystems );
-				Builder::SystemVisibility::uploadInput( _systems, system, geometryRefreshSystems );
-			}
-
-			for ( const auto & system : geometryRefreshSystems )
-			{
-				Builder::SystemVisibility::refreshGeometryVisibility(
-					_context, _systems, _representations, _layouts, _geometries, system
-				);
-			}
-			geometryVisibilityRefreshed = true;
-
-			Builder::ResidueLayout::allocateInputs( _context, _layouts );
-
-			for ( const auto entry : _systems.entries() )
-			{
-				const Desc::Handle system = entry.handle;
-				Builder::ResidueLayout::uploadInput( _context, _layouts, _geometries, system, _systems.get( system ) );
-				Builder::RibbonGeometry::uploadPositions(
-					_context, _layouts, _geometries, system, _systems.get( system ).data.trajectory
-				);
-			}
-
-			Builder::GeometryBuffers::allocateOutputs( _context, _geometries );
-
-			for ( const auto entry : _systems.entries() )
-			{
-				const Desc::Handle system = entry.handle;
-				Builder::RibbonGeometry::writeOutput( _context, _geometries, system );
-				Builder::GeometryBuffers::writeOutput( _context, _geometries, system );
-			}
-
-			for ( const auto & system : geometryRefreshSystems )
-			{
-				_geometries.uploadIndexes( _context, system );
-			}
-			geometryIndexesUploaded = true;
-
-			Builder::MeshRegistry::upload( _context, _meshes, _geometries, _layouts );
-
-			Builder::Models::upload( _context, _camera, _systems, _meshes );
-		}
-
-		bool updateModels		  = fullRefresh;
-		bool updateDrawRanges	  = fullRefresh || hasDirty( _dirtyRenderer, RendererDirty::DRAW_RANGES );
-		bool updateGeometryChunks = fullRefresh || hasDirty( _dirtyRenderer, RendererDirty::GEOMETRY_CHUNKS );
-		bool updateExternalPasses = fullRefresh || hasDirty( _dirtyRenderer, RendererDirty::EXTERNAL_PASSES );
-		bool updateCommandBuffer  = fullRefresh || hasDirty( _dirtyRenderer, RendererDirty::COMMAND_BUFFER );
-		if ( fullRefresh || hasDirty( _dirtyRenderer, RendererDirty::VOXELS ) )
-		{
-			_geometries.grid.setVoxelCount( _voxels.mins.size() );
-			_layouts.voxels.resizeStorage( _context, _geometries.grid.voxelCount() );
-
-			_layouts.voxels.upload<Layout::VOXEL_ATTR::MINS, Vec3f>(
-				_context, Desc::NO_HANDLE, std::span<const Vec3f> { _voxels.mins }
-			);
-			_layouts.voxels.upload<Layout::VOXEL_ATTR::MAXS, Vec3f>(
-				_context, Desc::NO_HANDLE, std::span<const Vec3f> { _voxels.maxs }
-			);
-
-			updateDrawRanges = true;
-		}
-		if ( fullRefresh || hasDirty( _dirtyRenderer, RendererDirty::CAMERA ) )
-		{
-			Builder::CameraState::upload( _context, _camera, width(), height() );
-			updateModels = true;
-		}
-		if ( hasDirty( _dirtyRenderer, RendererDirty::MODELS ) )
-		{
-			updateModels = true;
-		}
-
-		if ( not fullRefresh )
-		{
-			for ( const auto & [ system, flags ] : dirtySystems )
-			{
-				const Cache::System & cache = _systems.get( system );
-
-				if ( hasDirty( flags, SystemDirty::TRANSFORM ) )
-				{
-					updateModels = true;
-				}
-				if ( hasDirty( flags, SystemDirty::TRAJECTORY ) )
-				{
-					Builder::AtomLayout::uploadPositions( _context, _systems, _layouts, system, cache.data.trajectory );
-					Builder::RibbonGeometry::uploadPositions(
-						_context, _layouts, _geometries, system, cache.data.trajectory
-					);
-					if ( _geometries.ses.built( system ) )
-					{
-						_geometries.ses.invalidateForRecompute( _context, system );
-						geometryRefreshSystems.insert( system );
-					}
-				}
-				if ( hasDirty( flags, SystemDirty::COLOR ) )
-				{
-					Builder::AtomLayout::refreshColors( _context, _systems, _layouts, system );
-					Builder::ResidueLayout::uploadInput( _context, _layouts, _geometries, system, cache );
-				}
-				if ( hasDirty( flags, SystemDirty::REPRESENTATION ) )
-				{
-					const std::vector<RepresentationIndex> atomRepresentations
-						= Builder::AtomLayout::buildAtomRepresentations( cache );
-					Builder::AtomLayout::uploadRepresentations(
-						_context, _layouts, system, atomRepresentations, geometryRefreshSystems
-					);
-					Builder::ResidueLayout::uploadRepresentations(
-						_context, _layouts, _geometries, system, atomRepresentations
-					);
-					geometryRefreshSystems.insert( system );
-				}
-				if ( hasDirty( flags, SystemDirty::VISIBILITY ) )
-				{
-					Builder::SystemVisibility::uploadVisibility( _systems, geometryRefreshSystems, system );
-					geometryRefreshSystems.insert( system );
-				}
-				if ( hasDirty( flags, SystemDirty::SELECTION ) )
-				{
-					const std::vector<Flag> atomFlags = Builder::AtomLayout::buildAtomFlags( cache );
-					Builder::AtomLayout::uploadSelection( _context, _layouts, system, atomFlags );
-					Builder::ResidueLayout::uploadSelection( _context, _layouts, _geometries, system, atomFlags );
-					geometryRefreshSystems.insert( system );
-				}
-			}
-		}
-
-		if ( updateModels )
-		{
-			Builder::Models::upload( _context, _camera, _systems, _meshes );
-		}
-
-		if ( not geometryVisibilityRefreshed )
-		{
-			for ( const auto & system : geometryRefreshSystems )
-			{
-				Builder::SystemVisibility::refreshGeometryVisibility(
-					_context, _systems, _representations, _layouts, _geometries, system
-				);
-			}
-		}
-		if ( not geometryIndexesUploaded )
-		{
-			if ( not geometryRefreshSystems.empty() )
-			{
-				Builder::ResidueLayout::allocateInputs( _context, _layouts );
-
-				for ( const auto entry : _systems.entries() )
-				{
-					const Desc::Handle system = entry.handle;
-					Builder::ResidueLayout::uploadInput(
-						_context, _layouts, _geometries, system, _systems.get( system )
-					);
-					Builder::RibbonGeometry::uploadPositions(
-						_context, _layouts, _geometries, system, _systems.get( system ).data.trajectory
-					);
-				}
-
-				Builder::GeometryBuffers::allocateOutputs( _context, _geometries );
-
-				for ( const auto entry : _systems.entries() )
-				{
-					const Desc::Handle system = entry.handle;
-					Builder::RibbonGeometry::writeOutput( _context, _geometries, system );
-					Builder::GeometryBuffers::writeOutput( _context, _geometries, system );
-					_geometries.uploadIndexes( _context, system );
-				}
-			}
-		}
-
-		if ( not geometryRefreshSystems.empty() )
-		{
-			updateDrawRanges	 = true;
-			updateGeometryChunks = true;
-			updateExternalPasses = true;
-		}
-
-		if ( updateDrawRanges )
-		{
-			_geometries.buildDrawRanges( _context, _systems, _meshes );
-		}
-		if ( updateGeometryChunks && Builder::RenderGraphRuntime::syncGeometryChunks( _graph, _geometries ) )
-		{
-			updateCommandBuffer = true;
-		}
-		if ( updateCommandBuffer )
-		{
-			Builder::RenderGraphRuntime::rebuildCommandBuffer(
-				_context,
-				_queue,
-				_graph.getResources(),
-				reinterpret_cast<uintptr_t>( &Renderer::_executeSESExternalPass ),
-				reinterpret_cast<uintptr_t>( this )
-			);
-		}
-		if ( hasDirty( _dirtyRenderer, RendererDirty::ENVIRONMENT )
-			 && _graphicsConfig.data.shading.backgroundMode == E_BACKGROUND_MODE::ENVIRONMENT
-			 && _graphicsConfig.data.shading.environmentPath )
-		{
-			try
-			{
-				Builder::PostProcess::Shading::loadEnvironment( _context, _graphicsConfig.data.shading );
-			}
-			catch ( const std::exception & p_e )
-			{
-				VTX_ERROR( "Environment update failed: {}", p_e.what() );
-				_graphicsConfig.data.shading.environmentPath.reset();
-				updateGraphicsConfig = true;
-			}
-		}
-		if ( hasDirty( _dirtyRenderer, RendererDirty::MATERIAL_TEXTURES ) )
-		{
-			try
-			{
-				Builder::PostProcess::Shading::loadMaterialTextures( _context, _graphicsConfig.data.shading );
-			}
-			catch ( const std::exception & p_e )
-			{
-				VTX_ERROR( "Material textures update failed: {}", p_e.what() );
-				Material & material = _graphicsConfig.data.shading.material;
-				material.albedoTexture.reset();
-				material.normalTexture.reset();
-				material.metallicTexture.reset();
-				material.roughnessTexture.reset();
-				material.ambientOcclusionTexture.reset();
-				material.emissiveTexture.reset();
-				updateGraphicsConfig = true;
-			}
-		}
-		if ( updateRepresentations )
-		{
-			Builder::RepresentationState::upload( _context, _representations );
-		}
-		if ( updateGraphicsConfig )
-		{
-			Builder::GraphicsConfigState::upload( _context, _graphicsConfig.data );
-		}
-		if ( updateColorLayout )
-		{
-			Builder::ColorLayoutState::upload( _context, _colorLayout );
-		}
-		if ( updateExternalPasses )
-		{
-			Builder::RenderGraphRuntime::markSESDirty( _context, _geometries );
-		}
-
-		_dirtyRenderer = RendererDirty::NONE;
-		_dirtySystems.clear();
-		_dirtyRepresentations.clear();
-		_flushRetried = false;
+		Builder::RenderGraphRuntime::rebuildCommandBuffer(
+			_context,
+			_queue,
+			_graph.getResources(),
+			reinterpret_cast<uintptr_t>( &Renderer::_executeSESExternalPass ),
+			reinterpret_cast<uintptr_t>( this )
+		);
 	}
 
 	void Renderer::_executeSESExternalPass( const uintptr_t p_context )
@@ -786,7 +388,7 @@ namespace VTX::Renderer
 	Desc::Handle Renderer::addRepresentation( const Representation & p_representation )
 	{
 		const Desc::Handle handle
-			= _representations.emplace( Builder::RepresentationState::buildCache( p_representation ) );
+			= _representations.emplace( Builder::State::RepresentationAttribute::buildCache( p_representation ) );
 
 		_markDirty( Cache::E_RENDERER_DIRTY::REPRESENTATIONS );
 
@@ -823,7 +425,7 @@ namespace VTX::Renderer
 	Desc::Handle Renderer::addSystem( const Cache::System & p_system )
 	{
 		const Desc::Handle handle = _systems.emplace( p_system );
-		Builder::SystemRegistry::registerSystem( _systems, _geometries, _layouts, handle );
+		Builder::System::Registry::registerSystem( _systems, _geometries, _layouts, handle );
 
 		_markDirty( Cache::E_RENDERER_DIRTY::ALL );
 		_dirtySystems.emplace_back( handle, Cache::E_SYSTEM_DIRTY::ALL );
@@ -887,13 +489,7 @@ namespace VTX::Renderer
 				return false;
 			}
 
-			Builder::RenderGraphRuntime::rebuildCommandBuffer(
-				_context,
-				_queue,
-				_graph.getResources(),
-				reinterpret_cast<uintptr_t>( &Renderer::_executeSESExternalPass ),
-				reinterpret_cast<uintptr_t>( this )
-			);
+			_rebuildCommandBuffer();
 
 			return true;
 		}
@@ -914,13 +510,7 @@ namespace VTX::Renderer
 				return false;
 			}
 
-			Builder::RenderGraphRuntime::rebuildCommandBuffer(
-				_context,
-				_queue,
-				_graph.getResources(),
-				reinterpret_cast<uintptr_t>( &Renderer::_executeSESExternalPass ),
-				reinterpret_cast<uintptr_t>( this )
-			);
+			_rebuildCommandBuffer();
 
 			return true;
 		}

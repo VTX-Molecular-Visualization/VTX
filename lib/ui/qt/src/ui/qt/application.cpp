@@ -247,7 +247,7 @@ namespace VTX::UI::QT
 
 		Widget::OpenGLRenderer & glRenderer = *openGLRenderer;
 
-		Renderer::Desc::ExternalContextInfo contextInfo;
+		Renderer::Context::ExternalContextInfo contextInfo;
 		contextInfo.getProcAddress
 			= [ &glRenderer ]( const char * const p_name ) { return glRenderer.getGLProcAddress( p_name ); };
 		contextInfo.swapBuffers		   = [ &glRenderer ]() { glRenderer.swapGLBuffers(); };

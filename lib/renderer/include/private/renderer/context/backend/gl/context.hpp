@@ -13,6 +13,7 @@
 
 #include <GL/wglext.h>
 #include <Windows.h>
+#include <renderer/context/opengl_context.hpp>
 #include <renderer/descriptors.hpp>
 #include <util/logger.hpp>
 
@@ -27,7 +28,7 @@ namespace VTX::Renderer::Context::Backend::GL
 
 		~WGLContextWrapper() { destroy(); }
 
-		void init( const Desc::HeadlessContextInfo & )
+		void init( const Context::HeadlessContextInfo & )
 		{
 			VTX_TRACE( "[WGL] Creating headless context" );
 
@@ -116,9 +117,9 @@ namespace VTX::Renderer::Context::Backend::GL
 
 			wglMakeCurrent( nullptr, nullptr );
 			const int contextAttribs[] = { WGL_CONTEXT_MAJOR_VERSION_ARB,
-										   Desc::OPENGL_MAJOR_VERSION,
+										   Context::OPENGL_MAJOR_VERSION,
 										   WGL_CONTEXT_MINOR_VERSION_ARB,
-										   Desc::OPENGL_MINOR_VERSION,
+										   Context::OPENGL_MINOR_VERSION,
 
 										   WGL_CONTEXT_PROFILE_MASK_ARB,
 										   WGL_CONTEXT_CORE_PROFILE_BIT_ARB,
@@ -161,7 +162,7 @@ namespace VTX::Renderer::Context::Backend::GL
 			}
 
 			VTX_TRACE(
-				"[WGL] Core profile context {}.{} created", Desc::OPENGL_MAJOR_VERSION, Desc::OPENGL_MINOR_VERSION
+				"[WGL] Core profile context {}.{} created", Context::OPENGL_MAJOR_VERSION, Context::OPENGL_MINOR_VERSION
 			);
 			makeCurrent();
 		}
@@ -297,6 +298,7 @@ namespace VTX::Renderer::Context::Backend::GL
 // ============================================================
 #elif defined( __APPLE__ )
 
+#include <renderer/context/opengl_context.hpp>
 #include <renderer/descriptors.hpp>
 
 namespace VTX::Renderer::Context::Backend::GL
@@ -308,7 +310,7 @@ namespace VTX::Renderer::Context::Backend::GL
 
 		~MacOSGLContextWrapper() { destroy(); }
 
-		void init( const Desc::HeadlessContextInfo & )
+		void init( const Context::HeadlessContextInfo & )
 		{ throw std::runtime_error( "macOS OpenGL context creation is not implemented yet" ); }
 
 		void * getProcAddress() { return nullptr; }
@@ -334,6 +336,7 @@ namespace VTX::Renderer::Context::Backend::GL
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <array>
+#include <renderer/context/opengl_context.hpp>
 #include <renderer/descriptors.hpp>
 #include <string_view>
 #include <util/logger.hpp>
@@ -349,7 +352,7 @@ namespace VTX::Renderer::Context::Backend::GL
 
 		~EGLContextWrapper() { destroy(); }
 
-		void init( const Desc::HeadlessContextInfo & )
+		void init( const Context::HeadlessContextInfo & )
 		{
 			VTX_TRACE( "[EGL] Creating headless context" );
 
@@ -403,9 +406,9 @@ namespace VTX::Renderer::Context::Backend::GL
 			}
 
 			const EGLint contextAttribs[] = { EGL_CONTEXT_MAJOR_VERSION,
-											  Desc::OPENGL_MAJOR_VERSION,
+											  Context::OPENGL_MAJOR_VERSION,
 											  EGL_CONTEXT_MINOR_VERSION,
-											  Desc::OPENGL_MINOR_VERSION,
+											  Context::OPENGL_MINOR_VERSION,
 
 											  EGL_CONTEXT_OPENGL_PROFILE_MASK,
 											  EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT,
@@ -427,7 +430,7 @@ namespace VTX::Renderer::Context::Backend::GL
 			}
 
 			VTX_TRACE(
-				"[EGL] Core profile context {}.{} created", Desc::OPENGL_MAJOR_VERSION, Desc::OPENGL_MINOR_VERSION
+				"[EGL] Core profile context {}.{} created", Context::OPENGL_MAJOR_VERSION, Context::OPENGL_MINOR_VERSION
 			);
 			makeCurrent();
 		}

@@ -1,16 +1,32 @@
 #pragma once
 
+#include "renderer/caches.hpp"
 #include "renderer/context/context_wrapper.hpp"
+#include <cassert>
+#include <initializer_list>
+#include <span>
+#include <type_traits>
+#include <unordered_map>
+#include <util/math.hpp>
+#include <util/types.hpp>
 
 namespace VTX::Renderer::Layout
 {
 	/**
 	 * @brief Base layout struct to handle attribute buffers.
 	 */
-	class BaseLayout : public Desc::VertexLayout
+	template<typename E>
+		requires std::is_enum_v<E>
+	class BaseLayout
 	{
 	  public:
-		virtual ~BaseLayout() = default;
+		/**
+		 * @brief Construct with attributes.
+		 */
+		explicit BaseLayout( std::initializer_list<Desc::VertexAttribute> p_attributes ) :
+			_vertexLayout { p_attributes }
+		{
+		}
 
 		/**
 		 * @brief Push a range.
@@ -22,10 +38,8 @@ namespace VTX::Renderer::Layout
 				return;
 			}
 
-			const Index		 last = _rangeList.isEmpty() ? 0 : _rangeList.getLast();
-			const IndexRange r	  = IndexRange::fromFirstCount( last, p_count );
-			_ranges[ p_handle ]	  = r;
-			_rangeList.addRange( r );
+			_ranges[ p_handle ] = IndexRange::fromFirstCount( _count, p_count );
+			_count += p_count;
 		}
 
 		/**
@@ -34,7 +48,7 @@ namespace VTX::Renderer::Layout
 		void clear()
 		{
 			_ranges.clear();
-			_rangeList.clear();
+			_count = 0;
 		}
 
 		/**
@@ -42,8 +56,13 @@ namespace VTX::Renderer::Layout
 		 */
 		void resize( Context::ContextWrapper & p_context )
 		{
-			const Index size = _rangeList.count();
-			_resize( p_context, size == 0 ? 1 : size );
+			const Index capacity = _count == 0 ? 1 : _count;
+
+			for ( const Desc::VertexAttribute & attribute : _vertexLayout.attributes )
+			{
+				const size_t bytes = Util::Math::alignUp<size_t>( capacity * Desc::sizeOf( attribute.type ), 4 );
+				p_context.setBuffer<std::byte>( { attribute.name }, bytes );
+			}
 		}
 
 		/**
@@ -53,7 +72,7 @@ namespace VTX::Renderer::Layout
 		{
 			assert( _ranges.contains( p_handle ) );
 
-			return _ranges[ p_handle ].getFirst();
+			return _ranges.find( p_handle )->second.getFirst();
 		}
 
 		/**
@@ -63,20 +82,39 @@ namespace VTX::Renderer::Layout
 		{
 			assert( _ranges.contains( p_handle ) );
 
-			return _ranges[ p_handle ].getCount();
+			return _ranges.find( p_handle )->second.getCount();
 		}
 
-	  protected:
 		/**
-		 * @brief Resize whole layout.
+		 * @brief Upload data to GPU.
 		 */
-		virtual void _resize( Context::ContextWrapper &, Index ) = 0;
+		template<E A, typename T>
+		void upload( Context::ContextWrapper & p_context, const Desc::Handle p_handle, std::span<const T> p_data )
+		{
+			const size_t attribute = static_cast<size_t>( toUnderlying( A ) );
+
+			assert( attribute < _vertexLayout.attributes.size() );
+			assert( sizeof( T ) == Desc::sizeOf( _vertexLayout.attributes[ attribute ].type ) );
+			assert( p_data.size() <= size( p_handle ) );
+
+			p_context.setBuffer<T>( { _vertexLayout.attributes[ attribute ].name }, p_data, offset( p_handle ) );
+		}
+
+		/**
+		 * @brief Get layout.
+		 */
+		const Desc::VertexLayout & vertexLayout() const { return _vertexLayout; }
 
 	  private:
 		/**
+		 * @brief Vertex layout.
+		 */
+		Desc::VertexLayout _vertexLayout;
+
+		/**
 		 * @brief Range to draw per system (global indexes).
 		 */
-		mutable std::unordered_map<Desc::Handle, IndexRange> _ranges;
-		IndexRangeList										 _rangeList;
+		std::unordered_map<Desc::Handle, IndexRange> _ranges;
+		Index										 _count = 0;
 	};
 } // namespace VTX::Renderer::Layout

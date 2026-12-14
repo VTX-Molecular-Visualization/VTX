@@ -202,12 +202,8 @@ namespace VTX::Renderer
 
 			assert( _opened );
 
-			const size_t elemRaw = rawElementSizeBytes( p_type );
+			const size_t elemRaw = Desc::sizeOf( p_type );
 
-			if ( elemRaw == 0 )
-			{
-				throw GraphicException( "Unsupported E_TYPE for BinaryBuffer::write(E_TYPE, SpanBytes)" );
-			}
 			assert( ( p_src.size() % elemRaw ) == 0 && "p_src size must be multiple of element raw size" );
 
 			const uint32_t count = static_cast<uint32_t>( p_src.size() / elemRaw );
@@ -224,7 +220,7 @@ namespace VTX::Renderer
 				{
 				case E_TYPE::BOOL:
 				{
-					const uint32_t u = _readValue<uint32_t>( p_src, byteOffset );
+					const uint32_t u = _readValue<uint8_t>( p_src, byteOffset );
 					off				 = write<uint32_t>( u );
 					break;
 				}
@@ -276,7 +272,7 @@ namespace VTX::Renderer
 					break;
 				}
 
-				default: assert( false && "Unsupported E_TYPE" ); break;
+				default: throw GraphicException( "Unsupported E_TYPE for BinaryBuffer::write(E_TYPE, SpanBytes)" );
 				}
 
 				if ( first )
@@ -299,32 +295,6 @@ namespace VTX::Renderer
 
 			// std::as_bytes converts a span of T to a span of bytes, modifying the size accordingly.
 			return std::as_bytes( std::span<const T, 1>( &p_v, 1 ) );
-		}
-
-		/**
-		 * @brief Get the raw size in bytes of an element of type E_TYPE.
-		 */
-		static constexpr size_t rawElementSizeBytes( const Desc::E_TYPE p_type )
-		{
-			using namespace Desc;
-
-			switch ( p_type )
-			{
-			case E_TYPE::BOOL: return sizeof( uint32_t );
-			case E_TYPE::INT: return sizeof( int32_t );
-			case E_TYPE::UINT: return sizeof( uint32_t );
-			case E_TYPE::FLOAT: return sizeof( float );
-
-			case E_TYPE::VEC2I: return sizeof( Vec2i );
-			case E_TYPE::VEC2F: return sizeof( Vec2f );
-			case E_TYPE::VEC3F: return sizeof( Vec3f );
-			case E_TYPE::VEC4F: return sizeof( Vec4f );
-
-			case E_TYPE::MAT3F: return sizeof( Mat3f );
-			case E_TYPE::MAT4F: return sizeof( Mat4f );
-
-			default: return 0;
-			}
 		}
 
 		/**

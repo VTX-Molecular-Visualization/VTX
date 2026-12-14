@@ -51,8 +51,8 @@ namespace VTX::Renderer
 		 * @brief Set graphic context.
 		 */
 		void setDefault();
-		void setOpenGL( const Desc::HeadlessContextInfo &, const FilePath & p_applicationDir );
-		void setOpenGL( const Desc::ExternalContextInfo &, const FilePath & p_applicationDir );
+		void setOpenGL( const Context::HeadlessContextInfo &, const FilePath & p_applicationDir );
+		void setOpenGL( const Context::ExternalContextInfo &, const FilePath & p_applicationDir );
 
 		/**
 		 * @brief Resize the renderer.
@@ -275,9 +275,13 @@ namespace VTX::Renderer
 		Util::AtomicCallback _onPending;
 
 		/**
-		 * @brief Flush pending renderer refreshes.
+		 * @brief Manage pending renderer refreshes.
 		 */
+		class Flush;
+
+		void _rebuildCommandBuffer();
 		void _flushDirty();
+		void _clearDirty() noexcept;
 
 		/**
 		 * @brief Check if pending refreshes.
