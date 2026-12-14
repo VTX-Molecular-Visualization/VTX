@@ -124,8 +124,6 @@ namespace VTX::Renderer::Geometry
 
 		Index size( const Desc::Handle p_handle ) const
 		{
-			assert( _resources.contains( p_handle ) );
-
 			const auto it = _resources.find( p_handle );
 			assert( it != _resources.end() );
 			return it->second.range.getCount();
@@ -133,8 +131,6 @@ namespace VTX::Renderer::Geometry
 
 		Index offset( const Desc::Handle p_handle ) const
 		{
-			assert( _resources.contains( p_handle ) );
-
 			const auto it = _resources.find( p_handle );
 			assert( it != _resources.end() );
 			return it->second.range.getFirst();

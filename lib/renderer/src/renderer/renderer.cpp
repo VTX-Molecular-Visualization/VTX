@@ -479,48 +479,6 @@ namespace VTX::Renderer
 		_markDirty( Cache::E_RENDERER_DIRTY::MODELS );
 	}
 
-	bool Renderer::ensureBufferChunk( const Desc::BufferRef & p_ref )
-	{
-		try
-		{
-			const bool created = _context.ensureBufferChunk( p_ref );
-			if ( not created )
-			{
-				return false;
-			}
-
-			_rebuildCommandBuffer();
-
-			return true;
-		}
-		catch ( ... )
-		{
-			_markDirty( Cache::E_RENDERER_DIRTY::COMMAND_BUFFER );
-			throw;
-		}
-	}
-
-	bool Renderer::releaseBufferChunk( const Desc::BufferRef & p_ref )
-	{
-		try
-		{
-			const bool released = _context.releaseBufferChunk( p_ref );
-			if ( not released )
-			{
-				return false;
-			}
-
-			_rebuildCommandBuffer();
-
-			return true;
-		}
-		catch ( ... )
-		{
-			_markDirty( Cache::E_RENDERER_DIRTY::COMMAND_BUFFER );
-			throw;
-		}
-	}
-
 	void Renderer::setSystemTransform( const Desc::Handle p_handle, const Mat4f & p_transform )
 	{
 		assert( _systems.contains( p_handle ) );

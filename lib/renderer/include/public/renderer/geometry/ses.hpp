@@ -81,9 +81,7 @@ namespace VTX::Renderer::Geometry
 				}
 
 				_addRange( p_surface, p_count, p_count );
-				_systems.emplace( p_surface, p_system );
-				_representations.emplace( p_surface, p_representation );
-				_dataOffsets.emplace( p_surface, p_dataOffset );
+				_surfaceInfos.emplace( p_surface, SurfaceInfo { p_system, p_representation, p_dataOffset } );
 				totalSize += p_count;
 
 				if ( p_count > 0 )
@@ -99,9 +97,7 @@ namespace VTX::Renderer::Geometry
 			void clear() override
 			{
 				BaseGeometry::clear();
-				_systems.clear();
-				_representations.clear();
-				_dataOffsets.clear();
+				_surfaceInfos.clear();
 				totalSize = 0;
 			}
 
@@ -114,9 +110,7 @@ namespace VTX::Renderer::Geometry
 				}
 
 				_removeRange( p_surface );
-				_systems.erase( p_surface );
-				_representations.erase( p_surface );
-				_dataOffsets.erase( p_surface );
+				_surfaceInfos.erase( p_surface );
 				std::erase( chunks, p_surface );
 			}
 
@@ -196,40 +190,33 @@ namespace VTX::Renderer::Geometry
 					return {};
 				}
 
+				const SurfaceInfo & info = _surfaceInfo( p_surface );
+
 				return { Desc::DrawIndexedIndirectRecord {
 					Desc::DrawIndexedIndirectCommand { static_cast<uint32_t>( data.indices.size() ), 1, 0, 0, 0 },
-					static_cast<uint32_t>( _system( p_surface ) ),
-					_dataOffset( p_surface ),
-					static_cast<uint32_t>( _representation( p_surface ) ) } };
+					static_cast<uint32_t>( info.system ),
+					info.dataOffset,
+					static_cast<uint32_t>( info.representation ) } };
 			}
 
 			Index totalSize = 0;
 
 		  private:
-			Desc::Handle _system( const SurfaceID p_surface ) const
+			struct SurfaceInfo
 			{
-				const auto it = _systems.find( p_surface );
-				assert( it != _systems.end() );
+				Desc::Handle		system;
+				RepresentationIndex representation;
+				uint32_t			dataOffset;
+			};
+
+			const SurfaceInfo & _surfaceInfo( const SurfaceID p_surface ) const
+			{
+				const auto it = _surfaceInfos.find( p_surface );
+				assert( it != _surfaceInfos.end() );
 				return it->second;
 			}
 
-			uint32_t _dataOffset( const SurfaceID p_surface ) const
-			{
-				const auto it = _dataOffsets.find( p_surface );
-				assert( it != _dataOffsets.end() );
-				return it->second;
-			}
-
-			RepresentationIndex _representation( const SurfaceID p_surface ) const
-			{
-				const auto it = _representations.find( p_surface );
-				assert( it != _representations.end() );
-				return it->second;
-			}
-
-			std::map<SurfaceID, Desc::Handle>		 _systems;
-			std::map<SurfaceID, RepresentationIndex> _representations;
-			std::map<SurfaceID, uint32_t>			 _dataOffsets;
+			std::map<SurfaceID, SurfaceInfo> _surfaceInfos;
 		};
 
 		SES();

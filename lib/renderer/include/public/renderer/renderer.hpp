@@ -109,14 +109,6 @@ namespace VTX::Renderer
 		void setRepresentationDirty( Desc::Handle, Cache::E_REPRESENTATION_DIRTY );
 
 		/**
-		 * @brief Ensure a physical chunk exists for a chunked render graph buffer.
-		 * @return true
-		 * if a command buffer rebuild was required.
-		 */
-		bool ensureBufferChunk( const Desc::BufferRef & );
-		bool releaseBufferChunk( const Desc::BufferRef & );
-
-		/**
 		 * @brief Push system data.
 		 */
 		void setSystemTransform( Desc::Handle, const Mat4f & );
