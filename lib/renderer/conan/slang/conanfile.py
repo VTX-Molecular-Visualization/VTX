@@ -63,12 +63,17 @@ class SlangConan(ConanFile):
         )
 
     def package(self):
-        for folder in ["bin", "include", "lib", "lib64", "LICENSES", "third-party-notices"]:
+        for folder in ["bin", "cmake", "include", "lib", "lib64", "LICENSES", "third-party-notices"]:
             copy(self, "*", os.path.join(self.build_folder, folder), os.path.join(self.package_folder, folder))
         copy(self, "LICENSE", self.build_folder, self.package_folder)
 
     def package_info(self):
         self.cpp_info.set_property("cmake_find_mode", "none")
-        self.cpp_info.builddirs = ["."]
+        if self.settings.os == "Windows":
+            self.cpp_info.builddirs = ["cmake"]
+        elif self.settings.os == "Linux":
+            self.cpp_info.builddirs = ["lib64/cmake/slang"]
+        else:
+            self.cpp_info.builddirs = ["lib/cmake/slang"]
         self.cpp_info.bindirs = ["bin"]
         self.cpp_info.libdirs = ["lib"]
