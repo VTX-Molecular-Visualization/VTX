@@ -102,8 +102,7 @@ namespace VTX::IO
 			Topology &					   p_topology,
 			Metadata &					   p_metadata,
 			VTX::Util::Math::AABB &		   p_aabb,
-			VTX::Util::Math::Grid<Index> & p_atomGrid,
-			Molecules &					   p_molecule
+			VTX::Util::Math::Grid<Index> & p_atomGrid
 		)
 		{
 			const ScopedChrono chrono( "SystemReader::Impl::get" );
@@ -133,7 +132,7 @@ namespace VTX::IO
 			{
 				p_metadata.topologyState |= TOPOLOGY_STATE::MISSING_RESIDUES;
 				VTX_WARNING( "No residues found" );
-				_retopologize( p_categories, p_topology, p_molecule, p_metadata, p_aabb, p_atomGrid );
+				_retopologize( p_categories, p_topology, p_metadata, p_aabb, p_atomGrid );
 				return;
 			}
 
@@ -258,7 +257,7 @@ namespace VTX::IO
 
 			if ( p_metadata.topologyState != TOPOLOGY_STATE::OK )
 			{
-				_retopologize( p_categories, p_topology, p_molecule, p_metadata, p_aabb, p_atomGrid );
+				_retopologize( p_categories, p_topology, p_metadata, p_aabb, p_atomGrid );
 				return;
 			}
 
@@ -267,7 +266,7 @@ namespace VTX::IO
 				p_metadata.topologyState |= TOPOLOGY_STATE::ATOM_RESIDUE_MEMBERSHIP;
 				VTX_WARNING( "Some atoms are not assigned to any residue" );
 
-				_retopologize( p_categories, p_topology, p_molecule, p_metadata, p_aabb, p_atomGrid );
+				_retopologize( p_categories, p_topology, p_metadata, p_aabb, p_atomGrid );
 				return;
 			}
 
@@ -277,7 +276,7 @@ namespace VTX::IO
 			}
 
 			_shrinkCategoryResidues( p_topology );
-			_fillBonds( p_topology, p_molecule );
+			_fillBonds( p_topology );
 			_computeSpatialData( _firstFrame, p_aabb, p_atomGrid );
 			_recomputeMissingData( p_topology, _firstFrame, p_atomGrid );
 		}
@@ -421,7 +420,6 @@ namespace VTX::IO
 		void _retopologize(
 			const Category::Dictionary &   p_categories,
 			Topology &					   p_topology,
-			Molecules &					   p_molecule,
 			Metadata &					   p_metadata,
 			VTX::Util::Math::AABB &		   p_aabb,
 			VTX::Util::Math::Grid<Index> & p_atomGrid
@@ -432,7 +430,6 @@ namespace VTX::IO
 
 			// Clean previous data.
 			p_topology				   = Topology();
-			p_molecule				   = Molecules();
 			_hasSecondaryStructureData = false;
 
 			// Temporary structures.
@@ -635,7 +632,7 @@ namespace VTX::IO
 			}
 
 			_shrinkCategoryResidues( topology );
-			_fillBonds( topology, p_molecule, oldAtomToNewAtom );
+			_fillBonds( topology, oldAtomToNewAtom );
 			_remapFirstFrame();
 			_computeSpatialData( _firstFrame, p_aabb, p_atomGrid );
 			_recomputeMissingData( topology, _firstFrame, p_atomGrid );
@@ -739,11 +736,7 @@ namespace VTX::IO
 			p_topology.atomSymbols[ p_targetAtomIndex ] = atomSymbol;
 		}
 
-		void _fillBonds(
-			Topology &					 p_topology,
-			Molecules &					 p_molecule,
-			const std::span<const Index> p_oldAtomToNewAtom = {}
-		)
+		void _fillBonds( Topology & p_topology, const std::span<const Index> p_oldAtomToNewAtom = {} )
 		{
 			std::vector<Index> validBondIndexes;
 			validBondIndexes.reserve( _bonds->size() );
@@ -789,7 +782,7 @@ namespace VTX::IO
 					return;
 				}
 
-				_fillBond( validBondIndexes[ bondIdx ], bondIdx, p_topology, p_molecule, p_oldAtomToNewAtom );
+				_fillBond( validBondIndexes[ bondIdx ], bondIdx, p_topology, p_oldAtomToNewAtom );
 			}
 
 			assert( p_topology.getBondCount() == static_cast<Index>( validBondIndexes.size() ) );
@@ -799,7 +792,6 @@ namespace VTX::IO
 			const Index					 p_sourceBondIndex,
 			const Index					 p_targetBondIndex,
 			Topology &					 p_topology,
-			Molecules &					 p_molecule,
 			const std::span<const Index> p_oldAtomToNewAtom = {}
 		) const
 		{
@@ -879,11 +871,11 @@ namespace VTX::IO
 	{
 	}
 
-	void SystemReader::get( const Category::Dictionary & p_d, Topology & p_t, Metadata & p_m, Molecules & p_p )
+	void SystemReader::get( const Category::Dictionary & p_d, Topology & p_t, Metadata & p_m )
 	{
 		VTX::Util::Math::AABB		 aabb;
 		VTX::Util::Math::Grid<Index> atomGrid;
-		_impl->get( p_d, p_t, p_m, aabb, atomGrid, p_p );
+		_impl->get( p_d, p_t, p_m, aabb, atomGrid );
 	}
 
 	void SystemReader::get(
@@ -891,10 +883,9 @@ namespace VTX::IO
 		Topology &					   p_t,
 		Metadata &					   p_m,
 		VTX::Util::Math::AABB &		   p_a,
-		VTX::Util::Math::Grid<Index> & p_g,
-		Molecules &					   p_p
+		VTX::Util::Math::Grid<Index> & p_g
 	)
-	{ _impl->get( p_d, p_t, p_m, p_a, p_g, p_p ); }
+	{ _impl->get( p_d, p_t, p_m, p_a, p_g ); }
 
 	void SystemReader::get( Frame & p_f, const FrameIndex p_i ) { _impl->get( p_i, p_f ); }
 

@@ -46,7 +46,7 @@ namespace VTX::App::PythonBinding::Topology
 		const Core::Struct::Molecules & molecules = getMolecules( entity );
 
 		Index moleculeIdx = 0;
-		for ( const auto it_molecule : molecules.molecules )
+		for ( const auto & it_molecule : molecules.molecules )
 		{
 			if ( it_molecule.contains( firstAtom ) )
 			{
