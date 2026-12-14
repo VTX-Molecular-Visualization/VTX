@@ -319,17 +319,6 @@ namespace VTX::Renderer
 				const std::vector<RepresentationIndex> atomRepresentations
 					= Builder::System::AtomAttribute::buildRepresentations( cache );
 				Builder::System::AtomLayout::uploadRepresentations( context, layouts, system, atomRepresentations );
-
-				const Geometry::Ribbon::Construction * const construction = _ribbonConstruction( system );
-				if ( construction != nullptr )
-				{
-					Builder::System::ResidueLayout::uploadRepresentations(
-						context,
-						layouts,
-						system,
-						Builder::System::ResidueAttribute::buildRepresentations( *construction, atomRepresentations )
-					);
-				}
 				_geometryRefreshSystems.insert( system );
 			}
 			if ( _hasDirty( flags, SystemDirty::VISIBILITY ) )
@@ -340,17 +329,6 @@ namespace VTX::Renderer
 			{
 				const std::vector<Flag> atomFlags = Builder::System::AtomAttribute::buildFlags( cache );
 				Builder::System::AtomLayout::uploadSelection( context, layouts, system, atomFlags );
-
-				const Geometry::Ribbon::Construction * const construction = _ribbonConstruction( system );
-				if ( construction != nullptr )
-				{
-					Builder::System::ResidueLayout::uploadSelection(
-						context,
-						layouts,
-						system,
-						Builder::System::ResidueAttribute::buildFlags( *construction, atomFlags )
-					);
-				}
 				_geometryRefreshSystems.insert( system );
 			}
 		}

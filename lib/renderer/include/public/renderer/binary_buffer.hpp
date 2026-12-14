@@ -202,6 +202,11 @@ namespace VTX::Renderer
 
 			assert( _opened );
 
+			if ( not _isWritable( p_type ) )
+			{
+				throw GraphicException( "Unsupported E_TYPE for BinaryBuffer::write(E_TYPE, SpanBytes)" );
+			}
+
 			const size_t elemRaw = Desc::sizeOf( p_type );
 
 			assert( ( p_src.size() % elemRaw ) == 0 && "p_src size must be multiple of element raw size" );
@@ -375,6 +380,26 @@ namespace VTX::Renderer
 		 * @brief State.
 		 */
 		bool _opened = true;
+
+		static constexpr bool _isWritable( const Desc::E_TYPE p_type )
+		{
+			using namespace Desc;
+
+			switch ( p_type )
+			{
+			case E_TYPE::BOOL:
+			case E_TYPE::INT:
+			case E_TYPE::UINT:
+			case E_TYPE::FLOAT:
+			case E_TYPE::VEC2I:
+			case E_TYPE::VEC2F:
+			case E_TYPE::VEC3F:
+			case E_TYPE::VEC4F:
+			case E_TYPE::MAT3F:
+			case E_TYPE::MAT4F: return true;
+			default: return false;
+			}
+		}
 
 		/**
 		 * @brief Read a value of type T from a UniformValue at given byte offset.
