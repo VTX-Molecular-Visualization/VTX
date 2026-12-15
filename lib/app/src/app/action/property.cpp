@@ -1,5 +1,6 @@
 #include "app/action/property.hpp"
 #include "app/helper/property.hpp"
+#include <core/struct/molecule.hpp>
 #include <optional>
 #include <type_traits>
 #include <util/constants.hpp>
@@ -9,6 +10,7 @@
 
 namespace VTX::App::Action::Property
 {
+
 	void Import::execute(
 		const Entity					 p_system,
 		const VTX::IO::Json::Document &	 p_document,
@@ -32,9 +34,10 @@ namespace VTX::App::Action::Property
 
 		struct PendingProperty
 		{
-			Core::Struct::E_SYSTEM_ITEM scope;
+			Core::Struct::E_SYSTEM_ITEM	 scope;
 			Core::Struct::PropertyValues values;
 		};
+
 		std::vector<PendingProperty> pendingProperties;
 		pendingProperties.reserve( p_fields.size() );
 
@@ -43,7 +46,8 @@ namespace VTX::App::Action::Property
 			const std::string path		 = VTX::IO::Json::toString( field.path );
 			const size_t	  valueCount = VTX::IO::Json::resolve( p_document, field.path ).size();
 
-			const std::optional<Core::Struct::E_VALUE_TYPE> type = Helper::Property::detectType( p_document, field.path );
+			const std::optional<Core::Struct::E_VALUE_TYPE> type
+				= Helper::Property::detectType( p_document, field.path );
 			if ( not type )
 			{
 				throw VTXException( "Property path \"{}\" has mixed or missing values", path );
@@ -90,24 +94,66 @@ namespace VTX::App::Action::Property
 		}
 	}
 
+	namespace
+	{
+		std::function<Index( const Index & )> originalIndexGetter(
+			const Core::Struct::E_SYSTEM_ITEM p_scope,
+			const Core::Struct::Topology &	  p_topology
+		)
+		{
+			switch ( p_scope )
+			{
+			case Core::Struct::E_SYSTEM_ITEM::ATOM:
+				return [ topology = p_topology ]( const Index & p_index )
+				{
+					auto out = topology.getAtomOriginalIndex( p_index );
+					if ( out )
+					{
+						return out.value();
+					}
+					return p_index;
+				};
+			case Core::Struct::E_SYSTEM_ITEM::RESIDUE:
+				return [ topology = p_topology ]( const Index & p_index )
+				{ return topology.getResidueIndexFromOriginal( p_index ); };
+			case Core::Struct::E_SYSTEM_ITEM::MOLECULE: return []( const Index & p_index ) { return p_index; };
+			default: return []( const Index & p_index ) { return p_index; };
+			}
+		}
+	} // namespace
+
 	void Set::execute(
 		const Entity					  p_system,
 		const std::string_view			  p_name,
 		const Core::Struct::E_SYSTEM_ITEM p_scope,
-		Core::Struct::PropertyValues		  p_values
+		Core::Struct::PropertyValues	  p_values
 	)
 	{
-		if ( p_scope != Core::Struct::E_SYSTEM_ITEM::ATOM && p_scope != Core::Struct::E_SYSTEM_ITEM::RESIDUE )
+		if ( p_scope != Core::Struct::E_SYSTEM_ITEM::ATOM and p_scope != Core::Struct::E_SYSTEM_ITEM::RESIDUE
+			 and p_scope != Core::Struct::E_SYSTEM_ITEM::MOLECULE )
 		{
 			throw VTXException( "Unsupported scope for property \"{}\"", p_name );
 		}
 
 		const Core::Struct::Topology & topology = REG().get<Core::Struct::Topology>( p_system );
-		const bool					   atoms	= p_scope == Core::Struct::E_SYSTEM_ITEM::ATOM;
-		const size_t originalCount				= atoms ? topology.getAtomCount() : topology.getOriginalResidueCount();
-		const size_t count						= atoms ? topology.getAtomCount() : topology.getResidueCount();
-		const std::optional<std::vector<Index>> & indexesFromOriginal
-			= atoms ? topology.atomIndexesFromOriginal : topology.residueIndexesFromOriginal;
+		size_t						   count	= 0;
+		switch ( p_scope )
+		{
+		case Core::Struct::E_SYSTEM_ITEM::ATOM: count = topology.getAtomCount(); break;
+		case Core::Struct::E_SYSTEM_ITEM::RESIDUE: count = topology.getResidueCount(); break;
+		case Core::Struct::E_SYSTEM_ITEM::MOLECULE:
+		{
+			const Core::Struct::Molecules & molecules = REG().get<Core::Struct::Molecules>( p_system );
+			count									  = molecules.molecules.size();
+			break;
+		}
+
+		default: break;
+		}
+		const size_t originalCount
+			= p_scope == Core::Struct::E_SYSTEM_ITEM::RESIDUE ? topology.getOriginalResidueCount() : count;
+		const bool							  hasOriginalIndex	  = topology.atomIndexesFromOriginal.has_value();
+		std::function<Index( const Index & )> indexesFromOriginal = originalIndexGetter( p_scope, topology );
 
 		std::visit(
 			[ & ]( auto & p_source )
@@ -119,15 +165,15 @@ namespace VTX::App::Action::Property
 					);
 				}
 
-				if ( not indexesFromOriginal )
+				if ( not hasOriginalIndex )
 				{
 					return;
 				}
 
 				std::remove_cvref_t<decltype( p_source )> target( count );
-				for ( size_t originalIndex = 0; originalIndex < p_source.size(); ++originalIndex )
+				for ( Index originalIndex = 0; originalIndex < p_source.size(); ++originalIndex )
 				{
-					const Index index = ( *indexesFromOriginal )[ originalIndex ];
+					const Index index = indexesFromOriginal( originalIndex );
 					if ( index != INVALID_INDEX )
 					{
 						target[ index ] = std::move( p_source[ originalIndex ] );
@@ -145,19 +191,23 @@ namespace VTX::App::Action::Property
 		REG().patch<Core::Struct::Property>(
 			p_system,
 			[ & ]( Core::Struct::Property & p_property )
-			{ ( atoms ? p_property.atoms : p_property.residues )[ std::string( p_name ) ] = std::move( p_values ); }
+			{
+				( Helper::Property::getProperties( p_scope, p_property ) )[ std::string( p_name ) ]
+					= std::move( p_values );
+			}
 		);
 	}
 
 	void SetValue::execute(
-		const Entity					   p_system,
-		const Core::Struct::E_SYSTEM_ITEM  p_scope,
-		const Index						   p_index,
-		const std::string_view			   p_name,
+		const Entity						p_system,
+		const Core::Struct::E_SYSTEM_ITEM	p_scope,
+		const Index							p_index,
+		const std::string_view				p_name,
 		const Core::Struct::PropertyValue & p_value
 	)
 	{
-		if ( p_scope != Core::Struct::E_SYSTEM_ITEM::ATOM && p_scope != Core::Struct::E_SYSTEM_ITEM::RESIDUE )
+		if ( p_scope != Core::Struct::E_SYSTEM_ITEM::ATOM and p_scope != Core::Struct::E_SYSTEM_ITEM::RESIDUE
+			 and p_scope != Core::Struct::E_SYSTEM_ITEM::MOLECULE )
 		{
 			throw VTXException( "Unsupported scope for property \"{}\"", p_name );
 		}
@@ -168,8 +218,10 @@ namespace VTX::App::Action::Property
 			throw VTXException( "System has no property" );
 		}
 
-		auto &	   properties = p_scope == Core::Struct::E_SYSTEM_ITEM::ATOM ? property->atoms : property->residues;
-		const auto it		  = properties.find( std::string( p_name ) );
+		std::unordered_map<std::string, Core::Struct::PropertyValues> & properties
+			= Helper::Property::getProperties( p_scope, *property );
+
+		const auto it = properties.find( std::string( p_name ) );
 		if ( it == properties.end() )
 		{
 			throw VTXException( "Unknown property \"{}\"", p_name );

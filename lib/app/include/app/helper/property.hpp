@@ -88,4 +88,16 @@ namespace VTX::App::Helper::Property
 	 * @briel List all selected numeric property names.
 	 */
 	std::vector<PropertyName> getSelectedNumericProperties();
+
+	/**
+	 * @brief Get the right collection of property values associated with the system_item.
+	 */
+	std::unordered_map<std::string, Core::Struct::PropertyValues> & getProperties(
+		const Core::Struct::E_SYSTEM_ITEM p_scope,
+		Core::Struct::Property &		  p_value
+	);
+	const std::unordered_map<std::string, Core::Struct::PropertyValues> & getProperties(
+		const Core::Struct::E_SYSTEM_ITEM p_scope,
+		const Core::Struct::Property &	  p_value
+	);
 } // namespace VTX::App::Helper::Property

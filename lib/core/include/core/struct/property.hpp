@@ -28,6 +28,7 @@ namespace VTX::Core::Struct
 	{
 		std::unordered_map<std::string, PropertyValues> atoms;
 		std::unordered_map<std::string, PropertyValues> residues;
+		std::unordered_map<std::string, PropertyValues> molecules;
 	};
 
 } // namespace VTX::Core::Struct
