@@ -150,7 +150,7 @@ jobs:
           glm spdlog magic_enum entt cpr stb tinyexr miniz fmt bzip2 zlib libcurl openssl platformfolders nlohmann_json \
           assimp clipper draco kuba-zip openddl-parser poly2tri pugixml rapidjson utfcpp minizip exiv2 inih catch2 \
           argparse chemfiles \
-          ktx zstd \
+          ktx zstd slang \
           pybind11 cpython expat libffi mpdecimal sqlite3 xz_utils \
           brotli double-conversion freetype libjpeg libpng pcre2 qt \
           abseil gromacs re2
