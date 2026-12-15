@@ -261,7 +261,8 @@ namespace VTX::Renderer::Desc
 	 */
 	enum struct E_OPTION : uint8_t
 	{
-		VSYNC
+		VSYNC,
+		GPU_TIMING
 	};
 
 	/**
@@ -393,8 +394,9 @@ namespace VTX::Renderer::Desc
 	 */
 	struct VertexAttribute
 	{
-		Key	   name;
-		E_TYPE type;
+		Key				   name;
+		E_TYPE			   type;
+		std::optional<Key> parameter = std::nullopt;
 	};
 
 	/**

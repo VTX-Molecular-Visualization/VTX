@@ -147,6 +147,40 @@ namespace VTX::Renderer::Context
 			}
 		}
 
+		template<bool TIMING, typename Executor>
+		void _executePasses(
+			const Executor &			  p_executor,
+			const CommandBuffer &		  p_commands,
+			const std::span<const PassID> p_passIDs
+		) noexcept
+		{
+			for ( const PassID passID : p_passIDs )
+			{
+				const PassCommandRange & pass = p_commands.passRange( passID );
+				if constexpr ( TIMING )
+				{
+					p_executor.beginPassTiming( pass.name );
+				}
+				_executeRange( p_executor, p_commands, pass.commands );
+				if constexpr ( TIMING )
+				{
+					p_executor.endPassTiming();
+				}
+			}
+		}
+
+		template<bool TIMING, typename Executor>
+		void _executeFrame( const Executor & p_executor, CommandBuffer & p_commands ) noexcept
+		{
+			if ( not p_commands.onDirtyPassIDs.empty() )
+			{
+				_executePasses<TIMING>( p_executor, p_commands, p_commands.onDirtyPassIDs );
+				p_commands.clearDirtyPasses();
+			}
+
+			_executePasses<TIMING>( p_executor, p_commands, p_commands.everyFramePassIDs );
+		}
+
 		/**
 		 * @brief Log the availability of a given interop.
 		 */
@@ -228,36 +262,31 @@ namespace VTX::Renderer::Context
 
 	void ContextWrapper::execute() const noexcept
 	{
-		if ( not _impl->commands.onDirtyPassIDs.empty() )
+		assert( not _impl->backend.valueless_by_exception() );
+
+		static_assert( std::variant_size_v<BackendVariant> == 2, "Execute the new backend here." );
+
+		const Backend::OpenGL * const openGL = std::get_if<Backend::OpenGL>( &_impl->backend );
+		if ( openGL == nullptr )
 		{
-			execute(
-				std::span<const PassID> {
-					_impl->commands.onDirtyPassIDs.data(),
-					_impl->commands.onDirtyPassIDs.size(),
-				}
-			);
 			_impl->commands.clearDirtyPasses();
+			return;
 		}
 
-		execute(
-			std::span<const PassID> {
-				_impl->commands.everyFramePassIDs.data(),
-				_impl->commands.everyFramePassIDs.size(),
-			}
-		);
+		const auto executor = openGL->executor();
+		if ( executor.beginFrameTiming() )
+		{
+			_executeFrame<true>( executor, _impl->commands );
+		}
+		else
+		{
+			_executeFrame<false>( executor, _impl->commands );
+		}
 	}
 
 	void ContextWrapper::execute( const std::span<const PassID> p_passIDs ) const noexcept
 	{
 		assert( not _impl->backend.valueless_by_exception() );
-
-		const auto executePasses = [ & ]( const auto & p_exec ) noexcept
-		{
-			for ( const PassID passID : p_passIDs )
-			{
-				_executeRange( p_exec, _impl->commands, _impl->commands.passRange( passID ).commands );
-			}
-		};
 
 		static_assert( std::variant_size_v<BackendVariant> == 2, "Execute the new backend here." );
 
@@ -265,7 +294,7 @@ namespace VTX::Renderer::Context
 		const Backend::OpenGL * const openGL = std::get_if<Backend::OpenGL>( &_impl->backend );
 		if ( openGL != nullptr )
 		{
-			executePasses( openGL->executor() );
+			_executePasses<false>( openGL->executor(), _impl->commands, p_passIDs );
 		}
 	}
 

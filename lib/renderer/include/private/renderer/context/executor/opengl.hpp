@@ -31,6 +31,31 @@ namespace VTX::Renderer::Context::Executor
 			VTX_ERROR( "OpenGL::execute: unknown payload type {}", Util::typeName<PayLoad>() );
 		}
 
+		bool beginFrameTiming() const noexcept
+		{
+			_backend.syncPassTimer();
+			Backend::GL::PassTimer * const passTimer = _backend.passTimer();
+			if ( passTimer == nullptr )
+			{
+				return false;
+			}
+
+			passTimer->beginFrame();
+			return true;
+		}
+
+		void beginPassTiming( const Desc::Key & p_pass ) const noexcept
+		{
+			assert( _backend.passTimer() != nullptr );
+			_backend.passTimer()->begin( p_pass );
+		}
+
+		void endPassTiming() const noexcept
+		{
+			assert( _backend.passTimer() != nullptr );
+			_backend.passTimer()->end();
+		}
+
 		void execute( const PayloadBeginPass & p_payload ) const noexcept
 		{
 			using namespace Desc;
