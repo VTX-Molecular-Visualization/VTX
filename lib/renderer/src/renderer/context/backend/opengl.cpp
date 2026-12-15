@@ -420,6 +420,7 @@ namespace VTX::Renderer::Context::Backend
 
 		// Create all resources.
 		_getOrCreateQuad();
+		_getOrCreateVertexLayout( Desc::Key { EMPTY_VERTEX_ARRAY }, Desc::VertexLayout {} );
 
 		for ( const auto & [ key, texture ] : p_resources.textures )
 		{
@@ -514,14 +515,23 @@ namespace VTX::Renderer::Context::Backend
 					p_commands.push<E_COMMAND::BIND_RESOURCES>( pBindChunkResources );
 				};
 
+				bool rebindPassResources = false;
+
 				// Foreach program.
 				for ( const Program & program : pass.programs )
 				{
 					const bool hasDrawCall = program.drawCall.has_value();
 
-					if ( Shader::SlangCompiler::isSlang( program.shaders ) )
+					const bool isSlang = Shader::SlangCompiler::isSlang( program.shaders );
+					if ( isSlang )
 					{
 						_pushProgramResources( pass, program, p_resources, p_commands );
+						rebindPassResources = true;
+					}
+					else if ( rebindPassResources )
+					{
+						p_commands.push<E_COMMAND::BIND_RESOURCES>( pBindResources );
+						rebindPassResources = false;
 					}
 
 					// Push DRAW.
@@ -542,8 +552,13 @@ namespace VTX::Renderer::Context::Backend
 
 							for ( const BufferChunk chunk : _drawChunks( geometry, rangePtr->chunk ) )
 							{
-								const Handle hVao = _getOrCreateGeometryVertexArray( geometry, p_resources, chunk );
-								bindChunkResources( chunk );
+								const Handle hVao
+									= isSlang ? _vertexArrays.handle( Desc::Key { EMPTY_VERTEX_ARRAY } )
+											  : _getOrCreateGeometryVertexArray( geometry, p_resources, chunk );
+								if ( not isSlang )
+								{
+									bindChunkResources( chunk );
+								}
 
 								if ( indexed )
 								{
@@ -573,14 +588,19 @@ namespace VTX::Renderer::Context::Backend
 
 							for ( const uint32_t chunk : _drawChunks( geometry, indirectPtr->chunk ) )
 							{
-								const Handle   hVao = _getOrCreateGeometryVertexArray( geometry, p_resources, chunk );
+								const Handle hVao
+									= isSlang ? _vertexArrays.handle( Desc::Key { EMPTY_VERTEX_ARRAY } )
+											  : _getOrCreateGeometryVertexArray( geometry, p_resources, chunk );
 								const Buffer & indirectBufferDesc
 									= p_resources.buffers.at( geometry.indirectBuffer.value() );
-								bindChunkResources( chunk );
+								if ( not isSlang )
+								{
+									bindChunkResources( chunk );
+								}
 
 								if ( indexed )
 								{
-									if ( indirectBufferDesc.binding.has_value() )
+									if ( indirectBufferDesc.binding.has_value() && not isSlang )
 									{
 										PayloadDrawIndexedIndirectReadable pDraw {};
 										pDraw.program	= hProgram;
@@ -613,7 +633,7 @@ namespace VTX::Renderer::Context::Backend
 								}
 								else
 								{
-									if ( indirectBufferDesc.binding.has_value() )
+									if ( indirectBufferDesc.binding.has_value() && not isSlang )
 									{
 										PayloadDrawIndirectReadable pDraw {};
 										pDraw.program	= hProgram;
@@ -1847,7 +1867,20 @@ namespace VTX::Renderer::Context::Backend
 				_externalContext.setSwapInterval( p_value ? 1 : 0 );
 			}
 			break;
+		case Desc::E_OPTION::GPU_TIMING: _gpuTiming = p_value; break;
 		default: break;
+		}
+	}
+
+	void OpenGL::syncPassTimer() const
+	{
+		if ( _gpuTiming && _passTimer == nullptr )
+		{
+			_passTimer = std::make_unique<GL::PassTimer>();
+		}
+		else if ( not _gpuTiming && _passTimer != nullptr )
+		{
+			_passTimer.reset();
 		}
 	}
 

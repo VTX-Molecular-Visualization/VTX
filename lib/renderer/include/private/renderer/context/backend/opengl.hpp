@@ -2,10 +2,10 @@
 
 #include "renderer/binary_buffer.hpp"
 #include "renderer/context/backend/gl/buffer.hpp"
-#include "renderer/context/backend/gl/chrono.hpp"
 #include "renderer/context/backend/gl/context.hpp"
 #include "renderer/context/backend/gl/framebuffer.hpp"
 #include "renderer/context/backend/gl/include_opengl.hpp"
+#include "renderer/context/backend/gl/pass_timer.hpp"
 #include "renderer/context/backend/gl/program.hpp"
 #include "renderer/context/backend/gl/sampler.hpp"
 #include "renderer/context/backend/gl/struct_opengl_infos.hpp"
@@ -179,6 +179,13 @@ namespace VTX::Renderer::Context::Backend
 		const GL::VertexArray & vertexArray( const Desc::Handle p_handle ) const noexcept
 		{ return _vertexArrays.get( p_handle ); }
 
+		/**
+		 * Timer controls.
+		 */
+		void			syncPassTimer() const;
+
+		GL::PassTimer * passTimer() const noexcept { return _passTimer.get(); }
+
 	  private:
 		/**
 		 * @brief Current width and height.
@@ -230,6 +237,12 @@ namespace VTX::Renderer::Context::Backend
 		Interop::OpenGLCudaInterop _cudaInterop;
 
 		/**
+		 * Measure tool.
+		 */
+		bool								   _gpuTiming = false;
+		mutable std::unique_ptr<GL::PassTimer> _passTimer;
+
+		/**
 		 * @brief Private shared constructor.
 		 */
 		OpenGL( size_t p_width, size_t p_height, FilePath p_shaderDir );
@@ -259,9 +272,9 @@ namespace VTX::Renderer::Context::Backend
 		Desc::Handle _getOrCreateBufferChunk( const Desc::Key &, const Desc::Buffer &, Desc::BufferChunk );
 		Desc::Handle _getOrCreateProgram( const Desc::Program & );
 		const Shader::SlangCompiler & _getOrCreateSlangCompiler();
-		Desc::Handle _bufferHandle( const Desc::Key &, const Desc::Resources &, Desc::BufferChunk );
-		Desc::Key	 _physicalBufferKey( const Desc::BufferRef & );
-		void		 _setBufferData( const Desc::Key &, SpanBytes, size_t );
+		Desc::Handle				  _bufferHandle( const Desc::Key &, const Desc::Resources &, Desc::BufferChunk );
+		Desc::Key					  _physicalBufferKey( const Desc::BufferRef & );
+		void						  _setBufferData( const Desc::Key &, SpanBytes, size_t );
 		std::vector<Desc::InteropBufferMapping> _mapPhysicalInteropBuffers(
 			Desc::E_INTEROP_API,
 			std::span<const Desc::Key>
@@ -279,7 +292,7 @@ namespace VTX::Renderer::Context::Backend
 			const Desc::Program &,
 			const Desc::Resources &
 		);
-		ResourceTable		_buildChunkResourceTable( const Desc::Resources &, Desc::BufferChunk );
+		ResourceTable _buildChunkResourceTable( const Desc::Resources &, Desc::BufferChunk );
 
 		/**
 		 * @brief Bind resources.
@@ -304,6 +317,8 @@ namespace VTX::Renderer::Context::Backend
 		static constexpr std::string_view QUAD		  = "Quad";
 		static constexpr std::string_view QUAD_VBO	  = "Quad.Position";
 		static constexpr std::string_view DEFAULT_FBO = "Default";
+
+		static constexpr std::string_view EMPTY_VERTEX_ARRAY = "Empty";
 
 		/**
 		 * @brief Specs.

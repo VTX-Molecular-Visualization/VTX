@@ -1,10 +1,64 @@
 #include "renderer/context/parameter_binding.hpp"
 #include "renderer/binary_buffer.hpp"
 #include <algorithm>
+#include <util/enum.hpp>
 #include <util/exceptions.hpp>
 
 namespace VTX::Renderer::Context::ParameterBinding
 {
+	namespace
+	{
+		std::optional<Desc::Key> findGeometryBufferKey(
+			const Desc::Program &	p_program,
+			const Desc::Resources & p_resources,
+			const std::string &		p_parameter
+		)
+		{
+			using namespace Desc;
+
+			if ( not p_program.drawCall.has_value() )
+			{
+				return std::nullopt;
+			}
+
+			const auto itGeometry = p_resources.geometries.find( p_program.drawCall->geometry );
+			if ( itGeometry == p_resources.geometries.end() )
+			{
+				return std::nullopt;
+			}
+			const Geometry & geometry = itGeometry->second;
+
+			const auto itLayout = p_resources.vertexStreams.find( geometry.vertexLayout );
+			if ( itLayout != p_resources.vertexStreams.end() )
+			{
+				const auto itAttribute = std::ranges::find_if(
+					itLayout->second.attributes,
+					[ & ]( const VertexAttribute & p_attribute ) { return p_attribute.parameter == p_parameter; }
+				);
+				if ( itAttribute != itLayout->second.attributes.end() )
+				{
+					return itAttribute->name;
+				}
+			}
+
+			for ( const std::optional<Key> & key : { geometry.indiceBuffer, geometry.indirectBuffer } )
+			{
+				if ( not key )
+				{
+					continue;
+				}
+
+				const auto itBuffer = p_resources.buffers.find( *key );
+				if ( itBuffer != p_resources.buffers.end() && itBuffer->second.parameter == p_parameter )
+				{
+					return key;
+				}
+			}
+
+			return std::nullopt;
+		}
+	} // namespace
+
 	const Desc::ResourceBinding * findBinding(
 		const std::vector<Desc::ResourceBinding> & p_bindings,
 		const Desc::E_RESOURCE_TYPE				   p_type,
@@ -43,8 +97,22 @@ namespace VTX::Renderer::Context::ParameterBinding
 			}
 		}
 
+		const std::optional<Key> geometryKey = findGeometryBufferKey( p_program, p_resources, p_parameter );
+		if ( geometryKey )
+		{
+			return geometryKey;
+		}
+
+		constexpr E_BUFFER_USAGE geometryUsage
+			= E_BUFFER_USAGE::VERTEX | E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::INDIRECT;
+
 		const auto it = std::ranges::find_if(
-			p_resources.buffers, [ & ]( const auto & p_entry ) { return p_entry.second.parameter == p_parameter; }
+			p_resources.buffers,
+			[ & ]( const auto & p_entry )
+			{
+				return p_entry.second.parameter == p_parameter
+					   && not Util::Enum::hasAnyBit( p_entry.second.usage, geometryUsage );
+			}
 		);
 		if ( it != p_resources.buffers.end() )
 		{

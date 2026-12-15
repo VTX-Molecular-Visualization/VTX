@@ -70,8 +70,9 @@ namespace VTX::Renderer::Shader
 			case slang::TypeReflection::Kind::ConstantBuffer: return E_PARAMETER_KIND::UNIFORM_BUFFER;
 			case slang::TypeReflection::Kind::Resource:
 			{
-				const SlangResourceShape shape = p_typeLayout->getResourceShape();
-				if ( ( shape & SLANG_RESOURCE_BASE_SHAPE_MASK ) == SLANG_STRUCTURED_BUFFER )
+				const SlangResourceShape		 shape	   = p_typeLayout->getResourceShape();
+				const SlangResourceShapeIntegral baseShape = shape & SLANG_RESOURCE_BASE_SHAPE_MASK;
+				if ( baseShape == SLANG_STRUCTURED_BUFFER || baseShape == SLANG_BYTE_ADDRESS_BUFFER )
 				{
 					return E_PARAMETER_KIND::STORAGE_BUFFER;
 				}

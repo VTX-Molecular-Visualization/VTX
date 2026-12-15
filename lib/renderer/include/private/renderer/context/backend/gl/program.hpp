@@ -86,7 +86,9 @@ namespace VTX::Renderer::Context::Backend::GL
 				for ( const Shader::CompiledEntryPoint & entryPoint : p_compiled.entryPoints )
 				{
 					const std::string shaderName = p_name + ":" + entryPoint.name;
-					attachShader( _compileShader( shaderName, _toShaderType( entryPoint.stage ), entryPoint.code ) );
+					attachShader( _compileShader(
+						shaderName, _toShaderType( entryPoint.stage ), _toOpenGLBuiltins( entryPoint.code )
+					) );
 				}
 
 				assert( glIsProgram( _id ) );
@@ -285,6 +287,28 @@ namespace VTX::Renderer::Context::Backend::GL
 			VTX_TRACE( "Shader {} created: {}", shaderId, p_name );
 
 			return shaderId;
+		}
+
+		static std::string _toOpenGLBuiltins( std::string p_code )
+		{
+			const size_t version = p_code.find( "#version" );
+			if ( version == std::string::npos )
+			{
+				return p_code;
+			}
+
+			const size_t lineEnd = p_code.find( '\n', version );
+			if ( lineEnd == std::string::npos )
+			{
+				return p_code;
+			}
+
+			p_code.insert(
+				lineEnd + 1,
+				"#define gl_VertexIndex gl_VertexID\n"
+				"#define gl_InstanceIndex ( gl_InstanceID + gl_BaseInstance )\n"
+			);
+			return p_code;
 		}
 
 		static ENUM_SHADER_TYPE _toShaderType( const Shader::E_STAGE p_stage )

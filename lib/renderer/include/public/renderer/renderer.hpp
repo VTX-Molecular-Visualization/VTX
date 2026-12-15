@@ -160,6 +160,11 @@ namespace VTX::Renderer
 		void setVSync( const bool p_value ) { _context.setOption( Desc::E_OPTION::VSYNC, p_value ); }
 
 		/**
+		 * @brief Active GPU timing for performance profiling.
+		 */
+		void setGPUTiming( const bool p_value ) { _context.setOption( Desc::E_OPTION::GPU_TIMING, p_value ); }
+
+		/**
 		 * @brief Get the current renderer infos.
 		 */
 		const StructInfos & getInfos( bool = false );

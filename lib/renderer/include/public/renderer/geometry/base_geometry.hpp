@@ -91,6 +91,7 @@ namespace VTX::Renderer::Geometry
 													  static_cast<uint32_t>( uid ) };
 				}
 			);
+			_setBaseInstances( records );
 
 			return records;
 		}
@@ -118,6 +119,7 @@ namespace VTX::Renderer::Geometry
 															 static_cast<uint32_t>( uid ) };
 				}
 			);
+			_setBaseInstances( records );
 
 			return records;
 		}
@@ -199,5 +201,17 @@ namespace VTX::Renderer::Geometry
 		 */
 		Index _size		  = 0;
 		Index _vertexSize = 0;
+
+		/**
+		 * @brief Set base instance for draw indirect commands.
+		 */
+		template<typename Record>
+		static void _setBaseInstances( std::vector<Record> & p_records )
+		{
+			for ( size_t i = 0; i < p_records.size(); ++i )
+			{
+				p_records[ i ].command.baseInstance = static_cast<uint32_t>( i );
+			}
+		}
 	};
 } // namespace VTX::Renderer::Geometry

@@ -20,8 +20,8 @@ namespace VTX::Renderer::Layout
 
 		Meshes() :
 			BaseLayout( {
-				{ Desc::Key { POSITIONS }, Desc::E_TYPE::VEC3F },
-				{ Desc::Key { NORMALS }, Desc::E_TYPE::VEC3F },
+				{ Desc::Key { POSITIONS }, Desc::E_TYPE::VEC3F, Desc::Key { "positions" } },
+				{ Desc::Key { NORMALS }, Desc::E_TYPE::VEC3F, Desc::Key { "normals" } },
 			} )
 		{
 		}

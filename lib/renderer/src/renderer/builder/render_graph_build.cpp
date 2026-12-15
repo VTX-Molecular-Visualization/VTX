@@ -67,7 +67,8 @@ namespace VTX::Renderer::Builder
 				  13,
 				  { makeUniform( "MatrixModelView", Mat4f( MAT4F_ID ) ),
 					makeUniform( "MatrixModelViewInv", Mat4f( MAT4F_ID ) ),
-					makeUniform( "MatrixNormal", Mat4f( MAT4F_ID ) ) } );
+					makeUniform( "MatrixNormal", Mat4f( MAT4F_ID ) ) },
+				  Desc::Key { "models" } );
 
 		g.buffer( "Representations",
 				  E_BUFFER_USAGE::STORAGE,
@@ -141,7 +142,9 @@ namespace VTX::Renderer::Builder
 				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  TriangleGeometry::BINDING_INDIRECT_TRIANGLES );
+				  TriangleGeometry::BINDING_INDIRECT_TRIANGLES,
+				  {},
+				  Desc::Key { "draws" } );
 		g.buffer( Desc::Key { SESGeometry::BUFFER_ATOMS },
 				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_WRITE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
@@ -452,7 +455,7 @@ namespace VTX::Renderer::Builder
 			.draw( Desc::Key { GridGeometry::GEOMETRY_GRID }, E_PRIMITIVE::POINTS )
 			.endProgram()
 			.program( "Triangle" )
-			.shadersDir( "triangle" )
+			.shaders( { "triangle/triangle.slang" } )
 			.draw( Desc::Key { TriangleGeometry::GEOMETRY_TRIANGLES }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "SES.ConvexPatch" )
