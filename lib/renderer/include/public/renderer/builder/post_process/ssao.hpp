@@ -76,33 +76,38 @@ namespace VTX::Renderer::Builder::PostProcess
 
 		static Desc::Key build( GraphBuilder & p_graph, const E_SSAO_METHOD p_method )
 		{
-			FilePath		shader		= "ssao.frag";
+			FilePath		shader		= "ssao.slang";
 			const Desc::Key programName = programKey( p_method );
 			switch ( p_method )
 			{
-			case E_SSAO_METHOD::SSAO: shader = "ssao.frag"; break;
-			case E_SSAO_METHOD::SSAO_LINE: shader = "ssao_line.frag"; break;
-			case E_SSAO_METHOD::SAO: shader = "sao.frag"; break;
-			case E_SSAO_METHOD::BMGTAO: shader = "bmgtao.frag"; break;
-			case E_SSAO_METHOD::HBAO: shader = "hbao.frag"; break;
+			case E_SSAO_METHOD::SSAO: shader = "ssao.slang"; break;
+			case E_SSAO_METHOD::SSAO_LINE: shader = "ssao_line.slang"; break;
+			case E_SSAO_METHOD::SAO: shader = "sao.slang"; break;
+			case E_SSAO_METHOD::BMGTAO: shader = "bmgtao.slang"; break;
+			case E_SSAO_METHOD::HBAO: shader = "hbao.slang"; break;
 			case E_SSAO_METHOD::COUNT: break;
 			}
 
-			auto pass
-				= p_graph.pass( Desc::Key { PASS } ).in( "Geometry" ).in( "Noise", "NearestRepeat" ).in( "Depth" );
+			auto pass = p_graph.pass( Desc::Key { PASS } )
+							.in( "Geometry" )
+							.as( "packedData" )
+							.in( "Noise", "NearestRepeat" )
+							.as( "noise" )
+							.in( "Depth" )
+							.as( "depth" );
 			if ( p_method == E_SSAO_METHOD::BMGTAO )
 			{
-				pass.in( "Color" );
+				pass.in( "Color" ).as( "color" );
 			}
 
 			auto program
 				= pass.out( Desc::Key { PASS } )
 					  .program( programName )
-					  .shaders( { "default.vert", shader } )
+					  .shaders( { shader } )
 					  .uniform(
-						  "Intensity", SSAO_INTENSITY_DEFAULT, std::pair { SSAO_INTENSITY_MIN, SSAO_INTENSITY_MAX } )
-					  .uniform( "Radius", SSAO_RADIUS_DEFAULT, std::pair { SSAO_RADIUS_MIN, SSAO_RADIUS_MAX } )
-					  .uniform( "Scale", SSAO_SCALE_DEFAULT, std::pair { SSAO_SCALE_MIN, SSAO_SCALE_MAX } );
+						  "intensity", SSAO_INTENSITY_DEFAULT, std::pair { SSAO_INTENSITY_MIN, SSAO_INTENSITY_MAX } )
+					  .uniform( "radius", SSAO_RADIUS_DEFAULT, std::pair { SSAO_RADIUS_MIN, SSAO_RADIUS_MAX } )
+					  .uniform( "scale", SSAO_SCALE_DEFAULT, std::pair { SSAO_SCALE_MIN, SSAO_SCALE_MAX } );
 
 			program.endProgram().endPass();
 

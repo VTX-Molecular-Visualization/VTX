@@ -27,12 +27,15 @@ namespace VTX::Renderer::Builder::PostProcess
 		{
 			p_graph.pass( Desc::Key { PASS } )
 				.in( "Geometry" )
+				.as( "packedData" )
 				.in( p_input )
+				.as( "color" )
 				.in( "Depth" )
+				.as( "depth" )
 				.out( Desc::Key { PASS } )
 				.program( Desc::Key { PASS } )
-				.shaders( { "default.vert", "selection.frag" } )
-				.uniform( "Color", COLOR_SELECTION_DEFAULT.toLinear() )
+				.shaders( { "selection.slang" } )
+				.uniform( "color", COLOR_SELECTION_DEFAULT.toLinear() )
 				.endProgram()
 				.endPass();
 

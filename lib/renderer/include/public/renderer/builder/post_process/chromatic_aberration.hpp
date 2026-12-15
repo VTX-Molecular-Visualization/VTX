@@ -41,12 +41,13 @@ namespace VTX::Renderer::Builder::PostProcess
 		{
 			p_graph.pass( Desc::Key { PASS } )
 				.in( p_input )
+				.as( "color" )
 				.out( Desc::Key { PASS } )
 				.program( Desc::Key { PASS } )
-				.shaders( { "default.vert", "chromatic_aberration.frag" } )
-				.uniform( "Red", CHROMAB_RED_DEFAULT, std::pair { CHROMAB_RGB_MIN, CHROMAB_RGB_MAX } )
-				.uniform( "Green", CHROMAB_GREEN_DEFAULT, std::pair { CHROMAB_RGB_MIN, CHROMAB_RGB_MAX } )
-				.uniform( "Blue", CHROMAB_BLUE_DEFAULT, std::pair { CHROMAB_RGB_MIN, CHROMAB_RGB_MAX } )
+				.shaders( { "chromatic_aberration.slang" } )
+				.uniform( "offsetRed", CHROMAB_RED_DEFAULT, std::pair { CHROMAB_RGB_MIN, CHROMAB_RGB_MAX } )
+				.uniform( "offsetGreen", CHROMAB_GREEN_DEFAULT, std::pair { CHROMAB_RGB_MIN, CHROMAB_RGB_MAX } )
+				.uniform( "offsetBlue", CHROMAB_BLUE_DEFAULT, std::pair { CHROMAB_RGB_MIN, CHROMAB_RGB_MAX } )
 				.endProgram()
 				.endPass();
 

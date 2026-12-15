@@ -47,13 +47,14 @@ namespace VTX::Renderer::Builder::PostProcess
 		{
 			p_graph.pass( Desc::Key { PASS } )
 				.in( p_input )
+				.as( "color" )
 				.out( Desc::Key { PASS } )
 				.program( Desc::Key { PASS } )
-				.shaders( { "default.vert", "tone_mapping.frag" } )
-				.uniform( "Mode",
+				.shaders( { "tone_mapping.slang" } )
+				.uniform( "mode",
 						  static_cast<uint32_t>( TONE_MAPPING_MODE_DEFAULT ),
 						  std::pair { 0u, static_cast<uint32_t>( E_TONE_MAPPING::COUNT ) - 1u } )
-				.uniform( "Exposure",
+				.uniform( "exposure",
 						  TONE_MAPPING_EXPOSURE_DEFAULT,
 						  std::pair { TONE_MAPPING_EXPOSURE_MIN, TONE_MAPPING_EXPOSURE_MAX } )
 				.endProgram()

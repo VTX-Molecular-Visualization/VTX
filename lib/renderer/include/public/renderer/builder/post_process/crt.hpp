@@ -66,20 +66,21 @@ namespace VTX::Renderer::Builder::PostProcess
 		{
 			p_graph.pass( Desc::Key { PASS } )
 				.in( p_input )
+				.as( "color" )
 				.out( Desc::Key { PASS } )
 				.program( Desc::Key { PASS } )
-				.shaders( { "default.vert", "crt.frag" } )
-				.uniform( "Curvature", Vec2f( CRT_CURVATURE_X_DEFAULT, CRT_CURVATURE_Y_DEFAULT ) )
-				.uniform( "Ratio", CRT_RATIO_DEFAULT, std::pair { CRT_RATIO_MIN, CRT_RATIO_MAX } )
-				.uniform( "GraninessX", CRT_GRANINESS_X_DEFAULT, std::pair { CRT_GRANINESS_MIN, CRT_GRANINESS_MAX } )
-				.uniform( "GraninessY", CRT_GRANINESS_Y_DEFAULT, std::pair { CRT_GRANINESS_MIN, CRT_GRANINESS_MAX } )
-				.uniform( "VignetteRoundness",
+				.shaders( { "crt.slang" } )
+				.uniform( "curvature", Vec2f( CRT_CURVATURE_X_DEFAULT, CRT_CURVATURE_Y_DEFAULT ) )
+				.uniform( "ratio", CRT_RATIO_DEFAULT, std::pair { CRT_RATIO_MIN, CRT_RATIO_MAX } )
+				.uniform( "opacityX", CRT_GRANINESS_X_DEFAULT, std::pair { CRT_GRANINESS_MIN, CRT_GRANINESS_MAX } )
+				.uniform( "opacityY", CRT_GRANINESS_Y_DEFAULT, std::pair { CRT_GRANINESS_MIN, CRT_GRANINESS_MAX } )
+				.uniform( "roundness",
 						  CRT_VIGNETTE_ROUNDNESS_DEFAULT,
 						  std::pair { CRT_VIGNETTE_ROUNDNESS_MIN, CRT_VIGNETTE_ROUNDNESS_MAX } )
-				.uniform( "VignetteIntensity",
+				.uniform( "opacityVignette",
 						  CRT_VIGNETTE_INTENSITY_DEFAULT,
 						  std::pair { CRT_VIGNETTE_INTENSITY_MIN, CRT_VIGNETTE_INTENSITY_MAX } )
-				.uniform( "Brightness", CRT_BRIGHTNESS_DEFAULT, std::pair { CRT_BRIGHTNESS_MIN, CRT_BRIGHTNESS_MAX } )
+				.uniform( "brightness", CRT_BRIGHTNESS_DEFAULT, std::pair { CRT_BRIGHTNESS_MIN, CRT_BRIGHTNESS_MAX } )
 				.endProgram()
 				.endPass();
 
