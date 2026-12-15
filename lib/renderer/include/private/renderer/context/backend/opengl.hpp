@@ -16,6 +16,7 @@
 #include "renderer/context/context_info.hpp"
 #include "renderer/descriptors.hpp"
 #include "renderer/resource_handler.hpp"
+#include "renderer/shader/slang_compiler.hpp"
 #include "renderer/struct_infos.hpp"
 #include <memory>
 #include <optional>
@@ -245,6 +246,7 @@ namespace VTX::Renderer::Context::Backend
 		Desc::Handle _getOrCreateFramebuffer( const Desc::Pass &, const Desc::Resources &, bool = false );
 		Desc::Handle _getOrCreateResourceTable( const Desc::Pass &, const Desc::Resources & );
 		Desc::Handle _getOrCreateChunkResourceTable( const Desc::Pass &, Desc::BufferChunk );
+		Desc::Handle _getOrCreateProgramResourceTable( const Desc::Program & );
 		Desc::Handle _getOrCreateTexture( const Desc::Key &, const Desc::Texture & );
 		Desc::Handle _getOrCreateSampler( const Desc::Key &, const Desc::Sampler & );
 		Desc::Handle _getOrCreateVertexLayout( const Desc::Key &, const Desc::VertexLayout & );
@@ -272,12 +274,23 @@ namespace VTX::Renderer::Context::Backend
 		 */
 		GlobalShaderBuffers _buildGlobalShaderBuffers( const Desc::Resources & );
 		ResourceTable		_buildResourceTableForPass( const Desc::Pass &, const Desc::Resources & );
+		ResourceTable		_buildResourceTableForProgram(
+			const Desc::Pass &,
+			const Desc::Program &,
+			const Desc::Resources &
+		);
 		ResourceTable		_buildChunkResourceTable( const Desc::Resources &, Desc::BufferChunk );
 
 		/**
 		 * @brief Bind resources.
 		 */
 		void _attachTexturesToFramebuffer( const Desc::Pass &, const Desc::ResourceMap<Desc::Texture> & );
+		void _pushProgramResources(
+			const Desc::Pass &,
+			const Desc::Program &,
+			const Desc::Resources &,
+			CommandBuffer &
+		);
 		void _bindGeometryToVao(
 			const Desc::Key &,
 			const Desc::Geometry &,

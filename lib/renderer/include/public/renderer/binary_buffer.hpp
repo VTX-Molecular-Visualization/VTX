@@ -3,6 +3,7 @@
 #include "descriptors.hpp"
 #include <cstring>
 #include <span>
+#include <util/enum.hpp>
 #include <util/exceptions.hpp>
 #include <util/math.hpp>
 #include <util/types.hpp>
@@ -290,6 +291,25 @@ namespace VTX::Renderer
 			return firstOffset;
 		}
 
+		size_t write( const Desc::UniformValue & p_value )
+		{
+			const uint32_t	count = p_value.arrayCount ? *p_value.arrayCount : 1u;
+			const SpanBytes bytes { reinterpret_cast<const std::byte *>( p_value.data.data() ),
+									Desc::sizeOf( p_value.type ) };
+
+			size_t firstOffset = _offset;
+			for ( uint32_t i = 0; i < count; ++i )
+			{
+				const size_t offset = write( p_value.type, bytes );
+				if ( i == 0 )
+				{
+					firstOffset = offset;
+				}
+			}
+
+			return firstOffset;
+		}
+
 		/**
 		 * @brief Get a span of bytes from a value.
 		 */
@@ -421,5 +441,35 @@ namespace VTX::Renderer
 	 */
 	using BinaryBuffer140 = BinaryBuffer<E_LAYOUT_TYPE::Std140>;
 	using BinaryBuffer430 = BinaryBuffer<E_LAYOUT_TYPE::Std430>;
+
+	/**
+	 * @brief Pack a vector of uniform values into a binary buffer with layout L.
+	 */
+	template<E_LAYOUT_TYPE L>
+	std::vector<std::byte> pack( const std::vector<Desc::UniformValue> & p_values )
+	{
+		BinaryBuffer<L> buffer;
+		for ( const Desc::UniformValue & value : p_values )
+		{
+			buffer.write( value );
+		}
+		buffer.close();
+
+		const SpanBytes bytes = buffer.bytes();
+		return { bytes.begin(), bytes.end() };
+	}
+
+	/**
+	 * @brief Pack a buffer into a binary buffer with layout L.
+	 */
+	inline std::vector<std::byte> pack( const Desc::Buffer & p_buffer )
+	{
+		if ( Util::Enum::hasAnyBit( p_buffer.usage, Desc::E_BUFFER_USAGE::UNIFORM ) )
+		{
+			return pack<E_LAYOUT_TYPE::Std140>( p_buffer.values );
+		}
+
+		return pack<E_LAYOUT_TYPE::Std430>( p_buffer.values );
+	}
 
 } // namespace VTX::Renderer

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "renderer/context/backend/gl/debug.hpp"
-#include "renderer/shader/slang_compiler.hpp"
+#include "renderer/shader/compiled_program.hpp"
 #include <algorithm>
 #include <array>
 #include <ranges>
@@ -30,13 +30,8 @@ namespace VTX::Renderer::Context::Backend::GL
 	  public:
 		Program( const std::string &								   p_name,
 				 const FilePath &									   p_rootPath,
-				 const std::variant<FilePath, std::vector<FilePath>> & p_shaderPaths,
-				 const Shader::SlangCompiler * const				   p_slangCompiler,
-				 const std::string &								   p_toInject = "",
-				 const std::string &								   p_suffix	  = "" ) : _toInject( p_toInject )
+				 const std::variant<FilePath, std::vector<FilePath>> & p_shaderPaths )
 		{
-			const std::string name = p_name + p_suffix;
-
 			std::vector<FilePath> paths;
 			if ( std::holds_alternative<FilePath>( p_shaderPaths ) )
 			{
@@ -55,35 +50,43 @@ namespace VTX::Renderer::Context::Backend::GL
 				paths = std::get<std::vector<FilePath>>( p_shaderPaths );
 			}
 
-			create( name );
+			create( p_name );
 
 			try
 			{
 				for ( const FilePath & shader : paths )
 				{
-					if ( shader.extension() == SLANG_EXTENSION )
-					{
-						assert( p_slangCompiler != nullptr );
-
-						const std::vector<Shader::CompiledEntryPoint> entryPoints
-							= p_slangCompiler->compile( p_rootPath / shader, Shader::E_TARGET::GLSL );
-						for ( const Shader::CompiledEntryPoint & entryPoint : entryPoints )
-						{
-							const std::string shaderName
-								= shader.filename().string() + ":" + entryPoint.name + p_suffix;
-							attachShader(
-								_compileShader( shaderName, _toShaderType( entryPoint.stage ), entryPoint.code )
-							);
-						}
-
-						continue;
-					}
-
-					const GLuint id = _createShader( p_rootPath / shader, p_toInject, p_suffix );
+					const GLuint id = _createShader( p_rootPath / shader );
 					if ( id != GL_INVALID_INDEX )
 					{
 						attachShader( id );
 					}
+				}
+
+				assert( glIsProgram( _id ) );
+
+				link();
+			}
+			catch ( ... )
+			{
+				destroy();
+				throw;
+			}
+
+			VTX_TRACE( "Program {} created: {}", _id, p_name );
+		}
+
+		Program( const std::string & p_name, Shader::CompiledProgram p_compiled ) :
+			_parameters( std::move( p_compiled.parameters ) )
+		{
+			create( p_name );
+
+			try
+			{
+				for ( const Shader::CompiledEntryPoint & entryPoint : p_compiled.entryPoints )
+				{
+					const std::string shaderName = p_name + ":" + entryPoint.name;
+					attachShader( _compileShader( shaderName, _toShaderType( entryPoint.stage ), entryPoint.code ) );
 				}
 
 				assert( glIsProgram( _id ) );
@@ -104,7 +107,7 @@ namespace VTX::Renderer::Context::Backend::GL
 
 		Program( Program && p_other ) noexcept :
 			_id( std::exchange( p_other._id, GL_INVALID_INDEX ) ), _name( std::move( p_other._name ) ),
-			_toInject( std::move( p_other._toInject ) )
+			_parameters( std::move( p_other._parameters ) )
 		{
 		}
 
@@ -113,9 +116,9 @@ namespace VTX::Renderer::Context::Backend::GL
 			if ( this != &p_other )
 			{
 				destroy();
-				_id		  = std::exchange( p_other._id, GL_INVALID_INDEX );
-				_name	  = std::move( p_other._name );
-				_toInject = std::move( p_other._toInject );
+				_id			= std::exchange( p_other._id, GL_INVALID_INDEX );
+				_name		= std::move( p_other._name );
+				_parameters = std::move( p_other._parameters );
 			}
 
 			return *this;
@@ -134,6 +137,8 @@ namespace VTX::Renderer::Context::Backend::GL
 		}
 
 		void use() const noexcept { glUseProgram( _id ); }
+
+		const std::vector<Shader::Parameter> & parameters() const noexcept { return _parameters; }
 
 		void create( const std::string & p_name )
 		{
@@ -204,19 +209,6 @@ namespace VTX::Renderer::Context::Backend::GL
 			}
 		}
 
-		static bool usesSlang( const std::variant<FilePath, std::vector<FilePath>> & p_shaderPaths )
-		{
-			if ( std::holds_alternative<FilePath>( p_shaderPaths ) )
-			{
-				return false;
-			}
-
-			return std::ranges::any_of(
-				std::get<std::vector<FilePath>>( p_shaderPaths ),
-				[]( const FilePath & p_path ) { return p_path.extension() == SLANG_EXTENSION; }
-			);
-		}
-
 		static ENUM_SHADER_TYPE getShaderType( const FilePath & p_name )
 		{
 			const std::string extension = p_name.extension().string();
@@ -232,8 +224,6 @@ namespace VTX::Renderer::Context::Backend::GL
 		}
 
 	  private:
-		static constexpr std::string_view SLANG_EXTENSION = ".slang";
-
 		static constexpr auto EXTENSIONS = std::to_array<std::pair<std::string_view, ENUM_SHADER_TYPE>>(
 			{ { ".vert", ENUM_SHADER_TYPE::VERTEX },
 			  { ".geom", ENUM_SHADER_TYPE::GEOMETRY },
@@ -242,15 +232,13 @@ namespace VTX::Renderer::Context::Backend::GL
 			  { ".tesc", ENUM_SHADER_TYPE::TESS_CONTROL },
 			  { ".tese", ENUM_SHADER_TYPE::TESS_EVALUATION } } );
 
-		GLuint		_id = GL_INVALID_INDEX;
-		std::string _name;
-		std::string _toInject;
+		GLuint						   _id = GL_INVALID_INDEX;
+		std::string					   _name;
+		std::vector<Shader::Parameter> _parameters;
 
-		static GLuint _createShader( const FilePath &	 p_path,
-									 const std::string & p_toInject,
-									 const std::string & p_suffix )
+		static GLuint _createShader( const FilePath & p_path )
 		{
-			const std::string name = p_path.filename().string() + p_suffix;
+			const std::string name = p_path.filename().string();
 
 			const ENUM_SHADER_TYPE type = getShaderType( p_path );
 
@@ -258,15 +246,6 @@ namespace VTX::Renderer::Context::Backend::GL
 			if ( src.empty() )
 			{
 				return GL_INVALID_INDEX;
-			}
-
-			// Handle injection (after #version).
-			if ( not p_toInject.empty() )
-			{
-				const size_t startPosVersion = src.find( "#version" );
-				assert( startPosVersion != std::string::npos );
-				const size_t endPosVersion = src.find( '\n', startPosVersion );
-				src.insert( endPosVersion + 1, p_toInject );
 			}
 
 			// Handle #include.

@@ -1,7 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
 #include <renderer/shader/slang_compiler.hpp>
-#include <vector>
+#include <set>
 
 TEST_CASE( "SlangCompiler: every shader compiles to GLSL", "[renderer][shader]" )
 {
@@ -20,11 +20,18 @@ TEST_CASE( "SlangCompiler: every shader compiles to GLSL", "[renderer][shader]" 
 
 		INFO( entry.path().string() );
 
-		std::vector<CompiledEntryPoint> entryPoints;
-		REQUIRE_NOTHROW( entryPoints = compiler.compile( entry.path(), E_TARGET::GLSL ) );
-		for ( const CompiledEntryPoint & entryPoint : entryPoints )
+		CompiledProgram program;
+		REQUIRE_NOTHROW( program = compiler.compile( entry.path(), E_TARGET::GLSL ) );
+		for ( const CompiledEntryPoint & entryPoint : program.entryPoints )
 		{
 			CHECK( not entryPoint.code.empty() );
+		}
+
+		std::set<uint32_t> bindings;
+		for ( const Parameter & parameter : program.parameters )
+		{
+			INFO( parameter.name );
+			CHECK( bindings.insert( parameter.binding ).second );
 		}
 
 		++count;
