@@ -246,7 +246,7 @@ namespace VTX::Renderer::Context::Backend
 		Desc::Handle _getOrCreateFramebuffer( const Desc::Pass &, const Desc::Resources &, bool = false );
 		Desc::Handle _getOrCreateResourceTable( const Desc::Pass &, const Desc::Resources & );
 		Desc::Handle _getOrCreateChunkResourceTable( const Desc::Pass &, Desc::BufferChunk );
-		Desc::Handle _getOrCreateProgramResourceTable( const Desc::Program & );
+		Desc::Handle _getOrCreateProgramResourceTable( const Desc::Pass &, const Desc::Program & );
 		Desc::Handle _getOrCreateTexture( const Desc::Key &, const Desc::Texture & );
 		Desc::Handle _getOrCreateSampler( const Desc::Key &, const Desc::Sampler & );
 		Desc::Handle _getOrCreateVertexLayout( const Desc::Key &, const Desc::VertexLayout & );

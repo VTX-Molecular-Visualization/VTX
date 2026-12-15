@@ -58,6 +58,12 @@ namespace VTX::Renderer
 	};
 
 	template<>
+	struct LayoutTraitsBase<Vec3f>
+	{
+		static constexpr size_t align = 16, size = 12;
+	};
+
+	template<>
 	struct LayoutTraitsBase<Vec4f>
 	{
 		static constexpr size_t align = 16, size = 16;
@@ -96,18 +102,6 @@ namespace VTX::Renderer
 	template<typename T>
 	struct LayoutTraits<E_LAYOUT_TYPE::Std430, T> : LayoutTraitsBase<T>
 	{
-	};
-
-	template<>
-	struct LayoutTraits<E_LAYOUT_TYPE::Std140, Vec3f>
-	{
-		static constexpr size_t align = 16, size = 16;
-	};
-
-	template<>
-	struct LayoutTraits<E_LAYOUT_TYPE::Std430, Vec3f>
-	{
-		static constexpr size_t align = 16, size = 12;
 	};
 
 	using SpanBytes = std::span<const std::byte>;
@@ -293,14 +287,25 @@ namespace VTX::Renderer
 
 		size_t write( const Desc::UniformValue & p_value )
 		{
-			const uint32_t	count = p_value.arrayCount ? *p_value.arrayCount : 1u;
 			const SpanBytes bytes { reinterpret_cast<const std::byte *>( p_value.data.data() ),
 									Desc::sizeOf( p_value.type ) };
 
-			size_t firstOffset = _offset;
-			for ( uint32_t i = 0; i < count; ++i )
+			if ( not p_value.arrayCount )
+			{
+				return write( p_value.type, bytes );
+			}
+
+			if constexpr ( L == E_LAYOUT_TYPE::Std140 )
+			{
+				alignTo( 16 );
+			}
+
+			const size_t stride		 = _arrayStrideOf( p_value.type );
+			size_t		 firstOffset = _offset;
+			for ( uint32_t i = 0; i < *p_value.arrayCount; ++i )
 			{
 				const size_t offset = write( p_value.type, bytes );
+				writeZero( offset + stride - _offset, 1 );
 				if ( i == 0 )
 				{
 					firstOffset = offset;
@@ -418,6 +423,29 @@ namespace VTX::Renderer
 			case E_TYPE::MAT3F:
 			case E_TYPE::MAT4F: return true;
 			default: return false;
+			}
+		}
+
+		/**
+		 * @brief Get the stride of an array of type p_type with layout L.
+		 */
+		static size_t _arrayStrideOf( const Desc::E_TYPE p_type )
+		{
+			using namespace Desc;
+
+			switch ( p_type )
+			{
+			case E_TYPE::BOOL:
+			case E_TYPE::UINT: return strideOf<uint32_t>();
+			case E_TYPE::INT: return strideOf<int32_t>();
+			case E_TYPE::FLOAT: return strideOf<float>();
+			case E_TYPE::VEC2I: return strideOf<Vec2i>();
+			case E_TYPE::VEC2F: return strideOf<Vec2f>();
+			case E_TYPE::VEC3F: return strideOf<Vec3f>();
+			case E_TYPE::VEC4F: return strideOf<Vec4f>();
+			case E_TYPE::MAT3F: return strideOf<Mat3f>();
+			case E_TYPE::MAT4F: return strideOf<Mat4f>();
+			default: throw GraphicException( "Unsupported E_TYPE for BinaryBuffer array stride" );
 			}
 		}
 

@@ -871,11 +871,11 @@ namespace VTX::Renderer::Context::Backend
 		return h;
 	}
 
-	Desc::Handle OpenGL::_getOrCreateProgramResourceTable( const Desc::Program & p_program )
+	Desc::Handle OpenGL::_getOrCreateProgramResourceTable( const Desc::Pass & p_pass, const Desc::Program & p_program )
 	{
 		using namespace Desc;
 
-		const Key key = "Program." + p_program.name;
+		const Key key = p_pass.name + ".Program." + p_program.name;
 
 		if ( _resourceTables.validate( key ) )
 		{
@@ -894,7 +894,7 @@ namespace VTX::Renderer::Context::Backend
 		CommandBuffer &			p_commands
 	)
 	{
-		const Desc::Handle hResourceTable = _getOrCreateProgramResourceTable( p_program );
+		const Desc::Handle hResourceTable = _getOrCreateProgramResourceTable( p_pass, p_program );
 		ResourceTable &	   resourceTable  = _resourceTables.get( hResourceTable );
 		resourceTable					  = _buildResourceTableForProgram( p_pass, p_program, p_resources );
 
