@@ -43,16 +43,18 @@ namespace VTX::Renderer::Builder::PostProcess
 		{
 			p_graph.pass( Desc::Key { PASS } )
 				.in( p_input )
+				.as( "color" )
 				.in( "Depth" )
+				.as( "depth" )
 				.out( Desc::Key { PASS } )
 				.program( Desc::Key { PASS } )
-				.shaders( { "default.vert", "outline.frag" } )
-				.uniform( "Color", COLOR_WHITE.toLinear() )
-				.uniform( "Sensitivity",
+				.shaders( { "outline.slang" } )
+				.uniform( "color", COLOR_WHITE.toLinear() )
+				.uniform( "sensitivity",
 						  OUTLINE_SENSITIVITY_DEFAULT,
 						  std::pair { OUTLINE_SENSITIVITY_MIN, OUTLINE_SENSITIVITY_MAX } )
 				.uniform(
-					"Thickness", OUTLINE_THICKNESS_DEFAULT, std::pair { OUTLINE_THICKNESS_MIN, OUTLINE_THICKNESS_MAX } )
+					"thickness", OUTLINE_THICKNESS_DEFAULT, std::pair { OUTLINE_THICKNESS_MIN, OUTLINE_THICKNESS_MAX } )
 				.endProgram()
 				.endPass();
 

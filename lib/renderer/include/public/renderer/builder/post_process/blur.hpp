@@ -17,13 +17,15 @@ namespace VTX::Renderer::Builder::PostProcess
 		{
 			p_graph.pass( Desc::Key { PASS } )
 				.in( p_input )
+				.as( "color" )
 				.in( "Depth" )
+				.as( "depth" )
 				.out( Desc::Key { PASS } )
 				.program( Desc::Key { PASS } )
-				.shaders( { "default.vert", "blur.frag" } )
-				.uniform( "Direction", Vec2i( 1, 0 ) )
-				.uniform( "Size", BLUR_SIZE_DEFAULT, std::pair { BLUR_SIZE_MIN, BLUR_SIZE_MAX } )
-				.uniform( "Scale", SSAO_SCALE_DEFAULT, std::pair { SSAO_SCALE_MIN, SSAO_SCALE_MAX } )
+				.shaders( { "blur.slang" } )
+				.uniform( "direction", Vec2i( 1, 0 ) )
+				.uniform( "size", BLUR_SIZE_DEFAULT, std::pair { BLUR_SIZE_MIN, BLUR_SIZE_MAX } )
+				.uniform( "scale", SSAO_SCALE_DEFAULT, std::pair { SSAO_SCALE_MIN, SSAO_SCALE_MAX } )
 				.endProgram()
 				.endPass();
 
@@ -50,13 +52,15 @@ namespace VTX::Renderer::Builder::PostProcess
 		{
 			p_graph.pass( Desc::Key { PASS } )
 				.in( p_input )
+				.as( "color" )
 				.in( "Depth" )
+				.as( "depth" )
 				.out( Desc::Key { PASS } )
 				.program( Desc::Key { PASS } )
-				.shaders( { "default.vert", "blur.frag" } )
-				.uniform( "Direction", Vec2i( 0, 1 ) )
-				.uniform( "Size", BLUR_SIZE_DEFAULT, std::pair { BLUR_SIZE_MIN, BLUR_SIZE_MAX } )
-				.uniform( "Scale", SSAO_SCALE_DEFAULT, std::pair { SSAO_SCALE_MIN, SSAO_SCALE_MAX } )
+				.shaders( { "blur.slang" } )
+				.uniform( "direction", Vec2i( 0, 1 ) )
+				.uniform( "size", BLUR_SIZE_DEFAULT, std::pair { BLUR_SIZE_MIN, BLUR_SIZE_MAX } )
+				.uniform( "scale", SSAO_SCALE_DEFAULT, std::pair { SSAO_SCALE_MIN, SSAO_SCALE_MAX } )
 				.endProgram()
 				.endPass();
 

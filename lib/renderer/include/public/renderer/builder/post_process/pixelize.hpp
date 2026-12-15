@@ -35,15 +35,17 @@ namespace VTX::Renderer::Builder::PostProcess
 		{
 			p_graph.pass( Desc::Key { PASS } )
 				.in( "Geometry" )
+				.as( "packedData" )
 				.in( p_input )
+				.as( "color" )
 				.out( Desc::Key { PASS } )
 				.program( Desc::Key { PASS } )
-				.shaders( { "default.vert", "pixelize.frag" } )
+				.shaders( { "pixelize.slang" } )
 				.uniform(
-					"Size",
+					"size",
 					PIXELIZE_SIZE_DEFAULT,
 					std::pair { static_cast<double>( PIXELIZE_SIZE_MIN ), static_cast<double>( PIXELIZE_SIZE_MAX ) } )
-				.uniform( "Background", static_cast<unsigned int>( PIXELIZE_BACKGROUND_DEFAULT ) )
+				.uniform( "background", static_cast<unsigned int>( PIXELIZE_BACKGROUND_DEFAULT ) )
 				.endProgram()
 				.endPass();
 

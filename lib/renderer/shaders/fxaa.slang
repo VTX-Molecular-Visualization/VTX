@@ -1,4 +1,4 @@
-#version 460 core
+import texture_size;
 
 // #define MANUAL_SRGB
 
@@ -7,69 +7,78 @@
 // and Timothy Lottes' code (NVidia)
 
 // In.
-layout( binding = 0 ) uniform sampler2D inTexture;
-
-// Out.
-layout( location = 0 ) out vec4 outFragColor;
+Sampler2D color;
 
 // the minimum amount of local contrast required to apply algorithm.
-const float EDGE_THRESHOLD
+static const float EDGE_THRESHOLD
 	//= 1.f / 3.f; // too little
 	// = 1.f / 4.f; // low quality
 	= 1.f / 8.f; // high quality
 				 //= 1.f / 16.f; // overkill
 
 // trims the algorithm from processing darks.
-const float EDGE_THRESHOLD_MIN
+static const float EDGE_THRESHOLD_MIN
 	//= 1.f / 32.f;			   // visible limit
 	= 1.f / 16.f; // high quality
 				  //= 1.f / 12.f; // upper limit (start of visible unfiltered edges)
 
 // sub-pixel aliasing removal
-const float QUALITY_SUBPIXEL
+static const float QUALITY_SUBPIXEL
 	//= 1.f; // upper limit (softer)
 	= 0.75f; // default amount of filtering
 			 //= 0.5f; // lower limit (sharper, less sub-pixel aliasing removal)
 			 //= 0.25f; // almost off
 			 //= 0.f;					 // completely off
 
-const int NB_SEARCH_STEPS = 12; // !!! MAX 12, see array:
+static const int NB_SEARCH_STEPS = 12; // !!! MAX 12, see array:
 // setup like "PC EXTREME QUALITY" in Lottes' code
-const float AA_QUALITY[ 12 ] = { 1.f, 1.f, 1.f, 1.f, 1.f, 1.5f, 2.f, 2.f, 2.f, 2.f, 4.f, 8.f };
+static const float AA_QUALITY[ 12 ] = { 1.f, 1.f, 1.f, 1.f, 1.f, 1.5f, 2.f, 2.f, 2.f, 2.f, 4.f, 8.f };
 
 // FXAA requires non-linear color input
-const vec3 luma = vec3( 0.299f, 0.587f, 0.114f );
+static const float3 luma = float3( 0.299f, 0.587f, 0.114f );
 
-float rgb2lumaSrgb( const vec3 p_srgb ) { return dot( p_srgb, luma ); }
-
-vec3 linearToSrgb( const vec3 p_c )
+[shader( "vertex" )]
+float4 vertexMain( [[vk::location( 0 )]] float3 inPosition : POSITION ) : SV_Position
 {
-	vec3 c = max( p_c, vec3( 0.f ) );
-	// vec3 c = clamp( p_c, vec3( 0.0 ), vec3( 1.0 ) );
-	bvec3 lo   = lessThanEqual( c, vec3( 0.0031308f ) );
-	vec3  low  = 12.92f * c;
-	vec3  high = 1.055f * pow( c, vec3( 1.f / 2.4f ) ) - 0.055f;
-	return mix( high, low, vec3( lo ) );
+	return float4( inPosition, 1.f );
 }
 
-float rgb2lumaLinear( const vec3 p_linear ) { return rgb2lumaSrgb( linearToSrgb( p_linear ) ); }
+float rgb2lumaSrgb( const float3 p_srgb ) { return dot( p_srgb, luma ); }
 
-void main()
+float3 linearToSrgb( const float3 p_c )
 {
-	vec2 invTexSize = 1.f / textureSize( inTexture, 0 );
-	vec2 texCoord	= gl_FragCoord.xy * invTexSize;
+	float3 c = max( p_c, float3( 0.f ) );
+	// vec3 c = clamp( p_c, vec3( 0.0 ), vec3( 1.0 ) );
+	bool3  lo	= c <= float3( 0.0031308f );
+	float3 low	= 12.92f * c;
+	float3 high = 1.055f * pow( c, float3( 1.f / 2.4f ) ) - 0.055f;
+	return select( lo, low, high );
+}
+
+float rgb2lumaLinear( const float3 p_linear ) { return rgb2lumaSrgb( linearToSrgb( p_linear ) ); }
+
+float lumaOffset<let X : int, let Y : int>( const float2 p_texCoord )
+{
+	return rgb2lumaLinear( color.SampleBias( p_texCoord, 0.f, int2( X, Y ) ).xyz );
+}
+
+[shader( "fragment" )]
+float4 fragmentMain( float4 p_fragCoord : SV_Position ) : SV_Target0
+{
+	float2 invTexSize = 1.f / float2( textureSize( color ) );
+	float2 texCoord	  = p_fragCoord.xy * invTexSize;
 
 	// =====================================================================================
 	// local contrast check -> where to apply antialiasing ? (edge detection)
 	// =====================================================================================
 	// get current pixel and compute its luma
-	const vec4 colorC = texture( inTexture, texCoord );
-	float	   lumaC  = rgb2lumaLinear( colorC.rgb );
+	const float4 colorC = color.Sample( texCoord );
+	float		 lumaC	= rgb2lumaLinear( colorC.rgb );
 	// compute luma in north, south, east, west directions
-	float lumaN = rgb2lumaLinear( textureOffset( inTexture, texCoord, ivec2( 0, -1 ) ).xyz );
-	float lumaS = rgb2lumaLinear( textureOffset( inTexture, texCoord, ivec2( 0, 1 ) ).xyz );
-	float lumaE = rgb2lumaLinear( textureOffset( inTexture, texCoord, ivec2( 1, 0 ) ).xyz );
-	float lumaW = rgb2lumaLinear( textureOffset( inTexture, texCoord, ivec2( -1, 0 ) ).xyz );
+	float lumaN = lumaOffset<0, -1>( texCoord );
+	float lumaS = lumaOffset<0, 1>( texCoord );
+	float lumaE = lumaOffset<1, 0>( texCoord );
+	float lumaW = lumaOffset<-1, 0>( texCoord );
 
 	// determine min and max luma around the pixel
 	float lumaMax = max( lumaC, max( max( lumaN, lumaS ), max( lumaE, lumaW ) ) );
@@ -80,8 +89,7 @@ void main()
 	// threshold is clamped to EDGE_THRESHOLD_MIN to avoid AA in really dark areas
 	if ( lumaRange < max( EDGE_THRESHOLD_MIN, lumaMax * EDGE_THRESHOLD ) )
 	{
-		outFragColor = vec4( linearToSrgb( colorC.rgb ), colorC.a );
-		return;
+		return float4( linearToSrgb( colorC.rgb ), colorC.a );
 	}
 	// =====================================================================================
 
@@ -89,10 +97,10 @@ void main()
 	// vertical/horizontal edge test
 	// =====================================================================================
 	// compute luma in the corners
-	float lumaNW = rgb2lumaLinear( textureOffset( inTexture, texCoord, ivec2( -1, -1 ) ).xyz );
-	float lumaSE = rgb2lumaLinear( textureOffset( inTexture, texCoord, ivec2( 1, 1 ) ).xyz );
-	float lumaNE = rgb2lumaLinear( textureOffset( inTexture, texCoord, ivec2( 1, -1 ) ).xyz );
-	float lumaSW = rgb2lumaLinear( textureOffset( inTexture, texCoord, ivec2( -1, 1 ) ).xyz );
+	float lumaNW = lumaOffset<-1, -1>( texCoord );
+	float lumaSE = lumaOffset<1, 1>( texCoord );
+	float lumaNE = lumaOffset<1, -1>( texCoord );
+	float lumaSW = lumaOffset<-1, 1>( texCoord );
 
 	// combine lumas
 	float lumaNS   = lumaN + lumaS;
@@ -147,8 +155,8 @@ void main()
 	float gradientScaled = max( gradient1, gradient2 ) * 0.25f;
 
 	// shift current texCoord by hal a pixel and compute offset in the chosen direction
-	vec2 currentTexCoord = texCoord;
-	vec2 offset; // initiliazing offset x/y with = vec2(...) results in some missed pixels... why ?
+	float2 currentTexCoord = texCoord;
+	float2 offset; // initiliazing offset x/y with = vec2(...) results in some missed pixels... why ?
 	if ( isHorEdge )
 	{
 		currentTexCoord.y += lengthSign * 0.5f;
@@ -167,11 +175,11 @@ void main()
 	// end-of-edge search
 	// =====================================================================================
 	// AA_QUALITY speeds up research when distance from current pixel grows up
-	vec2 texCoord1 = currentTexCoord - offset * AA_QUALITY[ 0 ];
-	vec2 texCoord2 = currentTexCoord + offset * AA_QUALITY[ 0 ];
+	float2 texCoord1 = currentTexCoord - offset * AA_QUALITY[ 0 ];
+	float2 texCoord2 = currentTexCoord + offset * AA_QUALITY[ 0 ];
 	// compute luma variation
-	float lumaVar1 = rgb2lumaLinear( texture( inTexture, texCoord1 ).xyz ) - lumaAvg;
-	float lumaVar2 = rgb2lumaLinear( texture( inTexture, texCoord2 ).xyz ) - lumaAvg;
+	float lumaVar1 = rgb2lumaLinear( color.Sample( texCoord1 ).xyz ) - lumaAvg;
+	float lumaVar2 = rgb2lumaLinear( color.Sample( texCoord2 ).xyz ) - lumaAvg;
 	// stop when variation is higher than gradient
 	bool isDone1 = abs( lumaVar1 ) >= gradientScaled;
 	bool isDone2 = abs( lumaVar2 ) >= gradientScaled;
@@ -190,11 +198,11 @@ void main()
 		// compute luma variation with previous step
 		if ( !isDone1 )
 		{
-			lumaVar1 = rgb2lumaLinear( texture( inTexture, texCoord1.xy ).xyz ) - lumaAvg;
+			lumaVar1 = rgb2lumaLinear( color.Sample( texCoord1.xy ).xyz ) - lumaAvg;
 		}
 		if ( !isDone2 )
 		{
-			lumaVar2 = rgb2lumaLinear( texture( inTexture, texCoord2.xy ).xyz ) - lumaAvg;
+			lumaVar2 = rgb2lumaLinear( color.Sample( texCoord2.xy ).xyz ) - lumaAvg;
 		}
 		isDone1 = abs( lumaVar1 ) >= gradientScaled;
 		isDone2 = abs( lumaVar2 ) >= gradientScaled;
@@ -227,7 +235,7 @@ void main()
 	float dist	 = min( dist1, dist2 );
 
 	// check if luma variation is coherent (maybe we went too far)
-	bool isLumaVarCoherent = ( ( isDir1 ? lumaVar1 : lumaVar2 ) < 0.f ) != lumaC < lumaAvg;
+	bool isLumaVarCoherent = ( ( isDir1 ? lumaVar1 : lumaVar2 ) < 0.f ) != ( lumaC < lumaAvg );
 
 	// compute offset if coherent (else no offset)
 	float edgeLength  = ( dist1 + dist2 );
@@ -245,8 +253,8 @@ void main()
 	float subpixelOffset	 = subpixelOffsetTmp2 * subpixelOffsetTmp2 * QUALITY_SUBPIXEL;
 
 	// keep farthest offset
-	float aaOffset	 = max( pixelOffset, subpixelOffset );
-	vec2  aaTexCoord = texCoord;
+	float  aaOffset	  = max( pixelOffset, subpixelOffset );
+	float2 aaTexCoord = texCoord;
 	if ( isHorEdge )
 	{
 		aaTexCoord.y += aaOffset * lengthSign;
@@ -257,9 +265,9 @@ void main()
 	}
 	// =====================================================================================
 
-	vec4 color = texture( inTexture, aaTexCoord );
+	float4 result = color.Sample( aaTexCoord );
 
-	color.rgb = linearToSrgb( color.rgb );
+	result.rgb = linearToSrgb( result.rgb );
 
-	outFragColor = color;
+	return result;
 }

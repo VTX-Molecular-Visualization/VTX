@@ -14,9 +14,10 @@ namespace VTX::Renderer::Builder::PostProcess
 		{
 			p_graph.pass( Desc::Key { PASS } )
 				.in( p_input )
+				.as( "color" )
 				.out( Desc::Key { PASS } )
 				.program( Desc::Key { PASS } )
-				.shaders( { "default.vert", "fxaa.frag" } )
+				.shaders( { "fxaa.slang" } )
 				.endProgram()
 				.endPass();
 

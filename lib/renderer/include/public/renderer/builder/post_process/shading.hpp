@@ -157,11 +157,11 @@ namespace VTX::Renderer::Builder::PostProcess
 		{
 			switch ( p_mode )
 			{
-			case E_SHADING::DIFFUSE: return "shading/diffuse.frag";
-			case E_SHADING::GLOSSY: return "shading/glossy.frag";
-			case E_SHADING::TOON: return "shading/toon.frag";
-			case E_SHADING::FLAT: return "shading/flat.frag";
-			case E_SHADING::PBR: return "shading/pbr.frag";
+			case E_SHADING::DIFFUSE: return "shading/diffuse.slang";
+			case E_SHADING::GLOSSY: return "shading/glossy.slang";
+			case E_SHADING::TOON: return "shading/toon.slang";
+			case E_SHADING::FLAT: return "shading/flat.slang";
+			case E_SHADING::PBR: return "shading/pbr.slang";
 			default: assert( false ); return {};
 			}
 		}
@@ -172,53 +172,64 @@ namespace VTX::Renderer::Builder::PostProcess
 
 			p_graph.pass( Desc::Key { PASS } )
 				.in( "Geometry" )
+				.as( "packedData" )
 				.in( "Color" )
+				.as( "color" )
 				.in( "BlurY", p_enableSSAO ? "NearestClamp" : "NearestRepeat" )
+				.as( "ambientOcclusion" )
 				.in( "Depth" )
+				.as( "depth" )
 				.in( Desc::Key { ENVIRONMENT_TEXTURE }, Desc::Key { ENVIRONMENT_SAMPLER } )
+				.as( "environment" )
 				.in( Desc::Key { MATERIAL_ALBEDO_TEXTURE }, Desc::Key { MATERIAL_TEXTURE_SAMPLER } )
+				.as( "materialAlbedo" )
 				.in( Desc::Key { MATERIAL_NORMAL_TEXTURE }, Desc::Key { MATERIAL_TEXTURE_SAMPLER } )
+				.as( "materialNormal" )
 				.in( Desc::Key { MATERIAL_METALLIC_TEXTURE }, Desc::Key { MATERIAL_TEXTURE_SAMPLER } )
+				.as( "materialMetallic" )
 				.in( Desc::Key { MATERIAL_ROUGHNESS_TEXTURE }, Desc::Key { MATERIAL_TEXTURE_SAMPLER } )
+				.as( "materialRoughness" )
 				.in( Desc::Key { MATERIAL_AO_TEXTURE }, Desc::Key { MATERIAL_TEXTURE_SAMPLER } )
+				.as( "materialAmbientOcclusion" )
 				.in( Desc::Key { MATERIAL_EMISSIVE_TEXTURE }, Desc::Key { MATERIAL_TEXTURE_SAMPLER } )
+				.as( "materialEmissive" )
 				.out( Desc::Key { OUTPUT } )
 				.program( program )
-				.shaders( { "shading/shading.vert", fragmentShader( p_mode ) } )
-				.uniform( "BackgroundColor", COLOR_BACKGROUND_DEFAULT.toLinear() )
-				.uniform( "LightColor", COLOR_LIGHT_DEFAULT.toLinear() )
-				.uniform( "FogColor", COLOR_FOG_DEFAULT.toLinear() )
+				.shaders( { fragmentShader( p_mode ) } )
+				.uniform( "colorBackground", COLOR_BACKGROUND_DEFAULT.toLinear() )
+				.uniform( "colorLight", COLOR_LIGHT_DEFAULT.toLinear() )
+				.uniform( "colorFog", COLOR_FOG_DEFAULT.toLinear() )
 				.uniform(
-					"SpecularFactor", SPECULAR_FACTOR_DEFAULT, std::pair { SPECULAR_FACTOR_MIN, SPECULAR_FACTOR_MAX } )
-				.uniform( "Shininess", SHININESS_DEFAULT, std::pair { SHININESS_MIN, SHININESS_MAX } )
-				.uniform( "ToonSteps", TOON_STEPS_DEFAULT, std::pair { TOON_STEPS_MIN, TOON_STEPS_MAX } )
-				.uniform( "FogNear", FOG_NEAR_DEFAULT, std::pair { FOG_NEAR_MIN, FOG_NEAR_MAX } )
-				.uniform( "FogFar", FOG_FAR_DEFAULT, std::pair { FOG_FAR_MIN, FOG_FAR_MAX } )
-				.uniform( "FogDensity", FOG_DENSITY_DEFAULT, std::pair { FOG_DENSITY_MIN, FOG_DENSITY_MAX } )
-				.uniform( "SSAOScale", 1.f, std::pair { SSAO_SCALE_MIN, SSAO_SCALE_MAX } )
-				.uniform( "EnvironmentEnabled", static_cast<uint32_t>( 0 ) )
-				.uniform( "SkyboxIntensity", 1.f )
-				.uniform( "IblIntensity", 1.f )
-				.uniform( "EnvironmentRotation",
+					"specularFactor", SPECULAR_FACTOR_DEFAULT, std::pair { SPECULAR_FACTOR_MIN, SPECULAR_FACTOR_MAX } )
+				.uniform( "shininess", SHININESS_DEFAULT, std::pair { SHININESS_MIN, SHININESS_MAX } )
+				.uniform( "toonSteps", TOON_STEPS_DEFAULT, std::pair { TOON_STEPS_MIN, TOON_STEPS_MAX } )
+				.uniform( "fogNear", FOG_NEAR_DEFAULT, std::pair { FOG_NEAR_MIN, FOG_NEAR_MAX } )
+				.uniform( "fogFar", FOG_FAR_DEFAULT, std::pair { FOG_FAR_MIN, FOG_FAR_MAX } )
+				.uniform( "fogDensity", FOG_DENSITY_DEFAULT, std::pair { FOG_DENSITY_MIN, FOG_DENSITY_MAX } )
+				.uniform( "ssaoScale", 1.f, std::pair { SSAO_SCALE_MIN, SSAO_SCALE_MAX } )
+				.uniform( "environmentEnabled", static_cast<uint32_t>( 0 ) )
+				.uniform( "skyboxIntensity", 1.f )
+				.uniform( "iblIntensity", 1.f )
+				.uniform( "environmentRotation",
 						  ENVIRONMENT_ROTATION_DEFAULT,
 						  std::pair { ENVIRONMENT_ROTATION_MIN, ENVIRONMENT_ROTATION_MAX } )
 				.uniform(
-					"LightIntensity", LIGHT_INTENSITY_DEFAULT, std::pair { LIGHT_INTENSITY_MIN, LIGHT_INTENSITY_MAX } )
-				.uniform( "AmbientIntensity",
+					"lightIntensity", LIGHT_INTENSITY_DEFAULT, std::pair { LIGHT_INTENSITY_MIN, LIGHT_INTENSITY_MAX } )
+				.uniform( "ambientIntensity",
 						  AMBIENT_INTENSITY_DEFAULT,
 						  std::pair { AMBIENT_INTENSITY_MIN, AMBIENT_INTENSITY_MAX } )
-				.uniform( "MaterialTextureMask", static_cast<uint32_t>( 0 ) )
-				.uniform( "MaterialEmissive", Vec4f( 0.f, 0.f, 0.f, MATERIAL_EMISSIVE_INTENSITY_DEFAULT ) )
-				.uniform( "MaterialMetallic",
+				.uniform( "materialTextureMask", static_cast<uint32_t>( 0 ) )
+				.uniform( "materialEmissive", Vec4f( 0.f, 0.f, 0.f, MATERIAL_EMISSIVE_INTENSITY_DEFAULT ) )
+				.uniform( "materialMetallic",
 						  MATERIAL_METALLIC_DEFAULT,
 						  std::pair { MATERIAL_METALLIC_MIN, MATERIAL_METALLIC_MAX } )
-				.uniform( "MaterialRoughness",
+				.uniform( "materialRoughness",
 						  MATERIAL_ROUGHNESS_DEFAULT,
 						  std::pair { MATERIAL_ROUGHNESS_MIN, MATERIAL_ROUGHNESS_MAX } )
-				.uniform( "MaterialOpacity",
+				.uniform( "materialOpacity",
 						  MATERIAL_OPACITY_DEFAULT,
 						  std::pair { MATERIAL_OPACITY_MIN, MATERIAL_OPACITY_MAX } )
-				.uniform( "MaterialTextureScale",
+				.uniform( "materialTextureScale",
 						  MATERIAL_TEXTURE_SCALE_DEFAULT,
 						  std::pair { MATERIAL_TEXTURE_SCALE_MIN, MATERIAL_TEXTURE_SCALE_MAX } )
 				.endProgram()
