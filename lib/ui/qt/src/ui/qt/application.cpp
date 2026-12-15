@@ -6,6 +6,7 @@
 #include "ui/qt/style/style_manager.hpp"
 #include "ui/qt/widget/main_window.hpp"
 #include "ui/qt/widget/opengl_renderer.hpp"
+#include "ui/qt/widget/renderer.hpp"
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
@@ -30,7 +31,7 @@ namespace VTX::UI::QT
 		using namespace Resources;
 		using namespace App;
 
-		QSurfaceFormat::setDefaultFormat( Widget::OpenGLRenderer::surfaceFormat() );
+		QSurfaceFormat::setDefaultFormat( Widget::OpenGLRenderer::surfaceFormat( Widget::Renderer::VSYNC_DEFAULT ) );
 
 		_splashScreen = std::make_unique<QSplashScreen>( QPixmap( QString::fromUtf8( Resources::SPRITE_SPLASH ) ) );
 		_splashScreen->show();
@@ -170,6 +171,10 @@ namespace VTX::UI::QT
 			{
 				VTX_ERROR( "Failed to restore settings: {}", p_e.what() );
 			}
+
+			QSurfaceFormat::setDefaultFormat(
+				Widget::OpenGLRenderer::surfaceFormat( Widget::OpenGLRenderer::isVSyncEnabled() )
+			);
 
 			App::ECS::setCtx<Style::StyleManager>();
 			App::ECS::setCtx<ActionRegistry>();
