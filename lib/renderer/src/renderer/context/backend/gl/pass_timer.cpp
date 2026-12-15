@@ -18,15 +18,31 @@ namespace VTX::Renderer::Context::Backend::GL
 
 	void PassTimer::beginFrame()
 	{
-		_frameIndex	  = ( _frameIndex + 1 ) % FRAME_LATENCY;
-		Frame & frame = _frames[ _frameIndex ];
+		++_frameNumber;
+
+		const size_t next  = ( _frameIndex + 1 ) % FRAME_LATENCY;
+		Frame &		 frame = _frames[ next ];
+		if ( not _isAvailable( frame ) )
+		{
+			_measuring = false;
+			return;
+		}
+
+		_frameIndex = next;
 		_collect( frame );
-		frame.count = 0;
+		frame.count	 = 0;
+		frame.number = _frameNumber;
 		glGetInteger64v( GL_TIMESTAMP, &frame.submitTime );
+		_measuring = true;
 	}
 
 	void PassTimer::begin( const std::string & p_pass )
 	{
+		if ( not _measuring )
+		{
+			return;
+		}
+
 		Frame & frame = _frames[ _frameIndex ];
 		if ( frame.count == frame.queries.size() )
 		{
@@ -42,6 +58,11 @@ namespace VTX::Renderer::Context::Backend::GL
 
 	void PassTimer::end()
 	{
+		if ( not _measuring )
+		{
+			return;
+		}
+
 		Frame & frame = _frames[ _frameIndex ];
 		if ( frame.count == frame.queries.size() )
 		{
@@ -77,17 +98,21 @@ namespace VTX::Renderer::Context::Backend::GL
 			{
 				it = _accumulators.insert( _accumulators.end(), Accumulator { query.pass } );
 			}
-			it->nanoseconds += endTime > startTime ? endTime - startTime : 0;
+			const GLuint64 duration = endTime > startTime ? endTime - startTime : 0;
+			it->nanoseconds += duration;
 			++it->samples;
+			_totalNanoseconds += duration;
 		}
 
 		const GLuint64 submitTime = static_cast<GLuint64>( p_frame.submitTime );
 		_queueNanoseconds += frameStart > submitTime ? frameStart - submitTime : 0;
 		if ( _collectedFrames == 0 )
 		{
-			_firstFrameStart = frameStart;
+			_firstFrameStart  = frameStart;
+			_firstFrameNumber = p_frame.number;
 		}
-		_lastFrameStart = frameStart;
+		_lastFrameStart	 = frameStart;
+		_lastFrameNumber = p_frame.number;
 
 		++_collectedFrames;
 		if ( _collectedFrames == REPORT_FRAMES )
@@ -96,9 +121,21 @@ namespace VTX::Renderer::Context::Backend::GL
 		}
 	}
 
+	bool PassTimer::_isAvailable( const Frame & p_frame )
+	{
+		if ( p_frame.count == 0 )
+		{
+			return true;
+		}
+
+		GLuint available = GL_FALSE;
+		glGetQueryObjectuiv( p_frame.queries[ p_frame.count - 1 ].end, GL_QUERY_RESULT_AVAILABLE, &available );
+		return available == GL_TRUE;
+	}
+
 	void PassTimer::_report()
 	{
-		double total = 0.;
+		const double frames = static_cast<double>( _collectedFrames );
 		VTX_INFO( "[GPU] Average over {} frames:", _collectedFrames );
 		for ( Accumulator & accumulator : _accumulators )
 		{
@@ -109,23 +146,24 @@ namespace VTX::Renderer::Context::Backend::GL
 
 			const double milliseconds
 				= static_cast<double>( accumulator.nanoseconds ) / static_cast<double>( accumulator.samples ) * 1e-6;
-			total += milliseconds;
 			VTX_INFO( "[GPU] {:<24} {:.3f} ms", accumulator.pass, milliseconds );
 
 			accumulator.nanoseconds = 0;
 			accumulator.samples		= 0;
 		}
-		VTX_INFO( "[GPU] {:<24} {:.3f} ms", "Total", total );
+		VTX_INFO( "[GPU] {:<24} {:.3f} ms", "Total", static_cast<double>( _totalNanoseconds ) / frames * 1e-6 );
 
-		const double   frames  = static_cast<double>( _collectedFrames );
-		const double   queue   = static_cast<double>( _queueNanoseconds ) / frames * 1e-6;
-		const GLuint64 elapsed = _lastFrameStart > _firstFrameStart ? _lastFrameStart - _firstFrameStart : 0;
-		const double   period  = _collectedFrames > 1 ? static_cast<double>( elapsed ) / ( frames - 1. ) * 1e-6 : 0.;
+		const double   queue	  = static_cast<double>( _queueNanoseconds ) / frames * 1e-6;
+		const GLuint64 elapsed	  = _lastFrameStart > _firstFrameStart ? _lastFrameStart - _firstFrameStart : 0;
+		const uint64_t frameCount = _lastFrameNumber - _firstFrameNumber;
+		const double   period
+			= frameCount > 0 ? static_cast<double>( elapsed ) / static_cast<double>( frameCount ) * 1e-6 : 0.;
 		VTX_INFO( "[GPU] {:<24} {:.3f} ms", "Frame period", period );
 		VTX_INFO(
 			"[GPU] {:<24} {:.3f} ms (~{:.1f} frames)", "Queue latency", queue, period > 0. ? queue / period : 0.
 		);
 
+		_totalNanoseconds = 0;
 		_queueNanoseconds = 0;
 		_collectedFrames  = 0;
 	}

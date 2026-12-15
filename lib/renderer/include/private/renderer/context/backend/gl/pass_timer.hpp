@@ -42,7 +42,7 @@ namespace VTX::Renderer::Context::Backend::GL
 		/**
 		 * @brief Latency, to not block until result is available.
 		 */
-		static constexpr size_t FRAME_LATENCY = 3;
+		static constexpr size_t FRAME_LATENCY = 4;
 
 		/**
 		 * @brief Frame count.
@@ -67,6 +67,7 @@ namespace VTX::Renderer::Context::Backend::GL
 			std::vector<Query> queries;
 			size_t			   count	  = 0;
 			GLint64			   submitTime = 0;
+			uint64_t		   number	  = 0;
 		};
 
 		/**
@@ -90,6 +91,16 @@ namespace VTX::Renderer::Context::Backend::GL
 		size_t _frameIndex = 0;
 
 		/**
+		 * @brief Frame number.
+		 */
+		uint64_t _frameNumber = 0;
+
+		/**
+		 * @brief Measuring state.
+		 */
+		bool _measuring = false;
+
+		/**
 		 * @brief Accumulators for each pass.
 		 */
 		std::vector<Accumulator> _accumulators;
@@ -100,16 +111,32 @@ namespace VTX::Renderer::Context::Backend::GL
 		uint32_t _collectedFrames = 0;
 
 		/**
-		 * Times.
+		 * @brief Durations.
 		 */
+		uint64_t _totalNanoseconds = 0;
 		uint64_t _queueNanoseconds = 0;
-		GLuint64 _firstFrameStart  = 0;
-		GLuint64 _lastFrameStart   = 0;
+
+		/**
+		 * @brief Timestamps.
+		 */
+		GLuint64 _firstFrameStart = 0;
+		GLuint64 _lastFrameStart  = 0;
+
+		/**
+		 * @brief Frame numbers.
+		 */
+		uint64_t _firstFrameNumber = 0;
+		uint64_t _lastFrameNumber  = 0;
 
 		/**
 		 * @brief Collect data from a frame.
 		 */
 		void _collect( const Frame & p_frame );
+
+		/**
+		 * @brief Check if a frame is available.
+		 */
+		static bool _isAvailable( const Frame & p_frame );
 
 		/**
 		 * @brief Report data.

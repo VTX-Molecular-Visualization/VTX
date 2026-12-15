@@ -4,6 +4,7 @@
 #include "renderer/context/backend/opengl.hpp"
 #include "renderer/context/executor/opengl.hpp"
 #include <array>
+#include <map>
 #include <optional>
 #include <span>
 #include <type_traits>
@@ -34,6 +35,11 @@ namespace VTX::Renderer::Context
 		 * @brief Current backend.
 		 */
 		BackendVariant backend;
+
+		/**
+		 * @brief Registered options.
+		 */
+		std::map<Desc::E_OPTION, bool> options;
 	};
 
 	// Helpers.
@@ -53,6 +59,17 @@ namespace VTX::Renderer::Context
 			{
 				p_backend.emplace<Backend::Null>();
 				throw;
+			}
+		}
+
+		/**
+		 * @brief Apply options to a backend.
+		 */
+		void _applyOptions( BackendVariant & p_backend, const std::map<Desc::E_OPTION, bool> & p_options )
+		{
+			for ( const auto & [ option, value ] : p_options )
+			{
+				std::visit( [ & ]( auto & p_impl ) { p_impl.setOption( option, value ); }, p_backend );
 			}
 		}
 
@@ -221,10 +238,9 @@ namespace VTX::Renderer::Context
 		{
 		case E_BACKEND::OPENGL:
 			_setBackend<Backend::OpenGL>( _impl->backend, p_width, p_height, p_contextInfo, p_shaderDir );
+			_applyOptions( _impl->backend, _impl->options );
 			break;
-		default:
-			_impl->backend.emplace<Backend::Null>();
-			throw GraphicException( "Unsupported headless backend" );
+		default: _impl->backend.emplace<Backend::Null>(); throw GraphicException( "Unsupported headless backend" );
 		}
 
 		_logInteropAvailability( Desc::E_INTEROP_API::CUDA, interopAvailability( Desc::E_INTEROP_API::CUDA ) );
@@ -253,6 +269,7 @@ namespace VTX::Renderer::Context
 			},
 			p_contextInfo.surface
 		);
+		_applyOptions( _impl->backend, _impl->options );
 
 		_logInteropAvailability( Desc::E_INTEROP_API::CUDA, interopAvailability( Desc::E_INTEROP_API::CUDA ) );
 		_logInteropAvailability( Desc::E_INTEROP_API::OPTIX, interopAvailability( Desc::E_INTEROP_API::OPTIX ) );
@@ -464,6 +481,7 @@ namespace VTX::Renderer::Context
 
 	void ContextWrapper::setOption( const Desc::E_OPTION p_option, const bool p_value )
 	{
+		_impl->options[ p_option ] = p_value;
 		std::visit( [ & ]( auto & p_backend ) { p_backend.setOption( p_option, p_value ); }, _impl->backend );
 	}
 
