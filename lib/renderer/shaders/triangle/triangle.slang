@@ -29,7 +29,7 @@ VertexOutput vertexMain(
 )
 {
 	const uint	vertex = p_baseVertex + p_vertexId;
-	const Model model  = models[ loadDrawIndexedRecord( p_drawId ).idModel ];
+	const Model model  = loadModel( loadDrawIndexedRecord( p_drawId ).idModel );
 
 	VertexOutput output;
 	output.viewPosition = mul( model.matrixModelView, float4( loadFloat3( positions, vertex ), 1.f ) ).xyz;
