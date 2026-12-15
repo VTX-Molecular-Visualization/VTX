@@ -1142,9 +1142,22 @@ namespace VTX::Renderer::Context::Backend
 		{
 			return _programs.handle( key );
 		}
-		const Handle h = _programs.emplace( key, p_program, p_program.name, _shaderPath, p_program.shaders );
+		const Shader::SlangCompiler * const slangCompiler
+			= GL::Program::usesSlang( p_program.shaders ) ? &_getOrCreateSlangCompiler() : nullptr;
+		const Handle h
+			= _programs.emplace( key, p_program, p_program.name, _shaderPath, p_program.shaders, slangCompiler );
 
 		return h;
+	}
+
+	const Shader::SlangCompiler & OpenGL::_getOrCreateSlangCompiler()
+	{
+		if ( not _slangCompiler )
+		{
+			_slangCompiler = std::make_unique<Shader::SlangCompiler>( _shaderPath );
+		}
+
+		return *_slangCompiler;
 	}
 
 	OpenGL::GlobalShaderBuffers OpenGL::_buildGlobalShaderBuffers( const Desc::Resources & p_resources )

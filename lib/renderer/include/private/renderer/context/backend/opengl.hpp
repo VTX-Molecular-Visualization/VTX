@@ -204,6 +204,8 @@ namespace VTX::Renderer::Context::Backend
 		 */
 		const FilePath _shaderPath;
 
+		std::unique_ptr<Shader::SlangCompiler> _slangCompiler;
+
 		/**
 		 * @brief Global shader buffers and resource tables.
 		 */
@@ -254,6 +256,7 @@ namespace VTX::Renderer::Context::Backend
 		Desc::Handle _getOrCreateBuffer( const Desc::Key &, const Desc::Buffer & );
 		Desc::Handle _getOrCreateBufferChunk( const Desc::Key &, const Desc::Buffer &, Desc::BufferChunk );
 		Desc::Handle _getOrCreateProgram( const Desc::Program & );
+		const Shader::SlangCompiler & _getOrCreateSlangCompiler();
 		Desc::Handle _bufferHandle( const Desc::Key &, const Desc::Resources &, Desc::BufferChunk );
 		Desc::Key	 _physicalBufferKey( const Desc::BufferRef & );
 		void		 _setBufferData( const Desc::Key &, SpanBytes, size_t );
