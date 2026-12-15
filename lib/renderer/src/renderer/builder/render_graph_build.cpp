@@ -56,7 +56,8 @@ namespace VTX::Renderer::Builder
 				  E_BUFFER_MUTABILITY::IMMUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  14,
-				  { makeUniformArray( "Colors", Util::Color::Rgba {}, static_cast<uint32_t>( Color::PALETTE_SIZE ) ) } );
+				  { makeUniformArray( "Colors", Util::Color::Rgba {}, static_cast<uint32_t>( Color::PALETTE_SIZE ) ) },
+				  Desc::Key { "colorLayout" } );
 
 		g.buffer( "Models",
 				  E_BUFFER_USAGE::STORAGE,
@@ -84,7 +85,8 @@ namespace VTX::Renderer::Builder
 					makeUniform( "CylinderColorBlending", static_cast<uint32_t>( 0 ) ),
 					makeUniform( "RibbonColorBlending", static_cast<uint32_t>( 0 ) ),
 					makeUniform( "SESProbeRadius", 0.0f ),
-					makeUniform( "SESMaxProbeNeighborNb", SESGeometry::MAX_PROBE_NEIGHBOR_NB ) } );
+					makeUniform( "SESMaxProbeNeighborNb", SESGeometry::MAX_PROBE_NEIGHBOR_NB ) },
+				  Desc::Key { "representations" } );
 
 		// Vertex streams.
 		g.vertexLayout( Desc::Key { SphereGeometry::VERTEX_LAYOUT_ATOMS }, p_layouts.atoms.vertexLayout() );
@@ -114,14 +116,36 @@ namespace VTX::Renderer::Builder
 				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  SphereGeometry::BINDING_INDIRECT_SPHERES );
+				  SphereGeometry::BINDING_INDIRECT_SPHERES,
+				  {},
+				  Desc::Key { "draws" } );
 		g.buffer( Desc::Key { CylinderGeometry::INDIRECT_CYLINDERS },
 				  E_BUFFER_USAGE::INDIRECT | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
 				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  CylinderGeometry::BINDING_INDIRECT_CYLINDERS );
+				  CylinderGeometry::BINDING_INDIRECT_CYLINDERS,
+				  {},
+				  Desc::Key { "draws" } );
+		g.buffer( Desc::Key { SphereGeometry::INDEX_ATOMS },
+				  E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::STORAGE,
+				  E_UPDATE_FREQUENCY::DYNAMIC,
+				  E_BUFFER_ALLOCATION::SINGLE,
+				  E_BUFFER_MUTABILITY::MUTABLE,
+				  E_BUFFER_ACCESS::NONE,
+				  std::nullopt,
+				  {},
+				  Desc::Key { "indices" } );
+		g.buffer( Desc::Key { CylinderGeometry::INDEX_BONDS },
+				  E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::STORAGE,
+				  E_UPDATE_FREQUENCY::DYNAMIC,
+				  E_BUFFER_ALLOCATION::SINGLE,
+				  E_BUFFER_MUTABILITY::MUTABLE,
+				  E_BUFFER_ACCESS::NONE,
+				  std::nullopt,
+				  {},
+				  Desc::Key { "indices" } );
 		g.buffer( Desc::Key { RibbonGeometry::INDIRECT_RIBBONS },
 				  E_BUFFER_USAGE::INDIRECT | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
@@ -439,12 +463,12 @@ namespace VTX::Renderer::Builder
 			.out( "Picking" )
 			.out( "DepthRaw" )
 			.program( "Sphere" )
-			.shadersDir( "sphere" )
-			.draw( Desc::Key { SphereGeometry::GEOMETRY_SPHERES }, E_PRIMITIVE::POINTS )
+			.shaders( { "sphere/sphere.slang" } )
+			.draw( Desc::Key { SphereGeometry::GEOMETRY_SPHERES }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "Cylinder" )
-			.shadersDir( "cylinder" )
-			.draw( Desc::Key { CylinderGeometry::GEOMETRY_CYLINDERS }, E_PRIMITIVE::LINES )
+			.shaders( { "cylinder/cylinder.slang" } )
+			.draw( Desc::Key { CylinderGeometry::GEOMETRY_CYLINDERS }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "Ribbon" )
 			.shadersDir( "ribbon" )

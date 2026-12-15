@@ -15,12 +15,14 @@ namespace VTX::Renderer::Geometry
 		static constexpr std::string_view INDEX_BONDS				 = "Index.Bonds";
 		static constexpr std::string_view INDIRECT_CYLINDERS		 = "Indirect.Cylinders";
 		static constexpr Desc::Binding	  BINDING_INDIRECT_CYLINDERS = 10;
+		static constexpr uint32_t		  VERTICES_PER_BOND_ATOM	 = 3;
 
 		Cylinder()
 		{
-			vertexLayout   = Desc::Key { VERTEX_LAYOUT_ATOMS };
-			indiceBuffer   = INDEX_BONDS;
-			indirectBuffer = INDIRECT_CYLINDERS;
+			vertexLayout	 = Desc::Key { VERTEX_LAYOUT_ATOMS };
+			indiceBuffer	 = INDEX_BONDS;
+			indirectBuffer	 = INDIRECT_CYLINDERS;
+			verticesPerIndex = VERTICES_PER_BOND_ATOM;
 		}
 
 		void clear() override

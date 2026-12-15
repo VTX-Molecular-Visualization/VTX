@@ -97,6 +97,37 @@ namespace VTX::Renderer::Geometry
 		}
 
 		/**
+		 * @brief Build GPU draw commands from the current ranges and masks for index pulling.
+		 */
+		[[nodiscard]] std::vector<Desc::DrawIndirectRecord> toIndexPullingDrawIndirectCommands()
+		{
+			assert( verticesPerIndex > 0 );
+
+			std::vector<Desc::DrawIndirectRecord> records( _resources.size() );
+
+			std::ranges::transform(
+				_resources,
+				records.begin(),
+				[ this ]( const auto & p_entry )
+				{
+					const auto & [ uid, data ] = p_entry;
+
+					return Desc::DrawIndirectRecord {
+						Desc::DrawIndirectCommand { static_cast<uint32_t>( data.indices.size() ) * verticesPerIndex,
+													1,
+													data.range.getFirst() * verticesPerIndex,
+													0 },
+						static_cast<uint32_t>( uid ),
+						data.vertexFirst
+					};
+				}
+			);
+			_setBaseInstances( records );
+
+			return records;
+		}
+
+		/**
 		 * @brief Build GPU draw indexed commands from the current ranges and masks.
 		 */
 		[[nodiscard]] std::vector<Desc::DrawIndexedIndirectRecord> toDrawIndexedIndirectCommands()

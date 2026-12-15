@@ -30,12 +30,12 @@ namespace VTX::Renderer::Layout
 
 		Atoms() :
 			BaseLayout( {
-				{ Desc::Key { ATOMS_POSITIONS }, Desc::E_TYPE::VEC3F },
-				{ Desc::Key { ATOMS_COLORS }, Desc::E_TYPE::USHORT },
-				{ Desc::Key { ATOMS_SYMBOLS }, Desc::E_TYPE::UBYTE },
-				{ Desc::Key { ATOMS_IDS }, Desc::E_TYPE::UINT },
-				{ Desc::Key { ATOMS_FLAGS }, Desc::E_TYPE::UBYTE },
-				{ Desc::Key { ATOMS_REPRESENTATIONS }, Desc::E_TYPE::UBYTE },
+				{ Desc::Key { ATOMS_POSITIONS }, Desc::E_TYPE::VEC3F, Desc::Key { "atomPositions" } },
+				{ Desc::Key { ATOMS_COLORS }, Desc::E_TYPE::USHORT, Desc::Key { "atomColors" } },
+				{ Desc::Key { ATOMS_SYMBOLS }, Desc::E_TYPE::UBYTE, Desc::Key { "atomSymbols" } },
+				{ Desc::Key { ATOMS_IDS }, Desc::E_TYPE::UINT, Desc::Key { "atomIds" } },
+				{ Desc::Key { ATOMS_FLAGS }, Desc::E_TYPE::UBYTE, Desc::Key { "atomFlags" } },
+				{ Desc::Key { ATOMS_REPRESENTATIONS }, Desc::E_TYPE::UBYTE, Desc::Key { "atomRepresentations" } },
 			} )
 		{
 		}

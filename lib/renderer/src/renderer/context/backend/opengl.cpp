@@ -542,7 +542,7 @@ namespace VTX::Renderer::Context::Backend
 						const auto		 it		  = p_resources.geometries.find( drawCall.geometry );
 						assert( it != p_resources.geometries.end() );
 						const Geometry & geometry = it->second;
-						const bool		 indexed  = geometry.indiceBuffer.has_value();
+						const bool		 indexed  = geometry.indiceBuffer.has_value() && geometry.verticesPerIndex == 0;
 						const bool		 indirect = geometry.indirectBuffer.has_value();
 
 						if ( not indirect )
@@ -668,7 +668,7 @@ namespace VTX::Renderer::Context::Backend
 						// Fullscreen quad draw.
 						PayloadDraw pDraw { { .program	= hProgram,
 											  .pipeline = _vertexArrays.handle( Desc::Key { QUAD } ) } };
-						pDraw.primitive = static_cast<uint32_t>( toUnderlying( E_PRIMITIVE::TRIANGLES ) );
+						pDraw.primitive = static_cast<uint32_t>( toUnderlying( E_PRIMITIVE::TRIANGLE_STRIP ) );
 						pDraw.first		= 0;
 						pDraw.count		= 4;
 						p_commands.push<E_COMMAND::DRAW>( pDraw );

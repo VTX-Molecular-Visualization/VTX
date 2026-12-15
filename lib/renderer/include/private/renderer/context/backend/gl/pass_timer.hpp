@@ -65,7 +65,8 @@ namespace VTX::Renderer::Context::Backend::GL
 		struct Frame
 		{
 			std::vector<Query> queries;
-			size_t			   count = 0;
+			size_t			   count	  = 0;
+			GLint64			   submitTime = 0;
 		};
 
 		/**
@@ -97,6 +98,13 @@ namespace VTX::Renderer::Context::Backend::GL
 		 * @brief Collected frames count.
 		 */
 		uint32_t _collectedFrames = 0;
+
+		/**
+		 * Times.
+		 */
+		uint64_t _queueNanoseconds = 0;
+		GLuint64 _firstFrameStart  = 0;
+		GLuint64 _lastFrameStart   = 0;
 
 		/**
 		 * @brief Collect data from a frame.

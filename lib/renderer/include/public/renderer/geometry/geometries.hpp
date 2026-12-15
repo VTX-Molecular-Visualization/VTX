@@ -98,13 +98,13 @@ namespace VTX::Renderer
 		template<typename Systems, typename Meshes>
 		void buildDrawRanges( Context::ContextWrapper & p_context, Systems & p_systems, Meshes & p_meshes )
 		{
-			auto sphereDraws = spheres.toDrawIndexedIndirectCommands();
+			auto sphereDraws = spheres.toIndexPullingDrawIndirectCommands();
 			_setModelIndices( sphereDraws, p_systems );
 			_logDrawRanges( { Desc::Key { Geometry::Sphere::INDIRECT_SPHERES } }, sphereDraws );
 			p_context.setBuffer( { Desc::Key { Geometry::Sphere::INDIRECT_SPHERES } },
 								 _toBuffer( sphereDraws ).bytes() );
 
-			auto cylinderDraws = cylinders.toDrawIndexedIndirectCommands();
+			auto cylinderDraws = cylinders.toIndexPullingDrawIndirectCommands();
 			_setModelIndices( cylinderDraws, p_systems );
 			_logDrawRanges( { Desc::Key { Geometry::Cylinder::INDIRECT_CYLINDERS } }, cylinderDraws );
 			p_context.setBuffer( { Desc::Key { Geometry::Cylinder::INDIRECT_CYLINDERS } },
@@ -245,7 +245,7 @@ namespace VTX::Renderer
 				buffer.write( record.command.firstVertex );
 				buffer.write( record.command.baseInstance );
 				buffer.write( record.idModel );
-				buffer.write( record.padding0 );
+				buffer.write( record.vertexOffset );
 				buffer.write( record.padding1 );
 				buffer.write( record.padding2 );
 			}

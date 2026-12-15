@@ -22,6 +22,7 @@ namespace VTX::Renderer::Context::Backend::GL
 		Frame & frame = _frames[ _frameIndex ];
 		_collect( frame );
 		frame.count = 0;
+		glGetInteger64v( GL_TIMESTAMP, &frame.submitTime );
 	}
 
 	void PassTimer::begin( const std::string & p_pass )
@@ -58,13 +59,7 @@ namespace VTX::Renderer::Context::Backend::GL
 			return;
 		}
 
-		GLint available = GL_FALSE;
-		glGetQueryObjectiv( p_frame.queries[ p_frame.count - 1 ].end, GL_QUERY_RESULT_AVAILABLE, &available );
-		if ( available != GL_TRUE )
-		{
-			return;
-		}
-
+		GLuint64 frameStart = 0;
 		for ( size_t i = 0; i < p_frame.count; ++i )
 		{
 			const Query & query		= p_frame.queries[ i ];
@@ -72,6 +67,10 @@ namespace VTX::Renderer::Context::Backend::GL
 			GLuint64	  endTime	= 0;
 			glGetQueryObjectui64v( query.start, GL_QUERY_RESULT, &startTime );
 			glGetQueryObjectui64v( query.end, GL_QUERY_RESULT, &endTime );
+			if ( i == 0 )
+			{
+				frameStart = startTime;
+			}
 
 			auto it = std::ranges::find( _accumulators, query.pass, &Accumulator::pass );
 			if ( it == _accumulators.end() )
@@ -81,6 +80,14 @@ namespace VTX::Renderer::Context::Backend::GL
 			it->nanoseconds += endTime > startTime ? endTime - startTime : 0;
 			++it->samples;
 		}
+
+		const GLuint64 submitTime = static_cast<GLuint64>( p_frame.submitTime );
+		_queueNanoseconds += frameStart > submitTime ? frameStart - submitTime : 0;
+		if ( _collectedFrames == 0 )
+		{
+			_firstFrameStart = frameStart;
+		}
+		_lastFrameStart = frameStart;
 
 		++_collectedFrames;
 		if ( _collectedFrames == REPORT_FRAMES )
@@ -110,6 +117,16 @@ namespace VTX::Renderer::Context::Backend::GL
 		}
 		VTX_INFO( "[GPU] {:<24} {:.3f} ms", "Total", total );
 
-		_collectedFrames = 0;
+		const double   frames  = static_cast<double>( _collectedFrames );
+		const double   queue   = static_cast<double>( _queueNanoseconds ) / frames * 1e-6;
+		const GLuint64 elapsed = _lastFrameStart > _firstFrameStart ? _lastFrameStart - _firstFrameStart : 0;
+		const double   period  = _collectedFrames > 1 ? static_cast<double>( elapsed ) / ( frames - 1. ) * 1e-6 : 0.;
+		VTX_INFO( "[GPU] {:<24} {:.3f} ms", "Frame period", period );
+		VTX_INFO(
+			"[GPU] {:<24} {:.3f} ms (~{:.1f} frames)", "Queue latency", queue, period > 0. ? queue / period : 0.
+		);
+
+		_queueNanoseconds = 0;
+		_collectedFrames  = 0;
 	}
 } // namespace VTX::Renderer::Context::Backend::GL

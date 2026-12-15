@@ -95,6 +95,7 @@ namespace VTX::Renderer::Desc
 		LINES,
 		TRIANGLES,
 		PATCHES,
+		TRIANGLE_STRIP,
 	};
 
 	/**
@@ -414,6 +415,7 @@ namespace VTX::Renderer::Desc
 		std::optional<Key>		 indiceBuffer;
 		std::optional<Key>		 indirectBuffer;
 		std::vector<BufferChunk> chunks;
+		uint32_t				 verticesPerIndex = 0;
 	};
 
 	/**
@@ -433,10 +435,10 @@ namespace VTX::Renderer::Desc
 	struct DrawIndirectRecord
 	{
 		DrawIndirectCommand command {};
-		uint32_t			idModel	 = 0;
-		uint32_t			padding0 = 0;
-		uint32_t			padding1 = 0;
-		uint32_t			padding2 = 0;
+		uint32_t			idModel		 = 0;
+		uint32_t			vertexOffset = 0;
+		uint32_t			padding1	 = 0;
+		uint32_t			padding2	 = 0;
 	};
 
 	/**

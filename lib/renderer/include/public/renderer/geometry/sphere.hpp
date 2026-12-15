@@ -15,12 +15,14 @@ namespace VTX::Renderer::Geometry
 		static constexpr std::string_view INDEX_ATOMS			   = "Index.Atoms";
 		static constexpr std::string_view INDIRECT_SPHERES		   = "Indirect.Spheres";
 		static constexpr Desc::Binding	  BINDING_INDIRECT_SPHERES = 10;
+		static constexpr uint32_t		  VERTICES_PER_SPHERE	   = 6;
 
 		Sphere()
 		{
-			vertexLayout   = Desc::Key { VERTEX_LAYOUT_ATOMS };
-			indiceBuffer   = INDEX_ATOMS;
-			indirectBuffer = INDIRECT_SPHERES;
+			vertexLayout	 = Desc::Key { VERTEX_LAYOUT_ATOMS };
+			indiceBuffer	 = INDEX_ATOMS;
+			indirectBuffer	 = INDIRECT_SPHERES;
+			verticesPerIndex = VERTICES_PER_SPHERE;
 		}
 
 		void registerSystem( const Desc::Handle p_handle, const Cache::System & p_data )
