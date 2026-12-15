@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <unordered_map>
 #include <util/constants.hpp>
@@ -359,6 +360,7 @@ namespace VTX::Renderer::Desc
 		E_UPDATE_FREQUENCY		  frequency	 = E_UPDATE_FREQUENCY::STATIC;
 		std::optional<Binding>	  binding	 = std::nullopt; // TODO: remove and use backend reflection?
 		std::vector<UniformValue> values;
+		std::optional<Key>		  parameter	 = std::nullopt;
 	};
 
 	/**
@@ -383,6 +385,7 @@ namespace VTX::Renderer::Desc
 		E_RESOURCE_TYPE	   type;
 		Key				   primary;
 		std::optional<Key> secondary;
+		std::optional<Key> parameter = std::nullopt;
 	};
 
 	/**
@@ -514,6 +517,11 @@ namespace VTX::Renderer::Desc
 		uint32_t		 offset	  = 0;
 		E_MEMORY_BARRIER barriers = E_MEMORY_BARRIER::NONE;
 	};
+
+	/**
+	 * @brief Program uniform name.
+	 */
+	inline constexpr std::string_view PROGRAM_UNIFORMS_PARAMETER = "uniforms";
 
 	/**
 	 * @brief Program descriptor.

@@ -1,23 +1,14 @@
 #pragma once
 
+#include "renderer/shader/compiled_program.hpp"
 #include <cstdint>
 #include <memory>
-#include <string>
 #include <util/filesystem.hpp>
+#include <variant>
 #include <vector>
 
 namespace VTX::Renderer::Shader
 {
-
-	/**
-	 * @brief Shader stages.
-	 */
-	enum struct E_STAGE : uint8_t
-	{
-		VERTEX,
-		FRAGMENT,
-		COMPUTE
-	};
 
 	/**
 	 * @brief Shader target languages.
@@ -25,16 +16,6 @@ namespace VTX::Renderer::Shader
 	enum struct E_TARGET : uint8_t
 	{
 		GLSL
-	};
-
-	/**
-	 * @brief Compiled entry point.
-	 */
-	struct CompiledEntryPoint
-	{
-		std::string name;
-		E_STAGE		stage;
-		std::string code;
 	};
 
 	/**
@@ -54,7 +35,9 @@ namespace VTX::Renderer::Shader
 		/**
 		 * @brief Compile a .slang file to the given target language.
 		 */
-		std::vector<CompiledEntryPoint> compile( const FilePath & p_path, const E_TARGET p_target ) const;
+		CompiledProgram compile( const FilePath & p_path, const E_TARGET p_target ) const;
+
+		static bool isSlang( const std::variant<FilePath, std::vector<FilePath>> & p_shaders );
 
 	  private:
 		/**

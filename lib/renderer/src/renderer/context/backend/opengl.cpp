@@ -3,6 +3,7 @@
 #include "renderer/context/backend/gl/debug.hpp"
 #include "renderer/context/context_info.hpp"
 #include "renderer/context/executor/opengl.hpp"
+#include "renderer/context/parameter_binding.hpp"
 #include <array>
 #include <numeric>
 #include <string>
@@ -518,6 +519,11 @@ namespace VTX::Renderer::Context::Backend
 				{
 					const bool hasDrawCall = program.drawCall.has_value();
 
+					if ( Shader::SlangCompiler::isSlang( program.shaders ) )
+					{
+						_pushProgramResources( pass, program, p_resources, p_commands );
+					}
+
 					// Push DRAW.
 					const Handle hProgram = _programs.handle( program.name );
 					if ( hasDrawCall )
@@ -670,6 +676,11 @@ namespace VTX::Renderer::Context::Backend
 
 				for ( const Program & program : pass.programs )
 				{
+					if ( Shader::SlangCompiler::isSlang( program.shaders ) )
+					{
+						_pushProgramResources( pass, program, p_resources, p_commands );
+					}
+
 					const Handle hProgram = _programs.handle( program.name );
 
 					if ( program.dispatch )
@@ -860,6 +871,37 @@ namespace VTX::Renderer::Context::Backend
 		return h;
 	}
 
+	Desc::Handle OpenGL::_getOrCreateProgramResourceTable( const Desc::Pass & p_pass, const Desc::Program & p_program )
+	{
+		using namespace Desc;
+
+		const Key key = p_pass.name + ".Program." + p_program.name;
+
+		if ( _resourceTables.validate( key ) )
+		{
+			return _resourceTables.handle( key );
+		}
+
+		const Handle h = _resourceTables.emplace( key );
+
+		return h;
+	}
+
+	void OpenGL::_pushProgramResources(
+		const Desc::Pass &		p_pass,
+		const Desc::Program &	p_program,
+		const Desc::Resources & p_resources,
+		CommandBuffer &			p_commands
+	)
+	{
+		const Desc::Handle hResourceTable = _getOrCreateProgramResourceTable( p_pass, p_program );
+		ResourceTable &	   resourceTable  = _resourceTables.get( hResourceTable );
+		resourceTable					  = _buildResourceTableForProgram( p_pass, p_program, p_resources );
+
+		const PayloadBindResources pBindResources { hResourceTable };
+		p_commands.push<E_COMMAND::BIND_RESOURCES>( pBindResources );
+	}
+
 	Desc::Handle OpenGL::_getOrCreateTexture( const Desc::Key & p_key, const Desc::Texture & p_text )
 	{
 		using namespace Desc;
@@ -1006,57 +1048,29 @@ namespace VTX::Renderer::Context::Backend
 			return _buffers.emplace( p_key, p_buffer );
 		}
 
-		using CpuBuffer = std::variant<BinaryBuffer<E_LAYOUT_TYPE::Std140>, BinaryBuffer<E_LAYOUT_TYPE::Std430>>;
+		const std::vector<std::byte> bytes = Renderer::pack( p_buffer );
+		const GLsizei				 size  = static_cast<GLsizei>( bytes.size() );
+		assert( size > 0 );
 
-		CpuBuffer cpuBuffer = Util::Enum::hasAnyBit( p_buffer.usage, E_BUFFER_USAGE::UNIFORM )
-								  ? CpuBuffer { BinaryBuffer<E_LAYOUT_TYPE::Std140> {} }
-								  : CpuBuffer { BinaryBuffer<E_LAYOUT_TYPE::Std430> {} };
+		const Handle hBuffer = _buffers.emplace( p_key, p_buffer );
+		GL::Buffer & gl		 = _buffers.get( hBuffer );
 
-		return std::visit(
-			[ & ]( auto & p_buf )
-			{
-				for ( const UniformValue & value : p_buffer.values )
-				{
-					const uint32_t	count = value.arrayCount ? *value.arrayCount : 1u;
-					const size_t	elem  = Desc::sizeOf( value.type );
-					const SpanBytes bytes { reinterpret_cast<const std::byte *>( value.data.data() ), elem };
-					for ( uint32_t i = 0; i < count; ++i )
-					{
-						p_buf.write( value.type, bytes );
-					}
-				}
+		switch ( p_buffer.mutability )
+		{
+		case E_BUFFER_MUTABILITY::MUTABLE:
+		{
+			gl.setData( bytes.data(), size, 0, _toGL( p_buffer.frequency ) );
+			break;
+		}
+		case E_BUFFER_MUTABILITY::IMMUTABLE:
+		{
+			gl.setStorage( bytes.data(), size, _toGLStorageFlags( p_buffer.access, p_buffer.frequency ) );
+			break;
+		}
+		default: break;
+		}
 
-				p_buf.close();
-
-				const uint32_t bufferSize = static_cast<uint32_t>( p_buf.size() );
-				assert( bufferSize > 0 );
-
-				const auto hBuffer = _buffers.emplace( p_key, p_buffer );
-				auto &	   gl	   = _buffers.get( hBuffer );
-
-				switch ( p_buffer.mutability )
-				{
-				case E_BUFFER_MUTABILITY::MUTABLE:
-				{
-					gl.setData( p_buf.data(), static_cast<GLsizei>( bufferSize ), 0, _toGL( p_buffer.frequency ) );
-					break;
-				}
-				case E_BUFFER_MUTABILITY::IMMUTABLE:
-				{
-					gl.setStorage(
-						p_buf.data(),
-						static_cast<GLsizei>( bufferSize ),
-						_toGLStorageFlags( p_buffer.access, p_buffer.frequency )
-					);
-					break;
-				}
-				default: break;
-				}
-
-				return hBuffer;
-			},
-			cpuBuffer
-		);
+		return hBuffer;
 	}
 
 	Desc::Key OpenGL::_bufferChunkKey( const Desc::Key & p_key, const Desc::BufferChunk p_chunk )
@@ -1124,16 +1138,10 @@ namespace VTX::Renderer::Context::Backend
 		using namespace Desc;
 
 		// Create shader buffer if uniforms.
-		if ( not p_program.uniforms.empty() )
+		const std::optional<Buffer> uniformBuffer = ParameterBinding::programUniformBuffer( p_program );
+		if ( uniformBuffer )
 		{
-			Buffer buffer;
-			buffer.name		  = p_program.name;
-			buffer.usage	  = E_BUFFER_USAGE::UNIFORM;
-			buffer.mutability = E_BUFFER_MUTABILITY::IMMUTABLE;
-			buffer.access	  = E_BUFFER_ACCESS::NONE;
-			buffer.frequency  = E_UPDATE_FREQUENCY::DYNAMIC;
-			buffer.values	  = p_program.uniforms;
-			_getOrCreateBuffer( p_program.name, buffer );
+			_getOrCreateBuffer( uniformBuffer->name, *uniformBuffer );
 		}
 
 		const Key & key = p_program.name;
@@ -1142,12 +1150,23 @@ namespace VTX::Renderer::Context::Backend
 		{
 			return _programs.handle( key );
 		}
-		const Shader::SlangCompiler * const slangCompiler
-			= GL::Program::usesSlang( p_program.shaders ) ? &_getOrCreateSlangCompiler() : nullptr;
-		const Handle h
-			= _programs.emplace( key, p_program, p_program.name, _shaderPath, p_program.shaders, slangCompiler );
 
-		return h;
+		if ( not Shader::SlangCompiler::isSlang( p_program.shaders ) )
+		{
+			return _programs.emplace( key, p_program, p_program.name, _shaderPath, p_program.shaders );
+		}
+
+		const std::vector<FilePath> & paths = std::get<std::vector<FilePath>>( p_program.shaders );
+		if ( paths.size() != 1 )
+		{
+			throw GraphicException( "Slang program '{}' must have exactly one shader file", p_program.name );
+		}
+
+		Shader::CompiledProgram compiled
+			= _getOrCreateSlangCompiler().compile( _shaderPath / paths.front(), Shader::E_TARGET::GLSL );
+		ParameterBinding::checkProgramUniforms( p_program, compiled.parameters );
+
+		return _programs.emplace( key, p_program, p_program.name, std::move( compiled ) );
 	}
 
 	const Shader::SlangCompiler & OpenGL::_getOrCreateSlangCompiler()
@@ -1191,6 +1210,7 @@ namespace VTX::Renderer::Context::Backend
 		using namespace Desc;
 
 		OpenGL::ResourceTable rt;
+		rt.buffers = _globalShaderBuffers;
 
 		// It's better to not use the same binding/unit several times in different contexts.
 		Binding b = 0;
@@ -1255,6 +1275,65 @@ namespace VTX::Renderer::Context::Backend
 			}
 			default: break;
 			}
+		}
+
+		return rt;
+	}
+
+	OpenGL::ResourceTable OpenGL::_buildResourceTableForProgram(
+		const Desc::Pass &		p_pass,
+		const Desc::Program &	p_program,
+		const Desc::Resources & p_resources
+	)
+	{
+		using namespace Desc;
+
+		OpenGL::ResourceTable rt;
+
+		const GL::Program & glProgram = _programs.get( _programs.handle( p_program.name ) );
+		for ( const Shader::Parameter & parameter : glProgram.parameters() )
+		{
+			if ( parameter.kind == Shader::E_PARAMETER_KIND::TEXTURE )
+			{
+				const ResourceBinding * const input
+					= ParameterBinding::findBinding( p_pass.inputs, E_RESOURCE_TYPE::TEXTURE, parameter.name );
+				if ( input == nullptr )
+				{
+					throw GraphicException( "No texture input of pass '{}' is bound to parameter '{}' of program '{}'",
+											p_pass.name,
+											parameter.name,
+											p_program.name );
+				}
+
+				assert( input->secondary );
+				rt.textures.emplace_back(
+					_textures.handle( input->primary ), _samplers.handle( *input->secondary ), parameter.binding
+				);
+				continue;
+			}
+
+			const std::optional<Key> bufferKey
+				= ParameterBinding::findBufferKey( p_pass, p_program, p_resources, parameter.name );
+			if ( not bufferKey )
+			{
+				throw GraphicException(
+					"No buffer is bound to parameter '{}' of program '{}'", parameter.name, p_program.name
+				);
+			}
+
+			const auto it = p_resources.buffers.find( *bufferKey );
+			if ( it != p_resources.buffers.end() && it->second.allocation == E_BUFFER_ALLOCATION::CHUNKED )
+			{
+				throw GraphicException( "Chunked buffer '{}' is not supported yet for parameter '{}' of program '{}'",
+										*bufferKey,
+										parameter.name,
+										p_program.name );
+			}
+
+			const E_BUFFER_USAGE usage = parameter.kind == Shader::E_PARAMETER_KIND::UNIFORM_BUFFER
+											 ? E_BUFFER_USAGE::UNIFORM
+											 : E_BUFFER_USAGE::STORAGE;
+			rt.buffers.emplace_back( _buffers.handle( *bufferKey ), usage, parameter.binding );
 		}
 
 		return rt;

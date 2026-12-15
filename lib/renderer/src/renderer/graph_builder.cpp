@@ -97,7 +97,8 @@ namespace VTX::Renderer
 										 const Desc::E_BUFFER_MUTABILITY				 p_mutability,
 										 const Desc::E_BUFFER_ACCESS					 p_access,
 										 const std::optional<uint32_t>					 p_binding,
-										 const std::initializer_list<Desc::UniformValue> p_values )
+										 const std::initializer_list<Desc::UniformValue> p_values,
+										 const std::optional<Desc::Key> &				 p_parameter )
 	{
 		Desc::Buffer & desc = resources.buffers[ p_name ];
 		desc.name			= p_name;
@@ -118,6 +119,11 @@ namespace VTX::Renderer
 		if ( not std::empty( p_values ) )
 		{
 			desc.values.assign( p_values.begin(), p_values.end() );
+		}
+
+		if ( p_parameter )
+		{
+			desc.parameter = p_parameter;
 		}
 
 		return *this;
@@ -277,6 +283,7 @@ namespace VTX::Renderer
 								   const std::optional<Desc::Key> & p_secondary )
 	{
 		pass.inputs.push_back( { p_type, p_primary, p_secondary } );
+		_lastBindings = &Desc::Pass::inputs;
 		return *this;
 	}
 
@@ -291,11 +298,23 @@ namespace VTX::Renderer
 									const std::optional<Desc::Key> & p_secondary )
 	{
 		pass.outputs.push_back( { p_type, p_primary, p_secondary } );
+		_lastBindings = &Desc::Pass::outputs;
 		return *this;
 	}
 
 	PassBuilder & PassBuilder::out( const Desc::Key & p_texture )
 	{ return out( Desc::E_RESOURCE_TYPE::TEXTURE, p_texture ); }
+
+	PassBuilder & PassBuilder::as( const Desc::Key & p_parameter )
+	{
+		if ( _lastBindings == nullptr || ( pass.*_lastBindings ).empty() )
+		{
+			throw GraphicException( "as('{}') must follow in() or out() in pass '{}'", p_parameter, pass.name );
+		}
+
+		( pass.*_lastBindings ).back().parameter = p_parameter;
+		return *this;
+	}
 
 	PassBuilder & PassBuilder::settings( const std::initializer_list<Desc::E_SETTING> p_settings )
 	{

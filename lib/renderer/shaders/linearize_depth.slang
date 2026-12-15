@@ -1,22 +1,6 @@
-struct Camera
-{
-	float4x4 matrixView;
-	float4x4 matrixProjection;
-	float4x4 matrixViewInv;
-	float4x4 matrixViewInvTrans;
-	float3	 cameraPosition;
-	float4	 cameraClipInfos;
-	int2	 resolution;
-	int2	 mousePosition;
-	uint	 isCameraPerspective;
-	float	 cameraTanHalfFov;
-};
+import camera;
 
-[[vk::binding( 15 )]]
-ConstantBuffer<Camera> uniformsCamera;
-
-[[vk::binding( 0 )]]
-Sampler2D inTextureDepth;
+Sampler2D depth;
 
 struct VertexOutput
 {
@@ -33,7 +17,7 @@ VertexOutput vertexMain( [[vk::location( 0 )]] float3 inPosition : POSITION )
 
 float linearizeDepth( const float4 p_clipInfo, const float p_depth )
 {
-	if ( uniformsCamera.isCameraPerspective == 1 )
+	if ( camera.isPerspective == 1 )
 	{
 		// Perspective: ( zNear * zFar ) / ( zFar - depth * ( zFar - zNear ) ).
 		return p_clipInfo[ 0 ] / ( p_clipInfo[ 1 ] - p_depth * p_clipInfo[ 2 ] );
@@ -48,5 +32,5 @@ float linearizeDepth( const float4 p_clipInfo, const float p_depth )
 [shader( "fragment" )]
 float fragmentMain( float4 p_fragCoord : SV_Position ) : SV_Target0
 {
-	return linearizeDepth( uniformsCamera.cameraClipInfos, inTextureDepth.Load( int3( int2( p_fragCoord.xy ), 0 ) ).x );
+	return linearizeDepth( camera.clipInfos, depth.Load( int3( int2( p_fragCoord.xy ), 0 ) ).x );
 }

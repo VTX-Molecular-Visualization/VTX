@@ -14,6 +14,7 @@ namespace VTX::Renderer::Builder::PostProcess
 		{
 			p_graph.pass( Desc::Key { PASS } )
 				.in( "DepthRaw" )
+				.as( "depth" )
 				.out( Desc::Key { OUTPUT } )
 				.program( Desc::Key { PASS } )
 				.shaders( { "linearize_depth.slang" } )

@@ -1,7 +1,9 @@
 #include "renderer/shader/slang_compiler.hpp"
+#include <algorithm>
 #include <array>
 #include <slang-com-ptr.h>
 #include <slang.h>
+#include <string_view>
 #include <util/exceptions.hpp>
 
 namespace VTX::Renderer::Shader
@@ -56,6 +58,90 @@ namespace VTX::Renderer::Shader
 			default: throw GraphicException( "Unsupported Slang target" );
 			}
 		}
+
+		E_PARAMETER_KIND _toParameterKind(
+			slang::TypeLayoutReflection * const p_typeLayout,
+			const char * const					p_name,
+			const FilePath &					p_path
+		)
+		{
+			switch ( p_typeLayout->getKind() )
+			{
+			case slang::TypeReflection::Kind::ConstantBuffer: return E_PARAMETER_KIND::UNIFORM_BUFFER;
+			case slang::TypeReflection::Kind::Resource:
+			{
+				const SlangResourceShape shape = p_typeLayout->getResourceShape();
+				if ( ( shape & SLANG_RESOURCE_BASE_SHAPE_MASK ) == SLANG_STRUCTURED_BUFFER )
+				{
+					return E_PARAMETER_KIND::STORAGE_BUFFER;
+				}
+				if ( ( shape & SLANG_TEXTURE_COMBINED_FLAG ) != 0
+					 && p_typeLayout->getResourceAccess() == SLANG_RESOURCE_ACCESS_READ )
+				{
+					return E_PARAMETER_KIND::TEXTURE;
+				}
+				break;
+			}
+			case slang::TypeReflection::Kind::ParameterBlock:
+				throw GraphicException(
+					"Slang parameter '{}' of {} is a ParameterBlock, not supported by the GLSL target",
+					p_name,
+					p_path.string()
+				);
+			default: break;
+			}
+
+			throw GraphicException( "Unsupported Slang parameter '{}' of {}", p_name, p_path.string() );
+		}
+
+		std::vector<UniformField> _reflectFields( slang::TypeLayoutReflection * const p_typeLayout )
+		{
+			std::vector<UniformField> fields;
+			const unsigned int		  count = p_typeLayout->getFieldCount();
+			fields.reserve( count );
+			for ( unsigned int i = 0; i < count; ++i )
+			{
+				slang::VariableLayoutReflection * const field = p_typeLayout->getFieldByIndex( i );
+				fields.emplace_back( UniformField { field->getName(), static_cast<uint32_t>( field->getOffset() ) } );
+			}
+
+			return fields;
+		}
+
+		std::vector<Parameter> _reflectParameters( slang::ProgramLayout * const p_layout, const FilePath & p_path )
+		{
+			std::vector<Parameter> parameters;
+			const unsigned int	   count = p_layout->getParameterCount();
+			parameters.reserve( count );
+			for ( unsigned int i = 0; i < count; ++i )
+			{
+				slang::VariableLayoutReflection * const parameter  = p_layout->getParameterByIndex( i );
+				slang::TypeLayoutReflection * const		typeLayout = parameter->getTypeLayout();
+				const E_PARAMETER_KIND kind = _toParameterKind( typeLayout, parameter->getName(), p_path );
+
+				if ( parameter->getBindingSpace() != 0 )
+				{
+					throw GraphicException(
+						"Slang parameter '{}' of {} uses a descriptor set, not supported by the GLSL target",
+						parameter->getName(),
+						p_path.string()
+					);
+				}
+
+				std::vector<UniformField> fields;
+				if ( kind == E_PARAMETER_KIND::UNIFORM_BUFFER )
+				{
+					fields = _reflectFields( typeLayout->getElementTypeLayout() );
+				}
+
+				parameters.emplace_back( Parameter { parameter->getName(),
+													 kind,
+													 static_cast<uint32_t>( parameter->getBindingIndex() ),
+													 std::move( fields ) } );
+			}
+
+			return parameters;
+		}
 	} // namespace
 
 	SlangCompiler::SlangCompiler( const FilePath & p_searchPath ) : _impl( std::make_unique<Impl>() )
@@ -70,7 +156,7 @@ namespace VTX::Renderer::Shader
 
 	SlangCompiler::~SlangCompiler() = default;
 
-	std::vector<CompiledEntryPoint> SlangCompiler::compile( const FilePath & p_path, const E_TARGET p_target ) const
+	CompiledProgram SlangCompiler::compile( const FilePath & p_path, const E_TARGET p_target ) const
 	{
 		slang::TargetDesc target {};
 		target.format  = _toFormat( p_target );
@@ -83,6 +169,7 @@ namespace VTX::Renderer::Shader
 		sessionDesc.targetCount		= 1;
 		sessionDesc.searchPaths		= searchPaths.data();
 		sessionDesc.searchPathCount = static_cast<SlangInt>( searchPaths.size() );
+		sessionDesc.defaultMatrixLayoutMode = SLANG_MATRIX_LAYOUT_COLUMN_MAJOR;
 
 		// Create a Slang session.
 		Slang::ComPtr<slang::ISession> session;
@@ -103,50 +190,73 @@ namespace VTX::Renderer::Shader
 		}
 
 		// Compile the module to the target language.
-		std::vector<CompiledEntryPoint> entryPoints;
-		const SlangInt32				count = slangModule->getDefinedEntryPointCount();
+		const SlangInt32								count = slangModule->getDefinedEntryPointCount();
+		std::vector<Slang::ComPtr<slang::IEntryPoint>> slangEntryPoints( static_cast<size_t>( count ) );
+		std::vector<slang::IComponentType *>			components { slangModule };
 		for ( SlangInt32 i = 0; i < count; ++i )
 		{
-			Slang::ComPtr<slang::IEntryPoint> entryPoint;
+			Slang::ComPtr<slang::IEntryPoint> & entryPoint = slangEntryPoints[ static_cast<size_t>( i ) ];
 			if ( SLANG_FAILED( slangModule->getDefinedEntryPoint( i, entryPoint.writeRef() ) ) )
 			{
 				throw GraphicException( "Slang failed to get entry point {} of {}", i, p_path.string() );
 			}
+			components.push_back( entryPoint.get() );
+		}
 
-			// Compose the module and entry point into a composite component type.
-			const std::array<slang::IComponentType *, 2> components { slangModule, entryPoint.get() };
-			Slang::ComPtr<slang::IComponentType>		 composed;
-			if ( SLANG_FAILED( session->createCompositeComponentType(
-					 components.data(),
-					 static_cast<SlangInt>( components.size() ),
-					 composed.writeRef(),
-					 diagnostics.writeRef()
-				 ) ) )
-			{
-				throw GraphicException( "Slang failed to compose {}:\n{}", p_path.string(), _toString( diagnostics ) );
-			}
+		// Compose the module and entry point into a composite component type.
+		Slang::ComPtr<slang::IComponentType> composed;
+		if ( SLANG_FAILED( session->createCompositeComponentType(
+				 components.data(),
+				 static_cast<SlangInt>( components.size() ),
+				 composed.writeRef(),
+				 diagnostics.writeRef()
+			 ) ) )
+		{
+			throw GraphicException( "Slang failed to compose {}:\n{}", p_path.string(), _toString( diagnostics ) );
+		}
 
-			// Link the composite component type.
-			Slang::ComPtr<slang::IComponentType> linked;
-			if ( SLANG_FAILED( composed->link( linked.writeRef(), diagnostics.writeRef() ) ) )
-			{
-				throw GraphicException( "Slang failed to link {}:\n{}", p_path.string(), _toString( diagnostics ) );
-			}
+		// Link the composite component type.
+		Slang::ComPtr<slang::IComponentType> linked;
+		if ( SLANG_FAILED( composed->link( linked.writeRef(), diagnostics.writeRef() ) ) )
+		{
+			throw GraphicException( "Slang failed to link {}:\n{}", p_path.string(), _toString( diagnostics ) );
+		}
 
+		slang::ProgramLayout * const layout = linked->getLayout();
+
+		CompiledProgram program;
+		for ( SlangInt32 i = 0; i < count; ++i )
+		{
 			// Get the compiled code for the entry point.
 			Slang::ComPtr<slang::IBlob> code;
-			if ( SLANG_FAILED( linked->getEntryPointCode( 0, 0, code.writeRef(), diagnostics.writeRef() ) ) )
+			if ( SLANG_FAILED( linked->getEntryPointCode( i, 0, code.writeRef(), diagnostics.writeRef() ) ) )
 			{
 				throw GraphicException( "Slang failed to generate {}:\n{}", p_path.string(), _toString( diagnostics ) );
 			}
 
 			// Get the reflection information for the entry point.
-			slang::EntryPointReflection * const reflection = linked->getLayout()->getEntryPointByIndex( 0 );
-			entryPoints.emplace_back(
+			slang::EntryPointReflection * const reflection = layout->getEntryPointByIndex( i );
+			program.entryPoints.emplace_back(
 				CompiledEntryPoint { reflection->getName(), _toStage( reflection->getStage() ), _toString( code ) }
 			);
 		}
 
-		return entryPoints;
+		program.parameters = _reflectParameters( layout, p_path );
+
+		return program;
+	}
+	bool SlangCompiler::isSlang( const std::variant<FilePath, std::vector<FilePath>> & p_shaders )
+	{
+		static constexpr std::string_view SLANG_EXTENSION = ".slang";
+
+		if ( std::holds_alternative<FilePath>( p_shaders ) )
+		{
+			return false;
+		}
+
+		return std::ranges::any_of(
+			std::get<std::vector<FilePath>>( p_shaders ),
+			[]( const FilePath & p_path ) { return p_path.extension() == SLANG_EXTENSION; }
+		);
 	}
 } // namespace VTX::Renderer::Shader

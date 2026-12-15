@@ -46,7 +46,8 @@ namespace VTX::Renderer::Builder
 					makeUniform( "Resolution", Vec2i { 0, 0 } ),
 					makeUniform( "MousePosition", Vec2i { 0, 0 } ),
 					makeUniform( "IsPerspective", static_cast<uint32_t>( 1 ) ),
-					makeUniform( "TanHalfFov", 1.f ) } );
+					makeUniform( "TanHalfFov", 1.f ) },
+				  Desc::Key { "camera" } );
 
 		g.buffer( "ColorLayout",
 				  E_BUFFER_USAGE::STORAGE,
