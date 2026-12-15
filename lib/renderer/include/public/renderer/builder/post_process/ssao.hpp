@@ -76,15 +76,15 @@ namespace VTX::Renderer::Builder::PostProcess
 
 		static Desc::Key build( GraphBuilder & p_graph, const E_SSAO_METHOD p_method )
 		{
-			FilePath		shader		= "ssao.slang";
+			FilePath		shader		= "ssao/ssao.slang";
 			const Desc::Key programName = programKey( p_method );
 			switch ( p_method )
 			{
-			case E_SSAO_METHOD::SSAO: shader = "ssao.slang"; break;
-			case E_SSAO_METHOD::SSAO_LINE: shader = "ssao_line.slang"; break;
-			case E_SSAO_METHOD::SAO: shader = "sao.slang"; break;
-			case E_SSAO_METHOD::BMGTAO: shader = "bmgtao.slang"; break;
-			case E_SSAO_METHOD::HBAO: shader = "hbao.slang"; break;
+			case E_SSAO_METHOD::SSAO: shader = "ssao/ssao.slang"; break;
+			case E_SSAO_METHOD::SSAO_LINE: shader = "ssao/ssao_line.slang"; break;
+			case E_SSAO_METHOD::SAO: shader = "ssao/sao.slang"; break;
+			case E_SSAO_METHOD::BMGTAO: shader = "ssao/bmgtao.slang"; break;
+			case E_SSAO_METHOD::HBAO: shader = "ssao/hbao.slang"; break;
 			case E_SSAO_METHOD::COUNT: break;
 			}
 

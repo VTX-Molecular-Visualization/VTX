@@ -1,3 +1,4 @@
+import edge_detection;
 import packed_data;
 import texture_size;
 
@@ -43,12 +44,8 @@ float4 fragmentMain( float4 p_fragCoord : SV_Position ) : SV_Target0
 		// TODO: allow the user to control it
 		const float threshold = 0.1f * max( 1.f, depthCenter );
 
-		// Compute depth difference in cross: no need abs because squared for edge depth.
-		const float depthDiff0 = depthNeighbours.x - depthNeighbours.z;
-		const float depthDiff1 = depthNeighbours.y - depthNeighbours.w;
-
 		// Roberts cross operator for edge detection.
-		const float edgeDepth = sqrt( depthDiff0 * depthDiff0 + depthDiff1 * depthDiff1 );
+		const float edgeDepth = robertsCross( depthNeighbours );
 
 		// Apply outline if edge depth is greater than threshold.
 		return edgeDepth > threshold + 0.025f ? uniforms.color : color.Sample( texCoord );

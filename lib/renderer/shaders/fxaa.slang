@@ -57,6 +57,11 @@ float3 linearToSrgb( const float3 p_c )
 
 float rgb2lumaLinear( const float3 p_linear ) { return rgb2lumaSrgb( linearToSrgb( p_linear ) ); }
 
+float lumaOffset<let X : int, let Y : int>( const float2 p_texCoord )
+{
+	return rgb2lumaLinear( color.SampleBias( p_texCoord, 0.f, int2( X, Y ) ).xyz );
+}
+
 [shader( "fragment" )]
 float4 fragmentMain( float4 p_fragCoord : SV_Position ) : SV_Target0
 {
@@ -70,10 +75,10 @@ float4 fragmentMain( float4 p_fragCoord : SV_Position ) : SV_Target0
 	const float4 colorC = color.Sample( texCoord );
 	float		 lumaC	= rgb2lumaLinear( colorC.rgb );
 	// compute luma in north, south, east, west directions
-	float lumaN = rgb2lumaLinear( color.SampleBias( texCoord, 0.f, int2( 0, -1 ) ).xyz );
-	float lumaS = rgb2lumaLinear( color.SampleBias( texCoord, 0.f, int2( 0, 1 ) ).xyz );
-	float lumaE = rgb2lumaLinear( color.SampleBias( texCoord, 0.f, int2( 1, 0 ) ).xyz );
-	float lumaW = rgb2lumaLinear( color.SampleBias( texCoord, 0.f, int2( -1, 0 ) ).xyz );
+	float lumaN = lumaOffset<0, -1>( texCoord );
+	float lumaS = lumaOffset<0, 1>( texCoord );
+	float lumaE = lumaOffset<1, 0>( texCoord );
+	float lumaW = lumaOffset<-1, 0>( texCoord );
 
 	// determine min and max luma around the pixel
 	float lumaMax = max( lumaC, max( max( lumaN, lumaS ), max( lumaE, lumaW ) ) );
@@ -92,10 +97,10 @@ float4 fragmentMain( float4 p_fragCoord : SV_Position ) : SV_Target0
 	// vertical/horizontal edge test
 	// =====================================================================================
 	// compute luma in the corners
-	float lumaNW = rgb2lumaLinear( color.SampleBias( texCoord, 0.f, int2( -1, -1 ) ).xyz );
-	float lumaSE = rgb2lumaLinear( color.SampleBias( texCoord, 0.f, int2( 1, 1 ) ).xyz );
-	float lumaNE = rgb2lumaLinear( color.SampleBias( texCoord, 0.f, int2( 1, -1 ) ).xyz );
-	float lumaSW = rgb2lumaLinear( color.SampleBias( texCoord, 0.f, int2( -1, 1 ) ).xyz );
+	float lumaNW = lumaOffset<-1, -1>( texCoord );
+	float lumaSE = lumaOffset<1, 1>( texCoord );
+	float lumaNE = lumaOffset<1, -1>( texCoord );
+	float lumaSW = lumaOffset<-1, 1>( texCoord );
 
 	// combine lumas
 	float lumaNS   = lumaN + lumaS;

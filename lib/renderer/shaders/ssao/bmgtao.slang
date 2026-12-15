@@ -1,12 +1,9 @@
-import camera;
+import constant;
 import packed_data;
+import ssao.common;
 
 // Uniforms and textures
-Sampler2D<uint4> packedData;
-Sampler2D		 noise;
-Sampler2D		 depth;
-Sampler2D		 color;
-static const int noiseTextureSize = 64;
+Sampler2D color;
 
 // Output variables
 struct FragmentOutput
@@ -15,21 +12,8 @@ struct FragmentOutput
 	[[vk::location( 2 )]] float4 color			  : SV_Target2;
 };
 
-// Uniform block for SSAO parameters
-struct Uniforms
-{
-	float intensity;
-	float radius; // 10 is a pretty good value
-	float scale;
-};
-
-ConstantBuffer<Uniforms> uniforms;
-
 // Constants
-static const float T	   = 1.f; // Thickness of samples
-static const float PI	   = 3.14159265359f;
-static const float HALF_PI = 1.57079632679f;
-static const float PI_INV  = 0.31830988618f;
+static const float T = 1.f; // Thickness of samples
 
 static const int   number_sectors = 32; // uint is 32 bits
 static const float NUMSECTORSINV  = 1.0f / float( number_sectors );
@@ -57,7 +41,7 @@ FragmentOutput fragmentMain( float4 p_fragCoord : SV_Position )
 {
 	localIllumination = float4( 0.0f );
 	// Get the texture position from the fragment coordinates
-	const int2 texPos	   = int2( p_fragCoord.xy * uniforms.scale );
+	const int2 texPos	   = ambientOcclusionTexPos( p_fragCoord );
 	globalOccludedBitfield = 0u;
 	// Get view position from data
 	const UnpackedData data	  = unpackData( packedData, texPos );
@@ -65,14 +49,12 @@ FragmentOutput fragmentMain( float4 p_fragCoord : SV_Position )
 	const float3	   normal = normalize( data.normal );
 
 	// Get a random vector from the noise texture
-	const float3 randomVec = normalize( noise.Sample( float2( texPos ) / float( noiseTextureSize ) ).xyz );
+	const float3 randomVec = normalize( sampleNoise( texPos ).xyz );
 
 	float integral = 0.f;
 	// TBN with gram schmidt
-	const float3	tangent	  = normalize( randomVec - normal * dot( randomVec, normal ) );
-	const float3	bitangent = cross( normal, tangent );
-	const float3x3 TBN		  = float3x3( tangent, bitangent, normal );
-	const float3	V		  = -normalize( pos );
+	const float3x3 TBN = buildTBN( normal, randomVec );
+	const float3   V   = -normalize( pos );
 
 	// compute radius
 	float radius = 10.f;
@@ -138,12 +120,10 @@ void getVisibility( float3 position, float3 direction, float radius, float3 proj
 
 		float2 samplePos = ( position.xyz + radius * float( i ) * stepSize * direction.xyz ).xy;
 		// Project the sample position to screen space
-		float4 offset = mul( camera.matrixProjection, float4( samplePos, position.z, 1.f ) );
-		offset.xy	  = offset.xy / offset.w;
-		offset.xy	  = offset.xy * 0.5f + 0.5f;
+		const float2 offset = projectToTexCoord( float3( samplePos, position.z ) );
 
 		// Get the depth value at the sample position
-		float  samplePosFrontDepth = depth.SampleBias( offset.xy, 0.f ).x;
+		float  samplePosFrontDepth = depth.SampleBias( offset, 0.f ).x;
 		float3 samplePosFront	   = float3( samplePos.xy, samplePosFrontDepth );
 		// Calculate the vector from the sample position to position
 		// z is a sum because position.z is negative, and samplePosFrontDepth is positive (depth buffer is positive,
@@ -171,7 +151,7 @@ void getVisibility( float3 position, float3 direction, float radius, float3 proj
 
 		// compute indirect lighting
 		float3 normal_sample = getNormal( samplePosFront );
-		float4 sampleColor	 = color.SampleBias( offset.xy, 0.f );
+		float4 sampleColor	 = color.SampleBias( offset, 0.f );
 		uint   bitmask		 = getBitMaskSample( frontBackHoriz.x, frontBackHoriz.y );
 		float  unoccluded	 = float( countbits( bitmask & ( ~globalOccludedBitfield ) ) ) * NUMSECTORSINV;
 		localIllumination
@@ -198,5 +178,5 @@ float fastAcos( float x )
 	ret			 = ret + 1.5707288f;
 	ret			 = ret * sqrt( 1.0f - x );
 	ret			 = ret - 2 * negate * ret;
-	return negate * 3.14159265358979f + ret;
+	return negate * PI + ret;
 } // TODO i don't think it's worth it

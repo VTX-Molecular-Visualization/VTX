@@ -1,4 +1,5 @@
 import packed_data;
+import pixel_grid;
 import texture_size;
 
 // In.
@@ -33,8 +34,7 @@ float4 fragmentMain( float4 p_fragCoord : SV_Position ) : SV_Target0
 	}
 	else
 	{
-		const int  size		  = int( uniforms.size );
-		const int2 pixelCoord = texCoord - ( texCoord % size ) + int2( size / 2 );
+		const int2 pixelCoord = snapToPixelGrid( texCoord, int( uniforms.size ) );
 		return color.Sample( float2( pixelCoord ) / texSize );
 	}
 }

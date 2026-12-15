@@ -1,26 +1,12 @@
 // based on mcguire 2012 alchemyAO SAO
 
 import camera;
+import constant;
 import packed_data;
+import ssao.common;
 import texture_size;
 
-// In.
-Sampler2D<uint4> packedData;
-Sampler2D		 noise;
-Sampler2D		 depth;
-
-struct Uniforms
-{
-	float intensity;
-	float radius;
-	float scale;
-};
-
-ConstantBuffer<Uniforms> uniforms;
-
 static const int kernelSize = 9;
-
-static const int noiseTextureSize = 64;
 
 static const float projScale = 500.f;
 // how many pixels a 1m size 1m away from the camera is.  Or 500
@@ -31,12 +17,6 @@ static const int NUM_SPIRAL_TURNS = 7;
 
 static float  radius; // good value 4.0f
 static float4 projInfo;
-
-[shader( "vertex" )]
-float4 vertexMain( [[vk::location( 0 )]] float3 inPosition : POSITION ) : SV_Position
-{
-	return float4( inPosition, 1.f );
-}
 
 void defProjInfo()
 {
@@ -64,7 +44,7 @@ float3 reconstructCSPosition( float2 S, float z )
 float2 tapLocation( int index, float angleSpin )
 {
 	float alpha = float( index ) + 0.5f * ( 1.0f / float( kernelSize ) );
-	float angle = alpha * float( ( NUM_SPIRAL_TURNS ) * 6.283f ) + angleSpin;
+	float angle = alpha * float( ( NUM_SPIRAL_TURNS ) * 2.f * PI ) + angleSpin;
 
 	return float2( cos( angle ), sin( angle ) );
 } // get rotation unitary vector
@@ -102,43 +82,55 @@ float computeAO( int2 ssC, float3 C, float3 n_C, float ssDiskRadius, int tapInde
 
 } // compute ao coefficient contributed by sample k= tapIndex
 
+struct ScalableAmbientObscurance : IAmbientOcclusion
+{
+	static float compute( const int2 p_texPos )
+	{
+		// define constants
+		radius = uniforms.radius;
+		defProjInfo();
+
+		const UnpackedData data = unpackData( packedData, p_texPos );
+
+		const float3 pos = data.viewPosition;
+		if ( pos.z == 0.f )
+		{
+			return 1.f;
+		}
+		const float3 normal_pos = normalize( data.normal );
+
+		float2		randomAngle	   = normalize( sampleNoise( p_texPos ).xy );
+		const float rotation_angle = 2.0f * PI * randomAngle.x + randomAngle.y * float( p_texPos.x );
+
+		const float projScale = 400.f;
+		const float radiusSS  = -projScale * radius / pos.z;
+
+		float ao = 0.f;
+
+		for ( int i = 0; i < kernelSize; ++i )
+		{
+			ao += computeAO( p_texPos, pos, normal_pos, radiusSS, i, rotation_angle );
+		}
+		float temp = radius * radius * radius;
+
+		ao /= temp * temp;
+
+		ao = max( 400.f * ao, 0.f );
+
+		// sigma = scale intensity
+		const float SIGMA = 5.0f;
+		return exp( -ao * SIGMA / float( kernelSize ) );
+	}
+};
+
+[shader( "vertex" )]
+float4 vertexMain( [[vk::location( 0 )]] float3 inPosition : POSITION ) : SV_Position
+{
+	return float4( inPosition, 1.f );
+}
+
 [shader( "fragment" )]
 float fragmentMain( float4 p_fragCoord : SV_Position ) : SV_Target0
 {
-	// define constants
-	radius = uniforms.radius;
-	defProjInfo();
-
-	const int2 texPos = int2( p_fragCoord.xy * uniforms.scale );
-
-	const UnpackedData data = unpackData( packedData, texPos );
-
-	const float3 pos = data.viewPosition;
-	if ( pos.z == 0.f )
-	{
-		return 1.f;
-	}
-	const float3 normal_pos = normalize( data.normal );
-
-	float2		randomAngle	   = normalize( noise.Sample( float2( texPos ) / float( noiseTextureSize ) ).xy );
-	const float rotation_angle = 2.0f * 3.1415f * randomAngle.x + randomAngle.y * float( texPos.x );
-
-	const float projScale = 400.f;
-	const float radiusSS  = -projScale * radius / pos.z;
-
-	float ao = 0.f;
-
-	for ( int i = 0; i < kernelSize; ++i )
-	{
-		ao += computeAO( texPos, pos, normal_pos, radiusSS, i, rotation_angle );
-	}
-	float temp = radius * radius * radius;
-
-	ao /= temp * temp;
-
-	ao = max( 400.f * ao, 0.f );
-
-	// sigma = scale intensity
-	const float SIGMA = 5.0f;
-	return exp( -ao * uniforms.intensity * SIGMA / float( kernelSize ) );
+	return ambientOcclusion<ScalableAmbientObscurance>( p_fragCoord );
 }

@@ -1,6 +1,6 @@
+import constant;
+import pixel_grid;
 import texture_size;
-
-static const float PI = 3.1415926538f;
 
 // In.
 Sampler2D color;
@@ -59,12 +59,11 @@ float4 fragmentMain( float4 p_fragCoord : SV_Position ) : SV_Target0
 
 	if ( uvRemapped.x < 0.f || uvRemapped.y < 0.f || uvRemapped.x > 1.f || uvRemapped.y > 1.f )
 	{
-		return float4( 0.f, 0.f, 0.f, 0.f );
+		return float4( 0.f, 0.f, 0.f, 1.f );
 	}
 	else
 	{
-		const int  size		   = int( 1.f / uniforms.ratio );
-		const int2 sampleCoord = texCoord - ( texCoord % size ) + int2( size / 2 );
+		const int2 sampleCoord = snapToPixelGrid( texCoord, int( 1.f / uniforms.ratio ) );
 
 		float4 result = color.Sample( curveRemapUV( float2( sampleCoord ) / texSize ) );
 

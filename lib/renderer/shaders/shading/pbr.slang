@@ -1,8 +1,8 @@
 import camera;
+import constant;
 import packed_data;
 import shading.common;
 
-static const float PI					  = 3.14159265359f;
 static const float TRIPLANAR_SHARPNESS	  = 4.f;
 static const float TRIPLANAR_SCALE_FACTOR = 0.1f;
 
