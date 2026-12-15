@@ -1,5 +1,11 @@
 # Change Log
 
+## Merged but undeployed
+
+- Added selection mode by molecule
+- Added tree view mode by molecule
+- Added molecule list in inspector.
+
 ## 2026.11.0
 
 ### Python scripting
