@@ -25,7 +25,8 @@ namespace VTX::UI::QT
 		COLOR_LAYOUT,
 		REPRESENTATION,
 		CAMERA,
-		SCRIPT
+		SCRIPT,
+		MESH
 	};
 
 	namespace Detail
