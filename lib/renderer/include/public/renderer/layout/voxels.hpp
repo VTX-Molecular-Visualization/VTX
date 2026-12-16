@@ -16,8 +16,8 @@ namespace VTX::Renderer::Layout
 	  public:
 		Voxels() :
 			BaseLayout( {
-				{ Desc::Key { VOXELS_MINS }, Desc::E_TYPE::VEC3F },
-				{ Desc::Key { VOXELS_MAXS }, Desc::E_TYPE::VEC3F },
+				{ Desc::Key { VOXELS_MINS }, Desc::E_TYPE::VEC3F, Desc::Key { "voxelMins" } },
+				{ Desc::Key { VOXELS_MAXS }, Desc::E_TYPE::VEC3F, Desc::Key { "voxelMaxs" } },
 			} )
 		{
 		}

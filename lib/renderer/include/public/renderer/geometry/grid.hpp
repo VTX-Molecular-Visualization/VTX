@@ -14,6 +14,7 @@ namespace VTX::Renderer::Geometry
 		static constexpr std::string_view GEOMETRY_GRID			= "Grid";
 		static constexpr std::string_view INDIRECT_GRID			= "Indirect.Grid";
 		static constexpr Desc::Binding	  BINDING_INDIRECT_GRID = 10;
+		static constexpr uint32_t		  VERTICES_PER_VOXEL	= 24;
 
 		Grid()
 		{
@@ -25,7 +26,7 @@ namespace VTX::Renderer::Geometry
 
 		void setVoxelCount( const size_t p_count )
 		{
-			if ( p_count > std::numeric_limits<uint32_t>::max() )
+			if ( p_count > TypeMax<uint32_t> / VERTICES_PER_VOXEL )
 			{
 				throw GraphicException( "Total grid voxel count exceeds maximum supported value." );
 			}
@@ -42,7 +43,8 @@ namespace VTX::Renderer::Geometry
 				return {};
 			}
 
-			return { Desc::DrawIndirectRecord { Desc::DrawIndirectCommand { _voxelCount, 1, 0, 0 }, 0 } };
+			const uint32_t vertexCount = _voxelCount * VERTICES_PER_VOXEL;
+			return { Desc::DrawIndirectRecord { Desc::DrawIndirectCommand { vertexCount, 1, 0, 0 }, 0 } };
 		}
 
 	  private:
