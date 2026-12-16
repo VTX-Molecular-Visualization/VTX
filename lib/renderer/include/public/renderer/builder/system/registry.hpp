@@ -17,11 +17,7 @@ namespace VTX::Renderer::Builder::System
 			std::unordered_set<Desc::Handle> & p_geometryRefreshSystems
 		);
 
-		static void removeSystemConstruction(
-			Context::ContextWrapper & p_context,
-			Geometries &			  p_geometries,
-			const Desc::Handle		  p_handle
-		);
+		static void removeSystemConstruction( Geometries & p_geometries, const Desc::Handle p_handle );
 
 		static void registerSystem(
 			const ResourcePool<Cache::System> & p_systems,

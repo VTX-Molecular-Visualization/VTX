@@ -69,19 +69,16 @@ namespace VTX::Renderer::Geometry::SESDetail
 		CudaBufferView probeAtomIndices;
 		CudaBufferView probeNeighbors;
 
-		uint32_t atomIndexOffset		 = 0;
-		uint32_t rendererAtomIndexOffset = 0;
-		uint32_t probeIndexOffset		 = 0;
-		uint32_t sectorIndexOffset		 = 0;
-		uint32_t maxProbeNeighborNb		 = 0;
+		uint32_t atomIndexOffset	= 0;
+		uint32_t probeIndexOffset	= 0;
+		uint32_t sectorIndexOffset	= 0;
+		uint32_t maxProbeNeighborNb = 0;
 	};
 
 	struct SesdfInputBuffers
 	{
 		CudaBufferView positions;
 		CudaBufferView symbols;
-		CudaBufferView outputAtoms;
-		CudaBufferView outputAtomIds;
 
 		uint32_t atomOffset			= 0;
 		uint32_t rendererAtomOffset = 0;
@@ -110,7 +107,7 @@ namespace VTX::Renderer::Geometry::SESDetail
 															  float						p_probeRadius );
 
 	void				  writeCudaConstruction( CudaConstruction &, const SesdfOutputBuffers & );
-	std::vector<uint32_t> readAtomIds( const CudaBufferView &, uint32_t );
+	std::vector<uint32_t> readSortedAtomIndices( CudaConstruction & );
 	void				  readConstructionVisibilityData( CudaConstruction &, SesdfVisibilityData & );
 	void				  releaseCachedCudaMemory();
 } // namespace VTX::Renderer::Geometry::SESDetail

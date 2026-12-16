@@ -51,29 +51,9 @@ namespace VTX::Renderer::Context
 		void execute() const noexcept;
 
 		/**
-		 * @brief Execute selected pass ranges from the current command buffer.
-		 */
-		void execute( std::span<const PassID> ) const noexcept;
-
-		/**
 		 * @brief Build the command buffer from the render queue and resources.
 		 */
 		void build( const Desc::RenderQueue &, const Desc::Resources & );
-
-		/**
-		 * @brief Set the function and user context for an external pass command.
-		 */
-		void setExternalPass( const Desc::Key &, uintptr_t, uintptr_t = 0 );
-
-		/**
-		 * @brief Check if a pass exists in the current command buffer.
-		 */
-		bool containsPass( const Desc::Key & ) const;
-
-		/**
-		 * @brief Schedule an ON_DIRTY pass for the next execute().
-		 */
-		void markPassDirty( const Desc::Key & );
 
 		/**
 		 * @brief Resize backend resources.
@@ -95,31 +75,17 @@ namespace VTX::Renderer::Context
 		 * @brief Set buffer data.
 		 */
 		template<typename T>
-		void setBuffer( const Desc::BufferRef & p_ref, std::span<const T> p_data, const size_t p_offset = 0 )
-		{ setBuffer( p_ref, asBytes( p_data ), p_offset * sizeof( T ) ); }
+		void setBuffer( const Desc::Key & p_key, std::span<const T> p_data, const size_t p_offset = 0 )
+		{ setBuffer( p_key, asBytes( p_data ), p_offset * sizeof( T ) ); }
 
 		template<typename T>
-		void setBuffer( const Desc::BufferRef & p_ref, const size_t p_size )
+		void setBuffer( const Desc::Key & p_key, const size_t p_size )
 		{
 			auto span = SpanBytes { static_cast<std::byte *>( nullptr ), p_size * sizeof( T ) };
-			setBuffer( p_ref, span, 0 );
+			setBuffer( p_key, span, 0 );
 		}
 
-		void setBuffer( const Desc::BufferRef &, SpanBytes, size_t p_offset = 0 );
-
-		/**
-		 * @brief Ensure a physical chunk exists for a chunked logical buffer.
-		 * @return true if a new
-		 * chunk was created and the command buffer must be rebuilt.
-		 */
-		bool ensureBufferChunk( const Desc::BufferRef & );
-
-		/**
-		 * @brief Release a physical chunk for a chunked logical buffer.
-		 * @return true if a chunk
-		 * was released and the command buffer must be rebuilt.
-		 */
-		bool releaseBufferChunk( const Desc::BufferRef & );
+		void setBuffer( const Desc::Key &, SpanBytes, size_t p_offset = 0 );
 
 		/**
 		 * @brief Get texture data.
@@ -184,14 +150,14 @@ namespace VTX::Renderer::Context
 		/**
 		 * @brief Map graphics buffers to an external compute backend pointer.
 		 */
-		[[nodiscard]] Desc::InteropBufferMapping mapInteropBuffer( Desc::E_INTEROP_API, const Desc::BufferRef & );
+		[[nodiscard]] Desc::InteropBufferMapping mapInteropBuffer( Desc::E_INTEROP_API, const Desc::Key & );
 		[[nodiscard]] std::vector<Desc::InteropBufferMapping> mapInteropBuffers(
 			Desc::E_INTEROP_API,
-			std::span<const Desc::BufferRef>
+			std::span<const Desc::Key>
 		);
 		void unmapInteropBuffer( Desc::E_INTEROP_API, const Desc::InteropBufferMapping & );
 		void unmapInteropBuffers( Desc::E_INTEROP_API, std::span<const Desc::InteropBufferMapping> );
-		void unregisterInteropBuffer( Desc::E_INTEROP_API, const Desc::BufferRef & );
+		void unregisterInteropBuffer( Desc::E_INTEROP_API, const Desc::Key & );
 
 		/**
 		 * @brief Query whether a backend interop API can access renderer-owned graphics resources.

@@ -33,7 +33,6 @@ namespace VTX::Renderer::Builder
 		g.buffer( "Camera",
 				  E_BUFFER_USAGE::UNIFORM,
 				  E_UPDATE_FREQUENCY::STREAM,
-				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::IMMUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  15,
@@ -52,7 +51,6 @@ namespace VTX::Renderer::Builder
 		g.buffer( "ColorLayout",
 				  E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::IMMUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  14,
@@ -62,7 +60,6 @@ namespace VTX::Renderer::Builder
 		g.buffer( "Models",
 				  E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::STREAM,
-				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  13,
@@ -74,7 +71,6 @@ namespace VTX::Renderer::Builder
 		g.buffer( "Representations",
 				  E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  12,
@@ -96,14 +92,12 @@ namespace VTX::Renderer::Builder
 		g.buffer( Desc::Key { Layout::Atoms::ATOMS_COLORS },
 				  E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  Layout::Atoms::BINDING_ATOMS_COLORS );
 		g.buffer( Desc::Key { Layout::Atoms::ATOMS_FLAGS },
 				  E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  Layout::Atoms::BINDING_ATOMS_FLAGS );
@@ -113,7 +107,6 @@ namespace VTX::Renderer::Builder
 		g.buffer( Desc::Key { SphereGeometry::INDIRECT_SPHERES },
 				  E_BUFFER_USAGE::INDIRECT | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  SphereGeometry::BINDING_INDIRECT_SPHERES,
@@ -122,7 +115,6 @@ namespace VTX::Renderer::Builder
 		g.buffer( Desc::Key { CylinderGeometry::INDIRECT_CYLINDERS },
 				  E_BUFFER_USAGE::INDIRECT | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  CylinderGeometry::BINDING_INDIRECT_CYLINDERS,
@@ -131,7 +123,6 @@ namespace VTX::Renderer::Builder
 		g.buffer( Desc::Key { SphereGeometry::INDEX_ATOMS },
 				  E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  std::nullopt,
@@ -140,7 +131,6 @@ namespace VTX::Renderer::Builder
 		g.buffer( Desc::Key { CylinderGeometry::INDEX_BONDS },
 				  E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  std::nullopt,
@@ -149,151 +139,162 @@ namespace VTX::Renderer::Builder
 		g.buffer( Desc::Key { RibbonGeometry::INDIRECT_RIBBONS },
 				  E_BUFFER_USAGE::INDIRECT | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  RibbonGeometry::BINDING_INDIRECT_RIBBONS );
 		g.buffer( Desc::Key { GridGeometry::INDIRECT_GRID },
 				  E_BUFFER_USAGE::INDIRECT | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  GridGeometry::BINDING_INDIRECT_GRID );
 		g.buffer( Desc::Key { TriangleGeometry::INDIRECT_TRIANGLES },
 				  E_BUFFER_USAGE::INDIRECT | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::SINGLE,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
 				  TriangleGeometry::BINDING_INDIRECT_TRIANGLES,
 				  {},
 				  Desc::Key { "draws" } );
 		g.buffer( Desc::Key { SESGeometry::BUFFER_ATOMS },
-				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_WRITE,
+				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_READ | E_BUFFER_USAGE::CUDA_WRITE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  1 );
+				  std::nullopt,
+				  {},
+				  Desc::Key { "sesAtoms" } );
 		g.buffer( Desc::Key { SESGeometry::BUFFER_ATOM_IDS },
-				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_WRITE,
+				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_READ | E_BUFFER_USAGE::CUDA_WRITE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  7 );
+				  std::nullopt,
+				  {},
+				  Desc::Key { "sesAtomIds" } );
 		g.buffer( Desc::Key { SESGeometry::BUFFER_PROBES },
-				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_WRITE,
+				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_READ | E_BUFFER_USAGE::CUDA_WRITE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  3 );
+				  std::nullopt,
+				  {},
+				  Desc::Key { "sesProbes" } );
 		g.buffer( Desc::Key { SESGeometry::BUFFER_PROBE_ATOM_INDICES },
-				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_WRITE,
+				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_READ | E_BUFFER_USAGE::CUDA_WRITE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  4 );
+				  std::nullopt,
+				  {},
+				  Desc::Key { "sesProbeAtomIndices" } );
 		g.buffer( Desc::Key { SESGeometry::BUFFER_PROBE_NEIGHBORS },
-				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_WRITE,
+				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_READ | E_BUFFER_USAGE::CUDA_WRITE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  5 );
+				  std::nullopt,
+				  {},
+				  Desc::Key { "sesProbeNeighbors" } );
 		g.buffer( Desc::Key { SESGeometry::BUFFER_SECTORS },
-				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_WRITE,
+				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_READ | E_BUFFER_USAGE::CUDA_WRITE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  6 );
+				  std::nullopt,
+				  {},
+				  Desc::Key { "sesSectors" } );
 		g.buffer( Desc::Key { SESGeometry::BUFFER_CONVEX_PATCH_ELEMENTS },
-				  E_BUFFER_USAGE::VERTEX | E_BUFFER_USAGE::CUDA_WRITE,
+				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_READ | E_BUFFER_USAGE::CUDA_WRITE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  std::nullopt );
+				  std::nullopt,
+				  {},
+				  Desc::Key { "convexPatchElements" } );
 		g.buffer( Desc::Key { SESGeometry::BUFFER_CIRCLE_PATCH_ATOMS },
-				  E_BUFFER_USAGE::VERTEX | E_BUFFER_USAGE::CUDA_WRITE,
+				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_READ | E_BUFFER_USAGE::CUDA_WRITE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  std::nullopt );
+				  std::nullopt,
+				  {},
+				  Desc::Key { "circlePatchAtoms" } );
 		g.buffer( Desc::Key { SESGeometry::BUFFER_SEGMENT_PATCH_IDS },
-				  E_BUFFER_USAGE::VERTEX | E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_WRITE,
+				  E_BUFFER_USAGE::STORAGE | E_BUFFER_USAGE::CUDA_READ | E_BUFFER_USAGE::CUDA_WRITE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  2 );
+				  std::nullopt,
+				  {},
+				  Desc::Key { "segmentPatchIds" } );
 		g.buffer( Desc::Key { SESGeometry::INDEX_CONVEX_PATCHES },
-				  E_BUFFER_USAGE::INDEX,
+				  E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  std::nullopt );
+				  std::nullopt,
+				  {},
+				  Desc::Key { "indices" } );
 		g.buffer( Desc::Key { SESGeometry::INDEX_CIRCLE_PATCHES },
-				  E_BUFFER_USAGE::INDEX,
+				  E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  std::nullopt );
+				  std::nullopt,
+				  {},
+				  Desc::Key { "indices" } );
 		g.buffer( Desc::Key { SESGeometry::INDEX_SEGMENT_PATCHES },
-				  E_BUFFER_USAGE::INDEX,
+				  E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  std::nullopt );
+				  std::nullopt,
+				  {},
+				  Desc::Key { "indices" } );
 		g.buffer( Desc::Key { SESGeometry::INDEX_CONCAVE_PATCHES },
-				  E_BUFFER_USAGE::INDEX,
+				  E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  std::nullopt );
+				  std::nullopt,
+				  {},
+				  Desc::Key { "indices" } );
 		g.buffer( Desc::Key { SESGeometry::INDIRECT_CONVEX_PATCHES },
 				  E_BUFFER_USAGE::INDIRECT | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  SESGeometry::BINDING_INDIRECT_CONVEX_PATCHES );
+				  SESGeometry::BINDING_INDIRECT_CONVEX_PATCHES,
+				  {},
+				  Desc::Key { "draws" } );
 		g.buffer( Desc::Key { SESGeometry::INDIRECT_CIRCLE_PATCHES },
 				  E_BUFFER_USAGE::INDIRECT | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  SESGeometry::BINDING_INDIRECT_CIRCLE_PATCHES );
+				  SESGeometry::BINDING_INDIRECT_CIRCLE_PATCHES,
+				  {},
+				  Desc::Key { "draws" } );
 		g.buffer( Desc::Key { SESGeometry::INDIRECT_SEGMENT_PATCHES },
 				  E_BUFFER_USAGE::INDIRECT | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  SESGeometry::BINDING_INDIRECT_SEGMENT_PATCHES );
+				  SESGeometry::BINDING_INDIRECT_SEGMENT_PATCHES,
+				  {},
+				  Desc::Key { "draws" } );
 		g.buffer( Desc::Key { SESGeometry::INDIRECT_CONCAVE_PATCHES },
 				  E_BUFFER_USAGE::INDIRECT | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
-				  E_BUFFER_ALLOCATION::CHUNKED,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  SESGeometry::BINDING_INDIRECT_CONCAVE_PATCHES );
-		g.vertexLayout( Desc::Key { SESGeometry::GEOMETRY_CONVEX_PATCHES },
-						{ { Desc::Key { SESGeometry::BUFFER_CONVEX_PATCH_ELEMENTS }, E_TYPE::VEC2U } } );
-		g.vertexLayout( Desc::Key { SESGeometry::GEOMETRY_CIRCLE_PATCHES },
-						{ { Desc::Key { SESGeometry::BUFFER_CIRCLE_PATCH_ATOMS }, E_TYPE::VEC2U } } );
-		g.vertexLayout( Desc::Key { SESGeometry::GEOMETRY_SEGMENT_PATCHES },
-						{ { Desc::Key { SESGeometry::BUFFER_SEGMENT_PATCH_IDS }, E_TYPE::VEC4U } } );
+				  SESGeometry::BINDING_INDIRECT_CONCAVE_PATCHES,
+				  {},
+				  Desc::Key { "draws" } );
+		g.vertexLayout( Desc::Key { SESGeometry::GEOMETRY_CONVEX_PATCHES }, VertexLayout {} );
+		g.vertexLayout( Desc::Key { SESGeometry::GEOMETRY_CIRCLE_PATCHES }, VertexLayout {} );
+		g.vertexLayout( Desc::Key { SESGeometry::GEOMETRY_SEGMENT_PATCHES }, VertexLayout {} );
 		g.vertexLayout( Desc::Key { SESGeometry::GEOMETRY_CONCAVE_PATCHES }, VertexLayout {} );
 
 		// Geometries.
@@ -435,8 +436,6 @@ namespace VTX::Renderer::Builder
 				   E_FILTERING::LINEAR );
 
 		// Passes.
-		g.externalPass( Desc::Key { SESGeometry::PASS_COMPUTE } ).endPass();
-
 		// Geometric.
 		g.pass( "Geometric" )
 			.settings( { E_SETTING::CLEAR_COLOR, E_SETTING::CLEAR_DEPTH, E_SETTING::ENABLE_DEPTH } )
@@ -483,20 +482,20 @@ namespace VTX::Renderer::Builder
 			.draw( Desc::Key { TriangleGeometry::GEOMETRY_TRIANGLES }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "SES.ConvexPatch" )
-			.shadersDir( "ses/sesdf/convex" )
-			.draw( Desc::Key { SESGeometry::GEOMETRY_CONVEX_PATCHES }, E_PRIMITIVE::POINTS )
+			.shaders( { "ses/sesdf/convex_patch.slang" } )
+			.draw( Desc::Key { SESGeometry::GEOMETRY_CONVEX_PATCHES }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "SES.CirclePatch" )
-			.shadersDir( "ses/sesdf/circle" )
-			.draw( Desc::Key { SESGeometry::GEOMETRY_CIRCLE_PATCHES }, E_PRIMITIVE::POINTS )
+			.shaders( { "ses/sesdf/circle_patch.slang" } )
+			.draw( Desc::Key { SESGeometry::GEOMETRY_CIRCLE_PATCHES }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "SES.SegmentPatch" )
-			.shadersDir( "ses/sesdf/segment" )
-			.draw( Desc::Key { SESGeometry::GEOMETRY_SEGMENT_PATCHES }, E_PRIMITIVE::POINTS )
+			.shaders( { "ses/sesdf/segment_patch.slang" } )
+			.draw( Desc::Key { SESGeometry::GEOMETRY_SEGMENT_PATCHES }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "SES.ConcavePatch" )
-			.shadersDir( "ses/sesdf/concave" )
-			.draw( Desc::Key { SESGeometry::GEOMETRY_CONCAVE_PATCHES }, E_PRIMITIVE::POINTS )
+			.shaders( { "ses/sesdf/concave_patch.slang" } )
+			.draw( Desc::Key { SESGeometry::GEOMETRY_CONCAVE_PATCHES }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.endPass();
 
@@ -618,56 +617,10 @@ namespace VTX::Renderer::Builder
 		return true;
 	}
 
-	bool RenderGraphRuntime::syncGeometryChunks( RenderGraph & p_graph, const Geometries & p_geometries )
-	{
-		bool changed = false;
-
-		auto sync = [ & ]( const Desc::Key & p_geometry, const Desc::Geometry & p_source )
-		{
-			if ( not p_graph.getResources().geometries.contains( p_geometry ) )
-			{
-				return;
-			}
-
-			changed = p_graph.setGeometryChunks( p_geometry, p_source.chunks ) || changed;
-		};
-
-		sync( Desc::Key { Geometry::SES::GEOMETRY_CONVEX_PATCHES }, p_geometries.ses.convexPatches );
-		sync( Desc::Key { Geometry::SES::GEOMETRY_CIRCLE_PATCHES }, p_geometries.ses.circlePatches );
-		sync( Desc::Key { Geometry::SES::GEOMETRY_SEGMENT_PATCHES }, p_geometries.ses.segmentPatches );
-		sync( Desc::Key { Geometry::SES::GEOMETRY_CONCAVE_PATCHES }, p_geometries.ses.concavePatches );
-
-		return changed;
-	}
-
-	void RenderGraphRuntime::bindExternalPasses( Context::ContextWrapper & p_context,
-												 const uintptr_t		   p_function,
-												 const uintptr_t		   p_contextPtr )
-	{
-		if ( not p_context.containsPass( Desc::Key { Geometry::SES::PASS_COMPUTE } ) )
-		{
-			return;
-		}
-
-		p_context.setExternalPass( Desc::Key { Geometry::SES::PASS_COMPUTE }, p_function, p_contextPtr );
-	}
-
-	void RenderGraphRuntime::markSESDirty( Context::ContextWrapper & p_context, const Geometries & p_geometries )
-	{
-		if ( p_context.containsPass( Desc::Key { Geometry::SES::PASS_COMPUTE } )
-			 && p_geometries.ses.hasPendingCompute() )
-		{
-			p_context.markPassDirty( Desc::Key { Geometry::SES::PASS_COMPUTE } );
-		}
-	}
-
 	void RenderGraphRuntime::rebuildCommandBuffer( Context::ContextWrapper & p_context,
 												   const Desc::RenderQueue & p_queue,
-												   const Desc::Resources &	 p_resources,
-												   const uintptr_t			 p_externalFunction,
-												   const uintptr_t			 p_externalContext )
+												   const Desc::Resources &	 p_resources )
 	{
 		p_context.build( p_queue, p_resources );
-		bindExternalPasses( p_context, p_externalFunction, p_externalContext );
 	}
 } // namespace VTX::Renderer::Builder

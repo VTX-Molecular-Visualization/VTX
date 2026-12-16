@@ -43,12 +43,10 @@ namespace VTX::Renderer
 
 		_collectDirty();
 
-		_fullRefresh		  = Util::Enum::hasAllBits( dirty, RendererDirty::ALL );
-		_updateModels		  = _fullRefresh || _hasDirty( dirty, RendererDirty::MODELS );
-		_updateDrawRanges	  = _fullRefresh || _hasDirty( dirty, RendererDirty::DRAW_RANGES );
-		_updateGeometryChunks = _fullRefresh || _hasDirty( dirty, RendererDirty::GEOMETRY_CHUNKS );
-		_updateExternalPasses = _fullRefresh || _hasDirty( dirty, RendererDirty::EXTERNAL_PASSES );
-		_updateCommandBuffer  = _fullRefresh || _hasDirty( dirty, RendererDirty::COMMAND_BUFFER );
+		_fullRefresh		 = Util::Enum::hasAllBits( dirty, RendererDirty::ALL );
+		_updateModels		 = _fullRefresh || _hasDirty( dirty, RendererDirty::MODELS );
+		_updateDrawRanges	 = _fullRefresh || _hasDirty( dirty, RendererDirty::DRAW_RANGES );
+		_updateCommandBuffer = _fullRefresh || _hasDirty( dirty, RendererDirty::COMMAND_BUFFER );
 
 		if ( _fullRefresh )
 		{
@@ -112,9 +110,7 @@ namespace VTX::Renderer
 		{
 			for ( const Desc::Handle system : deletingSystems )
 			{
-				Builder::System::Registry::removeSystemConstruction(
-					_renderer._context, _renderer._geometries, system
-				);
+				Builder::System::Registry::removeSystemConstruction( _renderer._geometries, system );
 				_renderer._systems.erase( system );
 				_dirtySystems.erase( system );
 			}
@@ -228,17 +224,7 @@ namespace VTX::Renderer
 			_uploadAtoms( entry.handle, _renderer._systems.get( entry.handle ) );
 		}
 
-		for ( const auto & system : _geometryRefreshSystems )
-		{
-			Builder::System::Visibility::refreshGeometryVisibility(
-				_renderer._context,
-				_renderer._systems,
-				_renderer._representations,
-				_renderer._layouts,
-				_renderer._geometries,
-				system
-			);
-		}
+		_refreshGeometryVisibilities();
 		_geometryVisibilityRefreshed = true;
 
 		_rebuildSystemGeometries();
@@ -303,7 +289,7 @@ namespace VTX::Renderer
 				_uploadResiduePositions( system, cache.data.trajectory );
 				if ( geometries.ses.built( system ) )
 				{
-					geometries.ses.invalidateForRecompute( context, system );
+					geometries.ses.invalidateForRecompute( system );
 					_geometryRefreshSystems.insert( system );
 				}
 			}
@@ -338,17 +324,7 @@ namespace VTX::Renderer
 	{
 		if ( not _geometryVisibilityRefreshed )
 		{
-			for ( const auto & system : _geometryRefreshSystems )
-			{
-				Builder::System::Visibility::refreshGeometryVisibility(
-					_renderer._context,
-					_renderer._systems,
-					_renderer._representations,
-					_renderer._layouts,
-					_renderer._geometries,
-					system
-				);
-			}
+			_refreshGeometryVisibilities();
 		}
 
 		if ( _geometryRefreshSystems.empty() )
@@ -361,9 +337,39 @@ namespace VTX::Renderer
 			_rebuildSystemGeometries();
 		}
 
-		_updateDrawRanges	  = true;
-		_updateGeometryChunks = true;
-		_updateExternalPasses = true;
+		_updateDrawRanges = true;
+	}
+
+	void Renderer::Flush::_refreshGeometryVisibilities()
+	{
+		for ( const Desc::Handle system : _geometryRefreshSystems )
+		{
+			_refreshGeometryVisibility( system );
+		}
+
+		std::vector<Desc::Handle> lostSystems = _renderer._geometries.ses.takeLostSystems();
+		while ( not lostSystems.empty() )
+		{
+			for ( const Desc::Handle system : lostSystems )
+			{
+				_renderer._geometries.ses.invalidateForRecompute( system );
+				_geometryRefreshSystems.insert( system );
+				_refreshGeometryVisibility( system );
+			}
+			lostSystems = _renderer._geometries.ses.takeLostSystems();
+		}
+	}
+
+	void Renderer::Flush::_refreshGeometryVisibility( const Desc::Handle p_system )
+	{
+		Builder::System::Visibility::refreshGeometryVisibility(
+			_renderer._context,
+			_renderer._systems,
+			_renderer._representations,
+			_renderer._layouts,
+			_renderer._geometries,
+			p_system
+		);
 	}
 
 	void Renderer::Flush::_rebuildSystemGeometries()
@@ -484,11 +490,6 @@ namespace VTX::Renderer
 		{
 			_renderer._geometries.buildDrawRanges( _renderer._context, _renderer._systems, _renderer._meshes );
 		}
-		if ( _updateGeometryChunks
-			 && Builder::RenderGraphRuntime::syncGeometryChunks( _renderer._graph, _renderer._geometries ) )
-		{
-			_updateCommandBuffer = true;
-		}
 		if ( _updateCommandBuffer )
 		{
 			_renderer._rebuildCommandBuffer();
@@ -551,10 +552,6 @@ namespace VTX::Renderer
 			Builder::State::ColorLayout::upload(
 				_renderer._context, Builder::State::ColorLayoutAttribute::buildLinearPages( _renderer._colorLayout )
 			);
-		}
-		if ( _updateExternalPasses )
-		{
-			Builder::RenderGraphRuntime::markSESDirty( _renderer._context, _renderer._geometries );
 		}
 	}
 

@@ -208,23 +208,6 @@ namespace
 		return mask;
 	}
 
-	std::vector<Desc::BufferChunk> _drawChunks(
-		const Desc::Geometry &				   p_geometry,
-		const std::optional<Desc::BufferChunk> p_chunk
-	)
-	{
-		if ( p_chunk )
-		{
-			return { *p_chunk };
-		}
-		if ( p_geometry.chunks.empty() )
-		{
-			return { 0 };
-		}
-
-		return p_geometry.chunks;
-	}
-
 	GLADapiproc loadExternalProc( void * const p_userPtr, const char * const p_name ) noexcept
 	{
 		try
@@ -436,14 +419,7 @@ namespace VTX::Renderer::Context::Backend
 		}
 		for ( const auto & [ key, buffer ] : p_resources.buffers )
 		{
-			if ( buffer.allocation == E_BUFFER_ALLOCATION::CHUNKED )
-			{
-				_getOrCreateBufferChunk( key, buffer, 0 );
-			}
-			else
-			{
-				_getOrCreateBuffer( key, buffer );
-			}
+			_getOrCreateBuffer( key, buffer );
 		}
 
 		// Global resource table.
@@ -500,21 +476,6 @@ namespace VTX::Renderer::Context::Backend
 				const PayloadBindResources pBindResources { hResourceTable };
 				p_commands.push<E_COMMAND::BIND_RESOURCES>( pBindResources );
 
-				const auto bindChunkResources = [ & ]( const BufferChunk p_chunk )
-				{
-					const Handle	hChunkResourceTable = _getOrCreateChunkResourceTable( pass, p_chunk );
-					ResourceTable & chunkResourceTable	= _resourceTables.get( hChunkResourceTable );
-					chunkResourceTable					= _buildChunkResourceTable( p_resources, p_chunk );
-
-					if ( chunkResourceTable.buffers.empty() )
-					{
-						return;
-					}
-
-					const PayloadBindResources pBindChunkResources { hChunkResourceTable };
-					p_commands.push<E_COMMAND::BIND_RESOURCES>( pBindChunkResources );
-				};
-
 				bool rebindPassResources = false;
 
 				// Foreach program.
@@ -545,120 +506,94 @@ namespace VTX::Renderer::Context::Backend
 						const bool		 indexed  = geometry.indiceBuffer.has_value() && geometry.verticesPerIndex == 0;
 						const bool		 indirect = geometry.indirectBuffer.has_value();
 
+						const Handle hVao = isSlang ? _vertexArrays.handle( Desc::Key { EMPTY_VERTEX_ARRAY } )
+													: _getOrCreateGeometryVertexArray( geometry, p_resources );
+
 						if ( not indirect )
 						{
 							const DrawCall::Range * rangePtr = std::get_if<DrawCall::Range>( &drawCall.ranges );
 							assert( rangePtr );
 
-							for ( const BufferChunk chunk : _drawChunks( geometry, rangePtr->chunk ) )
+							if ( indexed )
 							{
-								const Handle hVao
-									= isSlang ? _vertexArrays.handle( Desc::Key { EMPTY_VERTEX_ARRAY } )
-											  : _getOrCreateGeometryVertexArray( geometry, p_resources, chunk );
-								if ( not isSlang )
-								{
-									bindChunkResources( chunk );
-								}
-
-								if ( indexed )
-								{
-									PayloadDrawIndexed pDraw { { .program = hProgram, .pipeline = hVao } };
-									pDraw.primitive = toUnderlying( drawCall.primitive );
-									pDraw.indexBuffer
-										= _bufferHandle( geometry.indiceBuffer.value(), p_resources, chunk );
-									pDraw.first = rangePtr->first;
-									pDraw.count = rangePtr->count;
-									p_commands.push<E_COMMAND::DRAW_INDEXED>( pDraw );
-								}
-								else
-								{
-									PayloadDraw pDraw { { .program = hProgram, .pipeline = hVao } };
-									pDraw.primitive = toUnderlying( drawCall.primitive );
-									pDraw.first		= rangePtr->first;
-									pDraw.count		= rangePtr->count;
-									p_commands.push<E_COMMAND::DRAW>( pDraw );
-								}
+								PayloadDrawIndexed pDraw { { .program = hProgram, .pipeline = hVao } };
+								pDraw.primitive	  = toUnderlying( drawCall.primitive );
+								pDraw.indexBuffer = _buffers.handle( geometry.indiceBuffer.value() );
+								pDraw.first		  = rangePtr->first;
+								pDraw.count		  = rangePtr->count;
+								p_commands.push<E_COMMAND::DRAW_INDEXED>( pDraw );
+							}
+							else
+							{
+								PayloadDraw pDraw { { .program = hProgram, .pipeline = hVao } };
+								pDraw.primitive = toUnderlying( drawCall.primitive );
+								pDraw.first		= rangePtr->first;
+								pDraw.count		= rangePtr->count;
+								p_commands.push<E_COMMAND::DRAW>( pDraw );
 							}
 						}
 						else
 						{
-							const DrawCall::Indirect * indirectPtr
-								= std::get_if<DrawCall::Indirect>( &drawCall.ranges );
-							assert( indirectPtr );
+							assert( std::holds_alternative<DrawCall::Indirect>( drawCall.ranges ) );
 
-							for ( const uint32_t chunk : _drawChunks( geometry, indirectPtr->chunk ) )
+							const Key &	   indirectBuffer  = geometry.indirectBuffer.value();
+							const Buffer & indirectDesc	   = p_resources.buffers.at( indirectBuffer );
+							const Handle   hIndirectBuffer = _buffers.handle( indirectBuffer );
+							const bool	   readable		   = indirectDesc.binding.has_value() && not isSlang;
+
+							if ( indexed )
 							{
-								const Handle hVao
-									= isSlang ? _vertexArrays.handle( Desc::Key { EMPTY_VERTEX_ARRAY } )
-											  : _getOrCreateGeometryVertexArray( geometry, p_resources, chunk );
-								const Buffer & indirectBufferDesc
-									= p_resources.buffers.at( geometry.indirectBuffer.value() );
-								if ( not isSlang )
+								const Handle hIndiceBuffer = _buffers.handle( geometry.indiceBuffer.value() );
+								if ( readable )
 								{
-									bindChunkResources( chunk );
-								}
-
-								if ( indexed )
-								{
-									if ( indirectBufferDesc.binding.has_value() && not isSlang )
-									{
-										PayloadDrawIndexedIndirectReadable pDraw {};
-										pDraw.program	= hProgram;
-										pDraw.pipeline	= hVao;
-										pDraw.primitive = toUnderlying( drawCall.primitive );
-										pDraw.indirectBuffer
-											= _bufferHandle( geometry.indirectBuffer.value(), p_resources, chunk );
-										pDraw.indiceBuffer
-											= _bufferHandle( geometry.indiceBuffer.value(), p_resources, chunk );
-										assert( indirectBufferDesc.binding.has_value() );
-										pDraw.shaderStorageBinding = *indirectBufferDesc.binding;
-										pDraw.countOffset		   = DRAW_INDIRECT_COUNT_OFFSET;
-										pDraw.commandOffset		   = DRAW_INDIRECT_COMMANDS_OFFSET;
-										pDraw.commandStride		   = DRAW_INDEXED_INDIRECT_RECORD_SIZE;
-										p_commands.push<E_COMMAND::DRAW_INDEXED_INDIRECT_READABLE>( pDraw );
-									}
-									else
-									{
-										PayloadDrawIndexedIndirect pDraw { { .program = hProgram, .pipeline = hVao } };
-										pDraw.primitive = toUnderlying( drawCall.primitive );
-										pDraw.indirectBuffer
-											= _bufferHandle( geometry.indirectBuffer.value(), p_resources, chunk );
-										pDraw.indiceBuffer
-											= _bufferHandle( geometry.indiceBuffer.value(), p_resources, chunk );
-										pDraw.countOffset	= DRAW_INDIRECT_COUNT_OFFSET;
-										pDraw.commandOffset = DRAW_INDIRECT_COMMANDS_OFFSET;
-										pDraw.commandStride = DRAW_INDEXED_INDIRECT_RECORD_SIZE;
-										p_commands.push<E_COMMAND::DRAW_INDEXED_INDIRECT>( pDraw );
-									}
+									PayloadDrawIndexedIndirectReadable pDraw {};
+									pDraw.program			   = hProgram;
+									pDraw.pipeline			   = hVao;
+									pDraw.primitive			   = toUnderlying( drawCall.primitive );
+									pDraw.indirectBuffer	   = hIndirectBuffer;
+									pDraw.indiceBuffer		   = hIndiceBuffer;
+									pDraw.shaderStorageBinding = *indirectDesc.binding;
+									pDraw.countOffset		   = DRAW_INDIRECT_COUNT_OFFSET;
+									pDraw.commandOffset		   = DRAW_INDIRECT_COMMANDS_OFFSET;
+									pDraw.commandStride		   = DRAW_INDEXED_INDIRECT_RECORD_SIZE;
+									p_commands.push<E_COMMAND::DRAW_INDEXED_INDIRECT_READABLE>( pDraw );
 								}
 								else
 								{
-									if ( indirectBufferDesc.binding.has_value() && not isSlang )
-									{
-										PayloadDrawIndirectReadable pDraw {};
-										pDraw.program	= hProgram;
-										pDraw.pipeline	= hVao;
-										pDraw.primitive = toUnderlying( drawCall.primitive );
-										pDraw.indirectBuffer
-											= _bufferHandle( geometry.indirectBuffer.value(), p_resources, chunk );
-										assert( indirectBufferDesc.binding.has_value() );
-										pDraw.shaderStorageBinding = *indirectBufferDesc.binding;
-										pDraw.countOffset		   = DRAW_INDIRECT_COUNT_OFFSET;
-										pDraw.commandOffset		   = DRAW_INDIRECT_COMMANDS_OFFSET;
-										pDraw.commandStride		   = DRAW_INDIRECT_RECORD_SIZE;
-										p_commands.push<E_COMMAND::DRAW_INDIRECT_READABLE>( pDraw );
-									}
-									else
-									{
-										PayloadDrawIndirect pDraw { { .program = hProgram, .pipeline = hVao } };
-										pDraw.primitive = toUnderlying( drawCall.primitive );
-										pDraw.indirectBuffer
-											= _bufferHandle( geometry.indirectBuffer.value(), p_resources, chunk );
-										pDraw.countOffset	= DRAW_INDIRECT_COUNT_OFFSET;
-										pDraw.commandOffset = DRAW_INDIRECT_COMMANDS_OFFSET;
-										pDraw.commandStride = DRAW_INDIRECT_RECORD_SIZE;
-										p_commands.push<E_COMMAND::DRAW_INDIRECT>( pDraw );
-									}
+									PayloadDrawIndexedIndirect pDraw { { .program = hProgram, .pipeline = hVao } };
+									pDraw.primitive		 = toUnderlying( drawCall.primitive );
+									pDraw.indirectBuffer = hIndirectBuffer;
+									pDraw.indiceBuffer	 = hIndiceBuffer;
+									pDraw.countOffset	 = DRAW_INDIRECT_COUNT_OFFSET;
+									pDraw.commandOffset	 = DRAW_INDIRECT_COMMANDS_OFFSET;
+									pDraw.commandStride	 = DRAW_INDEXED_INDIRECT_RECORD_SIZE;
+									p_commands.push<E_COMMAND::DRAW_INDEXED_INDIRECT>( pDraw );
+								}
+							}
+							else
+							{
+								if ( readable )
+								{
+									PayloadDrawIndirectReadable pDraw {};
+									pDraw.program			   = hProgram;
+									pDraw.pipeline			   = hVao;
+									pDraw.primitive			   = toUnderlying( drawCall.primitive );
+									pDraw.indirectBuffer	   = hIndirectBuffer;
+									pDraw.shaderStorageBinding = *indirectDesc.binding;
+									pDraw.countOffset		   = DRAW_INDIRECT_COUNT_OFFSET;
+									pDraw.commandOffset		   = DRAW_INDIRECT_COMMANDS_OFFSET;
+									pDraw.commandStride		   = DRAW_INDIRECT_RECORD_SIZE;
+									p_commands.push<E_COMMAND::DRAW_INDIRECT_READABLE>( pDraw );
+								}
+								else
+								{
+									PayloadDrawIndirect pDraw { { .program = hProgram, .pipeline = hVao } };
+									pDraw.primitive		 = toUnderlying( drawCall.primitive );
+									pDraw.indirectBuffer = hIndirectBuffer;
+									pDraw.countOffset	 = DRAW_INDIRECT_COUNT_OFFSET;
+									pDraw.commandOffset	 = DRAW_INDIRECT_COMMANDS_OFFSET;
+									pDraw.commandStride	 = DRAW_INDIRECT_RECORD_SIZE;
+									p_commands.push<E_COMMAND::DRAW_INDIRECT>( pDraw );
 								}
 							}
 						}
@@ -721,10 +656,6 @@ namespace VTX::Renderer::Context::Backend
 						p_commands.push<E_COMMAND::DISPATCH_INDIRECT>( pDispatch );
 					}
 				}
-			}
-			else if ( pass.type == E_PASS_TYPE::EXTERNAL )
-			{
-				p_commands.push<E_COMMAND::EXTERNAL>( PayloadExternal {} );
 			}
 
 			p_commands.endPass( passID );
@@ -875,22 +806,6 @@ namespace VTX::Renderer::Context::Backend
 		return h;
 	}
 
-	Desc::Handle OpenGL::_getOrCreateChunkResourceTable( const Desc::Pass & p_pass, const Desc::BufferChunk p_chunk )
-	{
-		using namespace Desc;
-
-		const Key key = p_pass.name + ".Chunk." + std::to_string( p_chunk );
-
-		if ( _resourceTables.validate( key ) )
-		{
-			return _resourceTables.handle( key );
-		}
-
-		const Handle h = _resourceTables.emplace( key );
-
-		return h;
-	}
-
 	Desc::Handle OpenGL::_getOrCreateProgramResourceTable( const Desc::Pass & p_pass, const Desc::Program & p_program )
 	{
 		using namespace Desc;
@@ -1027,29 +942,18 @@ namespace VTX::Renderer::Context::Backend
 		return h;
 	}
 
-	Desc::Key OpenGL::_vertexArrayChunkKey( const Desc::Key & p_key, const Desc::BufferChunk p_chunk )
-	{
-		if ( p_chunk == 0 )
-		{
-			return p_key;
-		}
-
-		return p_key + ".Chunk." + std::to_string( p_chunk );
-	}
-
 	Desc::Handle OpenGL::_getOrCreateGeometryVertexArray(
 		const Desc::Geometry &	p_geometry,
-		const Desc::Resources & p_resources,
-		const Desc::BufferChunk p_chunk
+		const Desc::Resources & p_resources
 	)
 	{
-		const Desc::Key vaoKey = _vertexArrayChunkKey( p_geometry.vertexLayout, p_chunk );
-		const auto		it	   = p_resources.vertexStreams.find( p_geometry.vertexLayout );
+		const Desc::Key & vaoKey = p_geometry.vertexLayout;
+		const auto		  it	 = p_resources.vertexStreams.find( vaoKey );
 		assert( it != p_resources.vertexStreams.end() );
 		const Desc::VertexLayout & layout = it->second;
 
 		const Desc::Handle hVao = _getOrCreateVertexLayout( vaoKey, layout );
-		_bindGeometryToVao( vaoKey, p_geometry, p_resources, p_chunk );
+		_bindGeometryToVao( vaoKey, p_geometry, p_resources );
 
 		return hVao;
 	}
@@ -1091,66 +995,6 @@ namespace VTX::Renderer::Context::Backend
 		}
 
 		return hBuffer;
-	}
-
-	Desc::Key OpenGL::_bufferChunkKey( const Desc::Key & p_key, const Desc::BufferChunk p_chunk )
-	{
-		if ( p_chunk == 0 )
-		{
-			return p_key;
-		}
-
-		return p_key + ".Chunk." + std::to_string( p_chunk );
-	}
-
-	Desc::Handle OpenGL::_bufferHandle(
-		const Desc::Key &		p_key,
-		const Desc::Resources & p_resources,
-		const Desc::BufferChunk p_chunk
-	)
-	{
-		const auto it = p_resources.buffers.find( p_key );
-		assert( it != p_resources.buffers.end() );
-
-		if ( it->second.allocation == Desc::E_BUFFER_ALLOCATION::CHUNKED )
-		{
-			return _getOrCreateBufferChunk( p_key, it->second, p_chunk );
-		}
-
-		return _buffers.handle( p_key );
-	}
-
-	Desc::Key OpenGL::_physicalBufferKey( const Desc::BufferRef & p_ref )
-	{
-		assert( _buffers.contains( p_ref.key ) );
-
-		const Desc::Buffer & desc = _buffers.descriptor( p_ref.key );
-		if ( desc.allocation == Desc::E_BUFFER_ALLOCATION::CHUNKED )
-		{
-			const uint32_t	chunk	 = p_ref.chunk.value_or( 0 );
-			const Desc::Key chunkKey = _bufferChunkKey( p_ref.key, chunk );
-
-			_getOrCreateBufferChunk( p_ref.key, desc, chunk );
-
-			return chunkKey;
-		}
-
-		assert( not p_ref.chunk );
-		return p_ref.key;
-	}
-
-	Desc::Handle OpenGL::_getOrCreateBufferChunk(
-		const Desc::Key &		p_key,
-		const Desc::Buffer &	p_buffer,
-		const Desc::BufferChunk p_chunk
-	)
-	{
-		assert( p_buffer.allocation == Desc::E_BUFFER_ALLOCATION::CHUNKED );
-
-		Desc::Buffer chunkDesc = p_buffer;
-		chunkDesc.name		   = _bufferChunkKey( p_key, p_chunk );
-
-		return _getOrCreateBuffer( chunkDesc.name, chunkDesc );
 	}
 
 	Desc::Handle OpenGL::_getOrCreateProgram( const Desc::Program & p_program )
@@ -1207,7 +1051,7 @@ namespace VTX::Renderer::Context::Backend
 
 		for ( const auto & [ key, buffer ] : p_resources.buffers )
 		{
-			if ( not buffer.binding || buffer.allocation == E_BUFFER_ALLOCATION::CHUNKED )
+			if ( not buffer.binding )
 			{
 				continue;
 			}
@@ -1341,48 +1185,10 @@ namespace VTX::Renderer::Context::Backend
 				);
 			}
 
-			const auto it = p_resources.buffers.find( *bufferKey );
-			if ( it != p_resources.buffers.end() && it->second.allocation == E_BUFFER_ALLOCATION::CHUNKED )
-			{
-				throw GraphicException( "Chunked buffer '{}' is not supported yet for parameter '{}' of program '{}'",
-										*bufferKey,
-										parameter.name,
-										p_program.name );
-			}
-
 			const E_BUFFER_USAGE usage = parameter.kind == Shader::E_PARAMETER_KIND::UNIFORM_BUFFER
 											 ? E_BUFFER_USAGE::UNIFORM
 											 : E_BUFFER_USAGE::STORAGE;
 			rt.buffers.emplace_back( _buffers.handle( *bufferKey ), usage, parameter.binding );
-		}
-
-		return rt;
-	}
-
-	OpenGL::ResourceTable OpenGL::_buildChunkResourceTable(
-		const Desc::Resources & p_resources,
-		const Desc::BufferChunk p_chunk
-	)
-	{
-		using namespace Desc;
-
-		OpenGL::ResourceTable rt;
-
-		for ( const auto & [ key, buffer ] : p_resources.buffers )
-		{
-			if ( buffer.allocation != E_BUFFER_ALLOCATION::CHUNKED || not buffer.binding )
-			{
-				continue;
-			}
-			if ( Util::Enum::hasAnyBit( buffer.usage, E_BUFFER_USAGE::INDIRECT ) )
-			{
-				continue;
-			}
-
-			assert( Util::Enum::hasAnyBit( buffer.usage, E_BUFFER_USAGE::UNIFORM | E_BUFFER_USAGE::STORAGE ) );
-
-			const Handle hBuf = _bufferHandle( key, p_resources, p_chunk );
-			rt.buffers.emplace_back( hBuf, buffer.usage, *buffer.binding );
 		}
 
 		return rt;
@@ -1444,8 +1250,7 @@ namespace VTX::Renderer::Context::Backend
 	void OpenGL::_bindGeometryToVao(
 		const Desc::Key &		p_vaoKey,
 		const Desc::Geometry &	p_geo,
-		const Desc::Resources & p_resources,
-		const Desc::BufferChunk p_chunk
+		const Desc::Resources & p_resources
 	)
 	{
 		using namespace Desc;
@@ -1464,7 +1269,7 @@ namespace VTX::Renderer::Context::Backend
 		{
 			const GLAttrib	   ga		 = toGLAttrib( a.type );
 			const Key		   bufferKey = a.name;
-			const Handle	   hBuffer	 = _bufferHandle( bufferKey, p_resources, p_chunk );
+			const Handle	   hBuffer	 = _buffers.handle( bufferKey );
 			const GL::Buffer & vbo		 = _buffers.get( hBuffer );
 
 			const GLsizei stride = static_cast<GLsizei>( Desc::sizeOf( a.type ) );
@@ -1514,7 +1319,7 @@ namespace VTX::Renderer::Context::Backend
 		fakeRes.buffers.emplace( quadVboKey, quadVboDesc );
 		fakeRes.geometries.emplace( quadLayoutKey, quadGeo );
 
-		_bindGeometryToVao( quadLayoutKey, quadGeo, fakeRes, 0 );
+		_bindGeometryToVao( quadLayoutKey, quadGeo, fakeRes );
 
 		_buffers.get( quadVboKey ).setStorage( quad.data(), static_cast<GLsizei>( sizeof( quad ) ) );
 
@@ -1556,78 +1361,23 @@ namespace VTX::Renderer::Context::Backend
 		);
 	}
 
-	void OpenGL::setBufferData( const Desc::BufferRef & p_ref, SpanBytes p_bytes, const size_t p_offset )
-	{ _setBufferData( _physicalBufferKey( p_ref ), p_bytes, p_offset ); }
+	void OpenGL::setBufferData( const Desc::Key & p_key, SpanBytes p_bytes, const size_t p_offset )
+	{ _setBufferData( p_key, p_bytes, p_offset ); }
 
-	bool OpenGL::ensureBufferChunk( const Desc::BufferRef & p_ref )
+	Desc::InteropBufferMapping OpenGL::mapInteropBuffer( const Desc::E_INTEROP_API p_api, const Desc::Key & p_key )
 	{
-		using namespace Desc;
-
-		if ( not p_ref.chunk )
-		{
-			return false;
-		}
-
-		const Key chunkKey = _bufferChunkKey( p_ref.key, *p_ref.chunk );
-		if ( _buffers.contains( chunkKey ) )
-		{
-			return false;
-		}
-
-		assert( _buffers.contains( p_ref.key ) );
-		const Buffer & desc = _buffers.descriptor( p_ref.key );
-		assert( desc.allocation == E_BUFFER_ALLOCATION::CHUNKED );
-
-		_getOrCreateBufferChunk( p_ref.key, desc, *p_ref.chunk );
-
-		return true;
-	}
-
-	bool OpenGL::releaseBufferChunk( const Desc::BufferRef & p_ref )
-	{
-		if ( not p_ref.chunk || *p_ref.chunk == 0 )
-		{
-			return false;
-		}
-
-		const Desc::Key chunkKey = _bufferChunkKey( p_ref.key, *p_ref.chunk );
-		if ( not _buffers.contains( chunkKey ) )
-		{
-			return false;
-		}
-
-		_cudaInterop.unregisterBuffer( chunkKey );
-		_buffers.erase( chunkKey );
-
-		const Desc::Key chunkSuffix = _vertexArrayChunkKey( "", *p_ref.chunk );
-		for ( const Desc::Key & vertexArrayKey : _vertexArrays.keys() )
-		{
-			if ( vertexArrayKey.size() >= chunkSuffix.size() && vertexArrayKey.ends_with( chunkSuffix ) )
-			{
-				_vertexArrays.erase( vertexArrayKey );
-			}
-		}
-
-		return true;
-	}
-
-	Desc::InteropBufferMapping OpenGL::mapInteropBuffer(
-		const Desc::E_INTEROP_API p_api,
-		const Desc::BufferRef &	  p_ref
-	)
-	{
-		auto refs	  = std::to_array<Desc::BufferRef>( { p_ref } );
-		auto mappings = mapInteropBuffers( p_api, refs );
+		auto keys	  = std::to_array<Desc::Key>( { p_key } );
+		auto mappings = mapInteropBuffers( p_api, keys );
 		if ( mappings.empty() )
 		{
-			throw GraphicException( "Could not map interop buffer '{}'", p_ref.key );
+			throw GraphicException( "Could not map interop buffer '{}'", p_key );
 		}
 		assert( mappings.size() == 1 );
 
 		return std::move( mappings.front() );
 	}
 
-	std::vector<Desc::InteropBufferMapping> OpenGL::_mapPhysicalInteropBuffers(
+	std::vector<Desc::InteropBufferMapping> OpenGL::mapInteropBuffers(
 		const Desc::E_INTEROP_API  p_api,
 		std::span<const Desc::Key> p_keys
 	)
@@ -1685,27 +1435,6 @@ namespace VTX::Renderer::Context::Backend
 		return result;
 	}
 
-	std::vector<Desc::InteropBufferMapping> OpenGL::mapInteropBuffers(
-		const Desc::E_INTEROP_API		 p_api,
-		std::span<const Desc::BufferRef> p_refs
-	)
-	{
-		if ( p_api != Desc::E_INTEROP_API::CUDA )
-		{
-			return {};
-		}
-
-		std::vector<Desc::Key> keys;
-		keys.reserve( p_refs.size() );
-
-		for ( const Desc::BufferRef & ref : p_refs )
-		{
-			keys.emplace_back( _physicalBufferKey( ref ) );
-		}
-
-		return _mapPhysicalInteropBuffers( p_api, std::span<const Desc::Key> { keys.data(), keys.size() } );
-	}
-
 	void OpenGL::unmapInteropBuffer( const Desc::E_INTEROP_API p_api, const Desc::InteropBufferMapping & p_mapping )
 	{
 		auto mappings = std::to_array<Desc::InteropBufferMapping>( { p_mapping } );
@@ -1728,14 +1457,14 @@ namespace VTX::Renderer::Context::Backend
 		}
 	}
 
-	void OpenGL::unregisterInteropBuffer( const Desc::E_INTEROP_API p_api, const Desc::BufferRef & p_ref )
+	void OpenGL::unregisterInteropBuffer( const Desc::E_INTEROP_API p_api, const Desc::Key & p_key )
 	{
 		if ( p_api != Desc::E_INTEROP_API::CUDA )
 		{
 			return;
 		}
 
-		_cudaInterop.unregisterBuffer( _physicalBufferKey( p_ref ) );
+		_cudaInterop.unregisterBuffer( p_key );
 	}
 
 	Desc::InteropAvailability OpenGL::interopAvailability( const Desc::E_INTEROP_API p_api ) const

@@ -24,22 +24,20 @@ namespace VTX::Renderer::Context::Backend
 		CommandBuffer &								p_commands,
 		const Desc::PassList &						p_passes,
 		const Desc::ResourceMap<Desc::Texture> &	p_textures,
-		const Desc::BufferRef &						p_ref,
-		std::span<const Desc::BufferRef>			p_refs,
+		const Desc::Key &							p_key,
+		std::span<const Desc::Key>					p_keys,
 		std::span<const Desc::InteropBufferMapping> p_mappings,
 		StructInfos &								p_infos
 	)
 	{
 		p_backend.build( p_queue, p_resources, p_commands );
 		p_backend.resize( uint32_t {}, uint32_t {}, p_passes, p_textures );
-		p_backend.setBufferData( p_ref, SpanBytes {}, size_t {} );
-		{ p_backend.ensureBufferChunk( p_ref ) } -> std::same_as<bool>;
-		{ p_backend.releaseBufferChunk( p_ref ) } -> std::same_as<bool>;
+		p_backend.setBufferData( p_key, SpanBytes {}, size_t {} );
 		{
-			p_backend.mapInteropBuffers( Desc::E_INTEROP_API {}, p_refs )
+			p_backend.mapInteropBuffers( Desc::E_INTEROP_API {}, p_keys )
 		} -> std::same_as<std::vector<Desc::InteropBufferMapping>>;
 		p_backend.unmapInteropBuffers( Desc::E_INTEROP_API {}, p_mappings );
-		p_backend.unregisterInteropBuffer( Desc::E_INTEROP_API {}, p_ref );
+		p_backend.unregisterInteropBuffer( Desc::E_INTEROP_API {}, p_key );
 		{ p_constBackend.interopAvailability( Desc::E_INTEROP_API {} ) } -> std::same_as<Desc::InteropAvailability>;
 		{
 			p_constBackend.getTextureData(

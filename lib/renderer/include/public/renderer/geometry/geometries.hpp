@@ -45,11 +45,11 @@ namespace VTX::Renderer
 			ribbons.clearRanges();
 		}
 
-		void removeSystemConstruction( Context::ContextWrapper & p_context, const Desc::Handle p_handle )
+		void removeSystemConstruction( const Desc::Handle p_handle )
 		{
 			cylinders.removeConstruction( p_handle );
 			ribbons.removeConstruction( p_handle );
-			ses.remove( p_context, p_handle );
+			ses.remove( p_handle );
 		}
 
 		void registerSystem( const Desc::Handle p_handle, const Cache::System & p_data )
@@ -100,39 +100,37 @@ namespace VTX::Renderer
 		{
 			auto sphereDraws = spheres.toIndexPullingDrawIndirectCommands();
 			_setModelIndices( sphereDraws, p_systems );
-			_logDrawRanges( { Desc::Key { Geometry::Sphere::INDIRECT_SPHERES } }, sphereDraws );
-			p_context.setBuffer( { Desc::Key { Geometry::Sphere::INDIRECT_SPHERES } },
-								 _toBuffer( sphereDraws ).bytes() );
+			_logDrawRanges( Desc::Key { Geometry::Sphere::INDIRECT_SPHERES }, sphereDraws );
+			p_context.setBuffer( Desc::Key { Geometry::Sphere::INDIRECT_SPHERES }, _toBuffer( sphereDraws ).bytes() );
 
 			auto cylinderDraws = cylinders.toIndexPullingDrawIndirectCommands();
 			_setModelIndices( cylinderDraws, p_systems );
-			_logDrawRanges( { Desc::Key { Geometry::Cylinder::INDIRECT_CYLINDERS } }, cylinderDraws );
-			p_context.setBuffer( { Desc::Key { Geometry::Cylinder::INDIRECT_CYLINDERS } },
+			_logDrawRanges( Desc::Key { Geometry::Cylinder::INDIRECT_CYLINDERS }, cylinderDraws );
+			p_context.setBuffer( Desc::Key { Geometry::Cylinder::INDIRECT_CYLINDERS },
 								 _toBuffer( cylinderDraws ).bytes() );
 
 			auto ribbonDraws = ribbons.toDrawIndexedIndirectCommands();
 			_setModelIndices( ribbonDraws, p_systems );
-			_logDrawRanges( { Desc::Key { Geometry::Ribbon::INDIRECT_RIBBONS } }, ribbonDraws );
-			p_context.setBuffer( { Desc::Key { Geometry::Ribbon::INDIRECT_RIBBONS } },
-								 _toBuffer( ribbonDraws ).bytes() );
+			_logDrawRanges( Desc::Key { Geometry::Ribbon::INDIRECT_RIBBONS }, ribbonDraws );
+			p_context.setBuffer( Desc::Key { Geometry::Ribbon::INDIRECT_RIBBONS }, _toBuffer( ribbonDraws ).bytes() );
 
 			auto triangleDraws = triangles.toDrawIndexedIndirectCommands();
 			_setModelIndices( triangleDraws, p_meshes );
-			_logDrawRanges( { Desc::Key { Geometry::Triangle::INDIRECT_TRIANGLES } }, triangleDraws );
-			p_context.setBuffer( { Desc::Key { Geometry::Triangle::INDIRECT_TRIANGLES } },
+			_logDrawRanges( Desc::Key { Geometry::Triangle::INDIRECT_TRIANGLES }, triangleDraws );
+			p_context.setBuffer( Desc::Key { Geometry::Triangle::INDIRECT_TRIANGLES },
 								 _toBuffer( triangleDraws ).bytes() );
 
 			const auto gridDraws = grid.toDrawIndirectCommands();
-			_logDrawRanges( { Desc::Key { Geometry::Grid::INDIRECT_GRID } }, gridDraws );
-			p_context.setBuffer( { Desc::Key { Geometry::Grid::INDIRECT_GRID } }, _toBuffer( gridDraws ).bytes() );
+			_logDrawRanges( Desc::Key { Geometry::Grid::INDIRECT_GRID }, gridDraws );
+			p_context.setBuffer( Desc::Key { Geometry::Grid::INDIRECT_GRID }, _toBuffer( gridDraws ).bytes() );
 			_uploadPatchDrawCommands(
-				p_context, p_systems, { Desc::Key { Geometry::SES::INDIRECT_CONVEX_PATCHES } }, ses.convexPatches );
+				p_context, p_systems, Desc::Key { Geometry::SES::INDIRECT_CONVEX_PATCHES }, ses.convexPatches );
 			_uploadPatchDrawCommands(
-				p_context, p_systems, { Desc::Key { Geometry::SES::INDIRECT_CIRCLE_PATCHES } }, ses.circlePatches );
+				p_context, p_systems, Desc::Key { Geometry::SES::INDIRECT_CIRCLE_PATCHES }, ses.circlePatches );
 			_uploadPatchDrawCommands(
-				p_context, p_systems, { Desc::Key { Geometry::SES::INDIRECT_SEGMENT_PATCHES } }, ses.segmentPatches );
+				p_context, p_systems, Desc::Key { Geometry::SES::INDIRECT_SEGMENT_PATCHES }, ses.segmentPatches );
 			_uploadPatchDrawCommands(
-				p_context, p_systems, { Desc::Key { Geometry::SES::INDIRECT_CONCAVE_PATCHES } }, ses.concavePatches );
+				p_context, p_systems, Desc::Key { Geometry::SES::INDIRECT_CONCAVE_PATCHES }, ses.concavePatches );
 		}
 
 	  private:
@@ -153,43 +151,22 @@ namespace VTX::Renderer
 									   const Desc::Key &					p_indirectBuffer,
 									   const Geometry::SES::PatchGeometry & p_geometry )
 		{
-			if ( p_geometry.chunks.empty() )
-			{
-				const std::vector<Desc::DrawIndexedIndirectRecord> records;
-				_logDrawRanges( { p_indirectBuffer, static_cast<uint32_t>( 0 ) }, records );
-				p_context.setBuffer( Desc::BufferRef { p_indirectBuffer, static_cast<uint32_t>( 0 ) },
-									 _toBuffer( records ).bytes() );
-				return;
-			}
-
-			for ( const Desc::BufferChunk chunk : p_geometry.chunks )
-			{
-				const Desc::BufferRef ref { p_indirectBuffer, chunk };
-				auto				  records = p_geometry.toDrawIndexedIndirectCommands( chunk );
-				_setModelIndices( records, p_systems );
-				_logDrawRanges( ref, records );
-				p_context.ensureBufferChunk( ref );
-				p_context.setBuffer( ref, _toBuffer( records ).bytes() );
-			}
+			auto records = p_geometry.toIndexPullingDrawIndirectCommands();
+			_setModelIndices( records, p_systems );
+			_logDrawRanges( p_indirectBuffer, records );
+			p_context.setBuffer( p_indirectBuffer, _toBuffer( records ).bytes() );
 		}
 
-		void _logDrawRanges( const Desc::BufferRef & p_ref, const std::vector<Desc::DrawIndirectRecord> & p_records )
+		void _logDrawRanges( const Desc::Key & p_key, const std::vector<Desc::DrawIndirectRecord> & p_records )
 		{
-			// if ( p_ref.chunk )
-			// {
-			// 	VTX_DEBUG( "[DRAW_RANGES] {} chunk={} count={}", p_ref.key, *p_ref.chunk, p_records.size() );
-			// }
-			// else
-			// {
-			// 	VTX_DEBUG( "[DRAW_RANGES] {} count={}", p_ref.key, p_records.size() );
-			// }
+			// VTX_DEBUG( "[DRAW_RANGES] {} count={}", p_key, p_records.size() );
 			//
 			// for ( size_t i = 0; i < p_records.size(); ++i )
 			// {
 			// 	const Desc::DrawIndirectRecord & record = p_records[ i ];
 			// 	VTX_TRACE(
 			// 		"[DRAW_RANGES] {}[{}] vertexCount={} instanceCount={} firstVertex={} baseInstance={} idModel={}",
-			// 		p_ref.key,
+			// 		p_key,
 			// 		i,
 			// 		record.command.vertexCount,
 			// 		record.command.instanceCount,
@@ -200,17 +177,9 @@ namespace VTX::Renderer
 			// }
 		}
 
-		void _logDrawRanges( const Desc::BufferRef &							  p_ref,
-							 const std::vector<Desc::DrawIndexedIndirectRecord> & p_records )
+		void _logDrawRanges( const Desc::Key & p_key, const std::vector<Desc::DrawIndexedIndirectRecord> & p_records )
 		{
-			// if ( p_ref.chunk )
-			// {
-			// 	VTX_DEBUG( "[DRAW_RANGES] {} chunk={} count={}", p_ref.key, *p_ref.chunk, p_records.size() );
-			// }
-			// else
-			// {
-			// 	VTX_DEBUG( "[DRAW_RANGES] {} count={}", p_ref.key, p_records.size() );
-			// }
+			// VTX_DEBUG( "[DRAW_RANGES] {} count={}", p_key, p_records.size() );
 			//
 			// for ( size_t i = 0; i < p_records.size(); ++i )
 			// {
@@ -218,7 +187,7 @@ namespace VTX::Renderer
 			// 	VTX_TRACE(
 			// 		"[DRAW_RANGES] {}[{}] indexCount={} instanceCount={} firstIndex={} baseVertex={} "
 			// 		"baseInstance={} idModel={} data0={}",
-			// 		p_ref.key,
+			// 		p_key,
 			// 		i,
 			// 		record.command.indexCount,
 			// 		record.command.instanceCount,

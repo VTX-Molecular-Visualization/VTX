@@ -23,6 +23,6 @@ namespace VTX::Renderer::Builder::State
 		}
 
 		buffer.close();
-		p_context.setBuffer( { "Representations" }, buffer.bytes() );
+		p_context.setBuffer( Desc::Key { "Representations" }, buffer.bytes() );
 	}
 } // namespace VTX::Renderer::Builder::State

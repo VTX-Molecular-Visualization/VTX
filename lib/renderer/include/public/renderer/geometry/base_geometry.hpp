@@ -36,18 +36,14 @@ namespace VTX::Renderer::Geometry
 
 			if ( indiceBuffer )
 			{
-				p_context.setBuffer<Indice>( { *indiceBuffer }, size == 0 ? 1 : size );
+				p_context.setBuffer<Indice>( *indiceBuffer, size == 0 ? 1 : size );
 			}
 		}
 
 		/**
 		 * @brief Clear all geometry ranges and cached indices.
 		 */
-		virtual void clear()
-		{
-			clearRanges();
-			chunks.clear();
-		}
+		virtual void clear() { clearRanges(); }
 
 		void clearRanges()
 		{
@@ -69,7 +65,7 @@ namespace VTX::Renderer::Geometry
 			const auto it = _resources.find( p_handle );
 			assert( it != _resources.end() );
 
-			p_context.setBuffer<Indice>( { *indiceBuffer }, it->second.indices, it->second.range.first );
+			p_context.setBuffer<Indice>( *indiceBuffer, it->second.indices, it->second.range.first );
 		}
 
 		/**

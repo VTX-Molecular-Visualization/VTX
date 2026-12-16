@@ -300,11 +300,5 @@ namespace VTX::Renderer
 		 * @brief The main render loop that call each generated instruction.
 		 */
 		void _render( const float, const float ) const noexcept { _context.execute(); }
-
-		/**
-		 * @brief Execute external pass.
-		 * TODO: better abstraction.
-		 */
-		static void _executeSESExternalPass( uintptr_t );
 	};
 } // namespace VTX::Renderer

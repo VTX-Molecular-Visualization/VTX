@@ -8,22 +8,6 @@
 
 namespace VTX::Renderer
 {
-	bool RenderGraph::setGeometryChunks( const Desc::Key & p_geometry, std::span<const Desc::BufferChunk> p_chunks )
-	{
-		const auto it = _resources.geometries.find( p_geometry );
-		assert( it != _resources.geometries.end() );
-
-		std::vector<Desc::BufferChunk> chunks( p_chunks.begin(), p_chunks.end() );
-		if ( it->second.chunks == chunks )
-		{
-			return false;
-		}
-
-		it->second.chunks = std::move( chunks );
-
-		return true;
-	}
-
 	Desc::RenderQueue RenderGraph::build()
 	{
 		using namespace Desc;

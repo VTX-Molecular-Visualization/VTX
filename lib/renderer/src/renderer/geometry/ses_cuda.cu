@@ -12,7 +12,9 @@ namespace VTX::Renderer::Geometry::SESDetail
 	{
 		std::vector<bcs::Vec4f>		molecule;
 		std::unique_ptr<bcs::Sesdf> ses;
-		uint32_t					sectorNb = 0;
+		bcs::DeviceBuffer			atomIndices;
+		uint32_t					rendererAtomOffset = 0;
+		uint32_t					sectorNb		   = 0;
 	};
 
 	void CudaConstructionDeleter::operator()( CudaConstruction * p_construction ) const noexcept
@@ -102,17 +104,6 @@ namespace VTX::Renderer::Geometry::SESDetail
 			return reinterpret_cast<T *>( static_cast<uint8_t *>( p_target.devicePtr ) + p_target.offsetBytes );
 		}
 
-		template<typename T>
-		T * _optionalTargetPtr( const CudaBufferView & p_target, const size_t p_size, const char * const p_name )
-		{
-			if ( p_target.devicePtr == nullptr )
-			{
-				return nullptr;
-			}
-
-			return _targetPtr<T>( p_target, p_size, p_name );
-		}
-
 		void _cudaCheck( const cudaError_t p_error, const char * const p_context )
 		{
 			if ( p_error == cudaSuccess )
@@ -137,34 +128,6 @@ namespace VTX::Renderer::Geometry::SESDetail
 				p_context
 			);
 			return res;
-		}
-
-		float4 * _optionalTargetAtoms( const SesdfInputBuffers & p_inputs )
-		{
-			if ( p_inputs.outputAtoms.devicePtr == nullptr )
-			{
-				return nullptr;
-			}
-
-			const size_t atomSize = p_inputs.atomNb * sizeof( float4 );
-			_checkTarget( p_inputs.outputAtoms, atomSize, "OutputAtoms" );
-			return reinterpret_cast<float4 *>(
-				static_cast<uint8_t *>( p_inputs.outputAtoms.devicePtr ) + p_inputs.outputAtoms.offsetBytes
-			);
-		}
-
-		uint32_t * _optionalTargetAtomIds( const SesdfInputBuffers & p_inputs )
-		{
-			if ( p_inputs.outputAtomIds.devicePtr == nullptr )
-			{
-				return nullptr;
-			}
-
-			const size_t atomIdSize = p_inputs.atomNb * sizeof( uint32_t );
-			_checkTarget( p_inputs.outputAtomIds, atomIdSize, "OutputAtomIds" );
-			return reinterpret_cast<uint32_t *>(
-				static_cast<uint8_t *>( p_inputs.outputAtomIds.devicePtr ) + p_inputs.outputAtomIds.offsetBytes
-			);
 		}
 
 		__global__ void _packAtomsKernel(
@@ -331,31 +294,6 @@ namespace VTX::Renderer::Geometry::SESDetail
 			_cudaCheck( cudaGetLastError(), "SES indexed atom input packing failed" );
 			_cudaCheck( cudaDeviceSynchronize(), "SES indexed atom input packing synchronization failed" );
 		}
-
-		void _writeIndexedAtomIds(
-			const SesdfInputBuffers & p_inputs,
-			const bcs::DeviceBuffer & p_atomIndices,
-			CudaConstruction &		 p_construction
-		)
-		{
-			uint32_t * const outputAtomIds = _optionalTargetAtomIds( p_inputs );
-			if ( outputAtomIds == nullptr )
-			{
-				return;
-			}
-
-			constexpr uint32_t threadNb = 256u;
-			const uint32_t	   blockNb	= ( p_inputs.atomNb + threadNb - 1u ) / threadNb;
-			_writeIndexedAtomIdsKernel<<<blockNb, threadNb>>>(
-				outputAtomIds,
-				p_construction.ses->getDAtomIndices().get<uint32_t>(),
-				p_atomIndices.get<uint32_t>(),
-				p_inputs.rendererAtomOffset,
-				p_inputs.atomNb
-			);
-			_cudaCheck( cudaGetLastError(), "SES indexed atom id write failed" );
-			_cudaCheck( cudaDeviceSynchronize(), "SES indexed atom id write synchronization failed" );
-		}
 	} // namespace
 
 	CudaBuildResult buildCudaConstruction(
@@ -430,21 +368,13 @@ namespace VTX::Renderer::Geometry::SESDetail
 			throw std::runtime_error( "Can not build SES: renderer atom input buffers are too small." );
 		}
 
-		auto construction = std::make_unique<CudaConstruction>();
+		auto construction				 = std::make_unique<CudaConstruction>();
+		construction->rendererAtomOffset = p_inputs.rendererAtomOffset;
 
-		const bcs::Aabb	 aabb		   = _computeAabb( p_aabbPositions );
-		float4 * const	 outputAtoms   = _optionalTargetAtoms( p_inputs );
-		uint32_t * const outputAtomIds = _optionalTargetAtomIds( p_inputs );
-		construction->ses			   = std::make_unique<bcs::Sesdf>(
-			 bcs::ConstSpan<bcs::Vec4f>( nullptr, p_inputs.atomNb ),
-			 aabb,
-			 p_probeRadius,
-			 false,
-			 false,
-			 outputAtoms,
-			 outputAtomIds,
-			 p_inputs.rendererAtomOffset
-		);
+		const bcs::Aabb aabb = _computeAabb( p_aabbPositions );
+		construction->ses	 = std::make_unique<bcs::Sesdf>(
+			   bcs::ConstSpan<bcs::Vec4f>( nullptr, p_inputs.atomNb ), aabb, p_probeRadius, false, false
+		   );
 		_packRendererAtoms( p_inputs, construction->ses->getDAtoms() );
 		construction->ses->build();
 		_cudaCheck( cudaGetLastError(), "SES construction failed" );
@@ -499,28 +429,19 @@ namespace VTX::Renderer::Geometry::SESDetail
 			throw std::runtime_error( "Can not build SES: renderer atom input buffers are too small." );
 		}
 
-		auto construction = std::make_unique<CudaConstruction>();
+		auto construction				 = std::make_unique<CudaConstruction>();
+		construction->rendererAtomOffset = p_inputs.rendererAtomOffset;
 
-		const bcs::Aabb	 aabb		   = _computeAabb( p_aabbPositions, p_atomIndices );
-		float4 * const	 outputAtoms   = _optionalTargetAtoms( p_inputs );
-		uint32_t * const outputAtomIds = _optionalTargetAtomIds( p_inputs );
-		construction->ses			   = std::make_unique<bcs::Sesdf>(
-			 bcs::ConstSpan<bcs::Vec4f>( nullptr, p_inputs.atomNb ),
-			 aabb,
-			 p_probeRadius,
-			 false,
-			 false,
-			 outputAtoms,
-			 outputAtomIds,
-			 0
-		);
+		const bcs::Aabb aabb = _computeAabb( p_aabbPositions, p_atomIndices );
+		construction->ses	 = std::make_unique<bcs::Sesdf>(
+			   bcs::ConstSpan<bcs::Vec4f>( nullptr, p_inputs.atomNb ), aabb, p_probeRadius, false, false
+		   );
 
-		bcs::DeviceBuffer atomIndices = _uploadAtomIndices( p_atomIndices );
-		_packRendererAtoms( p_inputs, atomIndices, construction->ses->getDAtoms() );
+		construction->atomIndices = _uploadAtomIndices( p_atomIndices );
+		_packRendererAtoms( p_inputs, construction->atomIndices, construction->ses->getDAtoms() );
 		construction->ses->build();
 		_cudaCheck( cudaGetLastError(), "SES construction failed" );
 		_cudaCheck( cudaDeviceSynchronize(), "SES construction synchronization failed" );
-		_writeIndexedAtomIds( p_inputs, atomIndices, *construction );
 
 		const bcs::sesdf::SesdfData data = construction->ses->getData();
 		construction->sectorNb			 = _getActualSectorNb( data );
@@ -547,9 +468,12 @@ namespace VTX::Renderer::Geometry::SESDetail
 			throw std::runtime_error( "Can not write SES: target probe neighbor stride is too small." );
 		}
 
+		const bool indexed = static_cast<bool>( p_construction.atomIndices );
+		uint32_t * atomIds = _targetPtr<uint32_t>( p_targets.atomIds, data.atomNb * sizeof( uint32_t ), "AtomIds" );
+
 		bcs::sesdf::SesdfWriteBuffers output;
-		output.atoms   = _optionalTargetPtr<float4>( p_targets.atoms, data.atomNb * sizeof( float4 ), "Atoms" );
-		output.atomIds = _optionalTargetPtr<uint32_t>( p_targets.atomIds, data.atomNb * sizeof( uint32_t ), "AtomIds" );
+		output.atoms   = _targetPtr<float4>( p_targets.atoms, data.atomNb * sizeof( float4 ), "Atoms" );
+		output.atomIds = indexed ? nullptr : atomIds;
 		output.convexPatches
 			= _targetPtr<uint2>( p_targets.convexPatches, data.convexPatchNb * sizeof( uint2 ), "ConvexPatches" );
 		output.circlePatches
@@ -568,21 +492,33 @@ namespace VTX::Renderer::Geometry::SESDetail
 		output.sectors = _targetPtr<float4>( p_targets.sectors, p_construction.sectorNb * sizeof( float4 ), "Sectors" );
 
 		output.atomIndexOffset	   = p_targets.atomIndexOffset;
-		output.atomIdOffset		   = p_targets.rendererAtomIndexOffset;
+		output.atomIdOffset		   = p_construction.rendererAtomOffset;
 		output.probeIndexOffset	   = p_targets.probeIndexOffset;
 		output.sectorIndexOffset   = p_targets.sectorIndexOffset;
 		output.maxConcaveNeighbors = p_targets.maxProbeNeighborNb;
 
 		p_construction.ses->writeData( output );
 		_cudaCheck( cudaGetLastError(), "SES renderer buffer write failed" );
+
+		if ( indexed && data.atomNb > 0 )
+		{
+			constexpr uint32_t threadNb = 256u;
+			const uint32_t	   blockNb	= ( data.atomNb + threadNb - 1u ) / threadNb;
+			_writeIndexedAtomIdsKernel<<<blockNb, threadNb>>>(
+				atomIds,
+				p_construction.ses->getDAtomIndices().get<uint32_t>(),
+				p_construction.atomIndices.get<uint32_t>(),
+				p_construction.rendererAtomOffset,
+				data.atomNb
+			);
+			_cudaCheck( cudaGetLastError(), "SES indexed atom id write failed" );
+		}
+
 		_cudaCheck( cudaDeviceSynchronize(), "SES renderer buffer write synchronization failed" );
 	}
 
-	std::vector<uint32_t> readAtomIds( const CudaBufferView & p_buffer, const uint32_t p_count )
-	{
-		const uint32_t * const atomIds = _targetPtr<uint32_t>( p_buffer, p_count * sizeof( uint32_t ), "AtomIds" );
-		return _copyDeviceBuffer( atomIds, p_count, "SES atom id read failed" );
-	}
+	std::vector<uint32_t> readSortedAtomIndices( CudaConstruction & p_construction )
+	{ return p_construction.ses->getAtomIndices(); }
 
 	void readConstructionVisibilityData( CudaConstruction & p_construction, SesdfVisibilityData & p_visibility )
 	{

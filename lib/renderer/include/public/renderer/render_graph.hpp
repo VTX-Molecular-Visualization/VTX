@@ -2,7 +2,6 @@
 
 #include "renderer/descriptors.hpp"
 #include "renderer/graph_builder.hpp"
-#include <span>
 
 namespace VTX::Renderer
 {
@@ -19,11 +18,6 @@ namespace VTX::Renderer
 		const Desc::Resources & getResources() const noexcept { return _resources; }
 
 		const Desc::PassList & getPasses() const noexcept { return _passes; }
-
-		/**
-		 * @brief Update the active physical chunks for a geometry resource.
-		 */
-		bool setGeometryChunks( const Desc::Key &, std::span<const Desc::BufferChunk> );
 
 		/**
 		 * @brief Validate graph and build render queue.

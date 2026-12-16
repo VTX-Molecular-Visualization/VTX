@@ -1,15 +1,16 @@
 #pragma once
 
-#include "base_geometry.hpp"
 #include "renderer/caches.hpp"
+#include "renderer/context/context_wrapper.hpp"
+#include "renderer/descriptors.hpp"
 #include "renderer/representation.hpp"
 #include "util/math/bitset.hpp"
+#include "util/types.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
-#include <numeric>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -66,163 +67,57 @@ namespace VTX::Renderer::Geometry
 			std::map<Desc::Handle, std::vector<SurfaceID>> bySystem;
 		};
 
-		class PatchGeometry : public BaseGeometry
+		class PatchGeometry : public Desc::Geometry
 		{
 		  public:
-			void construct( const SurfaceID			  p_surface,
-							const Desc::Handle		  p_system,
-							const Index				  p_count,
-							const RepresentationIndex p_representation,
-							const uint32_t			  p_dataOffset = 0 )
-			{
-				if ( contains( p_surface ) )
-				{
-					remove( p_surface );
-				}
+			void construct( SurfaceID			p_surface,
+							Desc::Handle		p_system,
+							uint32_t			p_offset,
+							uint32_t			p_count,
+							RepresentationIndex p_representation );
+			void remove( SurfaceID p_surface );
+			void clear();
 
-				_addRange( p_surface, p_count, p_count );
-				_surfaceInfos.emplace( p_surface, SurfaceInfo { p_system, p_representation, p_dataOffset } );
-				totalSize += p_count;
+			[[nodiscard]] bool contains( SurfaceID p_surface ) const;
 
-				if ( p_count > 0 )
-				{
-					chunks.emplace_back( p_surface );
-				}
+			void setVisibility( SurfaceID p_surface, bool p_visible );
+			void setIndices( SurfaceID p_surface, std::vector<Indice> p_indices );
 
-				auto & indices = _indices( p_surface );
-				indices.resize( p_count );
-				std::iota( indices.begin(), indices.end(), 0 );
-			}
+			void resize( Context::ContextWrapper & p_context, uint32_t p_capacity ) const;
+			void uploadIndexes( Context::ContextWrapper & p_context, SurfaceID p_surface ) const;
 
-			void clear() override
-			{
-				BaseGeometry::clear();
-				_surfaceInfos.clear();
-				totalSize = 0;
-			}
-
-			void remove( const SurfaceID p_surface )
-			{
-				const auto it = _data().find( p_surface );
-				if ( it != _data().end() )
-				{
-					totalSize -= it->second.range.getCount();
-				}
-
-				_removeRange( p_surface );
-				_surfaceInfos.erase( p_surface );
-				std::erase( chunks, p_surface );
-			}
-
-			[[nodiscard]] bool contains( const SurfaceID p_surface ) const { return _hasRange( p_surface ); }
-
-			void resize( Context::ContextWrapper & p_context ) override
-			{
-				if ( not indiceBuffer )
-				{
-					throw GraphicException( "Geometry has no index buffer" );
-				}
-
-				for ( const auto & [ surface, data ] : _data() )
-				{
-					if ( data.indices.empty() )
-					{
-						continue;
-					}
-
-					const Desc::BufferRef ref { *indiceBuffer, surface };
-					p_context.ensureBufferChunk( ref );
-					p_context.setBuffer<Indice>( ref, data.indices.size() );
-				}
-			}
-
-			void uploadIndexes( Context::ContextWrapper & p_context, const SurfaceID p_surface ) override
-			{
-				if ( not indiceBuffer )
-				{
-					throw GraphicException( "Geometry has no index buffer" );
-				}
-
-				const auto it = _data().find( p_surface );
-				assert( it != _data().end() );
-				const auto & data = it->second;
-				if ( data.indices.empty() )
-				{
-					return;
-				}
-
-				const Desc::BufferRef ref { *indiceBuffer, p_surface };
-				p_context.ensureBufferChunk( ref );
-				p_context.setBuffer<Indice>( ref, data.indices );
-			}
-
-			void setVisibility( const SurfaceID p_surface, const bool p_visible )
-			{
-				const auto it = _data().find( p_surface );
-				assert( it != _data().end() );
-
-				auto & indices = _indices( p_surface );
-				indices.clear();
-
-				if ( not p_visible )
-				{
-					return;
-				}
-
-				indices.resize( it->second.range.getCount() );
-				std::iota( indices.begin(), indices.end(), 0 );
-			}
-
-			void setIndices( const SurfaceID p_surface, std::vector<Indice> p_indices )
-			{
-				assert( _data().contains( p_surface ) );
-				_indices( p_surface ) = std::move( p_indices );
-			}
-
-			[[nodiscard]] std::vector<Desc::DrawIndexedIndirectRecord> toDrawIndexedIndirectCommands(
-				const SurfaceID p_surface ) const
-			{
-				const auto it = _data().find( p_surface );
-				assert( it != _data().end() );
-				const auto & data = it->second;
-				if ( data.indices.empty() )
-				{
-					return {};
-				}
-
-				const SurfaceInfo & info = _surfaceInfo( p_surface );
-
-				return { Desc::DrawIndexedIndirectRecord {
-					Desc::DrawIndexedIndirectCommand { static_cast<uint32_t>( data.indices.size() ), 1, 0, 0, 0 },
-					static_cast<uint32_t>( info.system ),
-					info.dataOffset,
-					static_cast<uint32_t>( info.representation ) } };
-			}
-
-			Index totalSize = 0;
+			[[nodiscard]] std::vector<Desc::DrawIndirectRecord> toIndexPullingDrawIndirectCommands() const;
 
 		  private:
-			struct SurfaceInfo
+			struct Data
 			{
 				Desc::Handle		system;
 				RepresentationIndex representation;
-				uint32_t			dataOffset;
+				uint32_t			offset;
+				uint32_t			count;
+				std::vector<Indice> indices;
 			};
 
-			const SurfaceInfo & _surfaceInfo( const SurfaceID p_surface ) const
-			{
-				const auto it = _surfaceInfos.find( p_surface );
-				assert( it != _surfaceInfos.end() );
-				return it->second;
-			}
-
-			std::map<SurfaceID, SurfaceInfo> _surfaceInfos;
+			std::map<SurfaceID, Data> _data;
 		};
+
+		enum class E_POOL : uint8_t
+		{
+			ATOM,
+			CIRCLE,
+			SEGMENT,
+			PROBE,
+			SECTOR,
+			COUNT
+		};
+
+		using PoolSizes = std::array<uint32_t, toUnderlying( E_POOL::COUNT )>;
 
 		SES();
 		~SES();
 
 		static constexpr uint32_t MAX_PROBE_NEIGHBOR_NB = 32u;
+		static constexpr uint32_t VERTICES_PER_PATCH	= 6u;
 
 		static constexpr std::string_view BUFFER_ATOMS				   = "SES.Atoms";
 		static constexpr std::string_view BUFFER_ATOM_IDS			   = "SES.AtomIds";
@@ -250,7 +145,6 @@ namespace VTX::Renderer::Geometry
 		static constexpr std::string_view INDEX_CIRCLE_PATCHES			   = "Index.SES.CirclePatches";
 		static constexpr std::string_view INDEX_SEGMENT_PATCHES			   = "Index.SES.SegmentPatches";
 		static constexpr std::string_view INDEX_CONCAVE_PATCHES			   = "Index.SES.ConcavePatches";
-		static constexpr std::string_view PASS_COMPUTE					   = "SES.Compute";
 
 		PatchGeometry convexPatches;
 		PatchGeometry circlePatches;
@@ -270,9 +164,10 @@ namespace VTX::Renderer::Geometry
 		void resize( Context::ContextWrapper & p_context );
 
 		void clear();
-		void remove( Context::ContextWrapper & p_context, Desc::Handle p_handle );
-		void invalidate( Desc::Handle p_handle );
-		void invalidateForRecompute( Context::ContextWrapper & p_context, Desc::Handle p_handle );
+		void remove( Desc::Handle p_handle );
+		void invalidateForRecompute( Desc::Handle p_handle );
+
+		[[nodiscard]] std::vector<Desc::Handle> takeLostSystems();
 
 		void uploadIndexes( Context::ContextWrapper & p_context, Desc::Handle p_handle );
 
@@ -283,14 +178,18 @@ namespace VTX::Renderer::Geometry
 		void setVisibility( Desc::Handle p_handle, bool p_visible );
 		void setVisibility( Desc::Handle p_handle, const Util::Math::BitSet & p_visibility );
 
-		void compute( Context::ContextWrapper & p_context );
-
-		[[nodiscard]] bool hasPendingCompute() const;
-
 	  protected:
 		std::map<SurfaceID, std::unique_ptr<SurfaceConstruction>> _constructions;
 
 	  private:
+		struct Allocation
+		{
+			PoolSizes offsets {};
+			PoolSizes capacities {};
+			PoolSizes counts {};
+			bool	  written = false;
+		};
+
 		Surface		_createSurface( const SurfaceKey & );
 		Surface		_getOrCreateSurface( const SurfaceKey & );
 		void		_constructSurface( Context::ContextWrapper & p_context,
@@ -301,14 +200,20 @@ namespace VTX::Renderer::Geometry
 									   RepresentationIndex		 p_representation,
 									   const Surface &			 p_surface,
 									   std::span<const Index>	 p_atomIndices );
-		static void _releaseChunks( Context::ContextWrapper &, SurfaceID );
 		static void _unregisterCudaInputSourceBuffers( Context::ContextWrapper & );
-		static void _unregisterCudaConstructionBuffers( Context::ContextWrapper &, SurfaceID );
-		static void _unregisterCudaSurfaceBuffers( Context::ContextWrapper &, SurfaceID );
+		static void _unregisterCudaSurfaceBuffers( Context::ContextWrapper & );
 		void		_constructEmptyRanges( const Surface & );
-		void		_disableDraws( Context::ContextWrapper &, SurfaceID ) const;
+		void		_removeSurfaces( Desc::Handle );
 
-		SurfaceRegistry _surfaces;
+		Allocation & _allocate( Context::ContextWrapper &, const SurfaceKey &, const PoolSizes & );
+		void		 _reallocatePools( Context::ContextWrapper &, const SurfaceKey & );
+		void		 _allocatePoolBuffers( Context::ContextWrapper & ) const;
+
+		SurfaceRegistry					 _surfaces;
+		std::map<SurfaceKey, Allocation> _allocations;
+		PoolSizes						 _poolCapacities {};
+		PoolSizes						 _poolEnds {};
+		std::vector<Desc::Handle>		 _lostSystems;
 	};
 
 } // namespace VTX::Renderer::Geometry

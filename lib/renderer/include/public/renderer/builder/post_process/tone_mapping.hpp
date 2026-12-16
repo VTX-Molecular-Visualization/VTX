@@ -70,7 +70,7 @@ namespace VTX::Renderer::Builder::PostProcess
 			buffer.write( p_config.exposure );
 			buffer.close();
 
-			p_context.setBuffer( { Desc::Key { PASS } }, buffer.bytes() );
+			p_context.setBuffer( Desc::Key { PASS }, buffer.bytes() );
 		}
 	};
 } // namespace VTX::Renderer::Builder::PostProcess

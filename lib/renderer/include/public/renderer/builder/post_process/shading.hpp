@@ -276,7 +276,7 @@ namespace VTX::Renderer::Builder::PostProcess
 			buffer.write( p_config.material.textureScale );
 			buffer.close();
 
-			p_context.setBuffer( { programName( p_config.mode ) }, buffer.bytes() );
+			p_context.setBuffer( programName( p_config.mode ), buffer.bytes() );
 		}
 
 		static void loadEnvironment( Context::ContextWrapper &, const ShadingConfig & );

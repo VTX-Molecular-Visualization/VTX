@@ -6,7 +6,9 @@ namespace VTX::Renderer::Builder::State
 	{
 		for ( size_t i = 0; i < p_pages.size(); ++i )
 		{
-			p_context.setBuffer<Util::Color::Rgba>( { "ColorLayout" }, p_pages[ i ], i * Color::COLOR_LAYOUT_SIZE );
+			p_context.setBuffer<Util::Color::Rgba>(
+				Desc::Key { "ColorLayout" }, p_pages[ i ], i * Color::COLOR_LAYOUT_SIZE
+			);
 		}
 	}
 } // namespace VTX::Renderer::Builder::State

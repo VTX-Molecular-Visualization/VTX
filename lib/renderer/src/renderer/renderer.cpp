@@ -300,31 +300,7 @@ namespace VTX::Renderer
 
 	void Renderer::_rebuildCommandBuffer()
 	{
-		Builder::RenderGraphRuntime::rebuildCommandBuffer(
-			_context,
-			_queue,
-			_graph.getResources(),
-			reinterpret_cast<uintptr_t>( &Renderer::_executeSESExternalPass ),
-			reinterpret_cast<uintptr_t>( this )
-		);
-	}
-
-	void Renderer::_executeSESExternalPass( const uintptr_t p_context )
-	{
-		auto * const renderer = reinterpret_cast<Renderer *>( p_context );
-		if ( renderer == nullptr )
-		{
-			return;
-		}
-
-		try
-		{
-			renderer->_geometries.ses.compute( renderer->_context );
-		}
-		catch ( const std::exception & p_e )
-		{
-			VTX_ERROR( "SES external pass failed: {}", p_e.what() );
-		}
+		Builder::RenderGraphRuntime::rebuildCommandBuffer( _context, _queue, _graph.getResources() );
 	}
 
 	void Renderer::setCamera(

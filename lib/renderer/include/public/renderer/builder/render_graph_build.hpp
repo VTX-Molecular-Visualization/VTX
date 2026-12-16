@@ -47,16 +47,8 @@ namespace VTX::Renderer::Builder
 								  const Layouts &,
 								  const Geometries & );
 
-		static bool syncGeometryChunks( RenderGraph &, const Geometries & );
-
-		static void bindExternalPasses( Context::ContextWrapper &, uintptr_t p_function, uintptr_t p_context );
-
-		static void markSESDirty( Context::ContextWrapper &, const Geometries & );
-
 		static void rebuildCommandBuffer( Context::ContextWrapper &,
 										  const Desc::RenderQueue &,
-										  const Desc::Resources &,
-										  uintptr_t p_externalFunction,
-										  uintptr_t p_externalContext );
+										  const Desc::Resources & );
 	};
 } // namespace VTX::Renderer::Builder

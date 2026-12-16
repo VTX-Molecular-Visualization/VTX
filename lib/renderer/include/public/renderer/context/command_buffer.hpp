@@ -10,7 +10,6 @@
 #include <new>
 #include <stdexcept>
 #include <type_traits>
-#include <unordered_map>
 #include <util/constants.hpp>
 #include <util/enum.hpp>
 #include <utility>
@@ -35,7 +34,6 @@ namespace VTX::Renderer::Context
 		DRAW_INDEXED_INDIRECT_READABLE,
 		DISPATCH,
 		DISPATCH_INDIRECT,
-		EXTERNAL,
 		END_PASS,
 		PRESENT
 	};
@@ -132,12 +130,6 @@ namespace VTX::Renderer::Context
 		uint32_t offset;
 	};
 
-	struct PayloadExternal
-	{
-		uintptr_t function = 0;
-		uintptr_t context  = 0;
-	};
-
 	struct PayloadEndPass
 	{
 		uint32_t framebuffer {};
@@ -215,12 +207,6 @@ namespace VTX::Renderer::Context
 	};
 
 	template<>
-	struct CommandPayload<E_COMMAND::EXTERNAL>
-	{
-		using type = PayloadExternal;
-	};
-
-	template<>
 	struct CommandPayload<E_COMMAND::END_PASS>
 	{
 		using type = PayloadEndPass;
@@ -252,7 +238,6 @@ namespace VTX::Renderer::Context
 	using CommandID		= uint32_t;
 	using CommandIDList = std::vector<CommandID>;
 	using PassID		= uint32_t;
-	using PassIDList	= std::vector<PassID>;
 
 	/**
 	 * @brief Buffer that can grow dynamically and store contiguous payloads.
@@ -338,9 +323,8 @@ namespace VTX::Renderer::Context
 
 	struct PassCommandRange
 	{
-		Desc::Key			   name;
-		Desc::E_PASS_EXECUTION execution = Desc::E_PASS_EXECUTION::EVERY_FRAME;
-		CommandRange		   commands;
+		Desc::Key	 name;
+		CommandRange commands;
 	};
 
 	/**
@@ -359,12 +343,9 @@ namespace VTX::Renderer::Context
 		PayloadBuffer payload;
 
 		/**
-		 * @brief Pass command ranges and IDs for each execution type.
+		 * @brief Pass command ranges.
 		 */
-		std::vector<PassCommandRange>		  passes;
-		std::unordered_map<Desc::Key, PassID> passIDByName;
-		PassIDList							  everyFramePassIDs;
-		PassIDList							  onDirtyPassIDs;
+		std::vector<PassCommandRange> passes;
 
 		/**
 		 * @brief Clear all.
@@ -374,9 +355,6 @@ namespace VTX::Renderer::Context
 			commands.clear();
 			payload.clear();
 			passes.clear();
-			passIDByName.clear();
-			everyFramePassIDs.clear();
-			onDirtyPassIDs.clear();
 		}
 
 		/**
@@ -398,14 +376,10 @@ namespace VTX::Renderer::Context
 
 			passes.emplace_back(
 				PassCommandRange {
-					.name	   = p_pass.name,
-					.execution = p_pass.execution,
-					.commands  = CommandRange { .first = currentCommandID(), .count = 0 },
+					.name	  = p_pass.name,
+					.commands = CommandRange { .first = currentCommandID(), .count = 0 },
 				}
 			);
-
-			[[maybe_unused]] const auto [ it, inserted ] = passIDByName.emplace( p_pass.name, id );
-			assert( inserted );
 
 			return id;
 		}
@@ -421,60 +395,7 @@ namespace VTX::Renderer::Context
 			assert( pass.commands.count == 0 );
 
 			pass.commands.count = currentCommandID() - pass.commands.first;
-
-			switch ( pass.execution )
-			{
-			case Desc::E_PASS_EXECUTION::EVERY_FRAME: everyFramePassIDs.emplace_back( p_passID ); break;
-			case Desc::E_PASS_EXECUTION::ON_DIRTY: break;
-			default: assert( false ); break;
-			}
 		}
-
-		/**
-		 * @brief Get pass command range info.
-		 */
-		PassID passID( const Desc::Key & p_pass ) const
-		{
-			const auto it = passIDByName.find( p_pass );
-			assert( it != passIDByName.end() );
-			return it->second;
-		}
-
-		bool containsPass( const Desc::Key & p_pass ) const { return passIDByName.contains( p_pass ); }
-
-		const PassCommandRange & passRange( const PassID p_passID ) const noexcept
-		{
-			assert( p_passID < passes.size() );
-			return passes[ p_passID ];
-		}
-
-		const PassCommandRange & passRange( const Desc::Key & p_pass ) const { return passRange( passID( p_pass ) ); }
-
-		/**
-		 * @brief Mark an ON_DIRTY pass for execution.
-		 */
-		bool markPassDirty( const Desc::Key & p_pass )
-		{
-			const PassID id = passID( p_pass );
-
-			assert( passes[ id ].execution == Desc::E_PASS_EXECUTION::ON_DIRTY );
-
-			for ( const PassID dirtyPassID : onDirtyPassIDs )
-			{
-				if ( dirtyPassID == id )
-				{
-					return true;
-				}
-			}
-
-			onDirtyPassIDs.emplace_back( id );
-			return true;
-		}
-
-		/**
-		 * @brief Clear current dirty pass list.
-		 */
-		void clearDirtyPasses() noexcept { onDirtyPassIDs.clear(); }
 
 		/**
 		 * @brief Get a payload from its offset.

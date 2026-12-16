@@ -304,25 +304,6 @@ namespace VTX::Renderer::Context::Executor
 			_dumpGLError();
 		}
 
-		static void execute( const PayloadExternal & p_payload ) noexcept
-		{
-			if ( p_payload.function == 0 )
-			{
-				return;
-			}
-
-			using ExternalFunction = void ( * )( uintptr_t );
-			auto function		   = reinterpret_cast<ExternalFunction>( p_payload.function );
-			try
-			{
-				function( p_payload.context );
-			}
-			catch ( ... )
-			{
-				VTX_ERROR( "External render pass failed" );
-			}
-		}
-
 		static void execute( const PayloadEndPass & p_payload ) noexcept
 		{
 			using namespace Desc;

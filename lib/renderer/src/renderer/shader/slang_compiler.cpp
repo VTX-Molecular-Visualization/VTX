@@ -1,6 +1,7 @@
 #include "renderer/shader/slang_compiler.hpp"
 #include <algorithm>
 #include <array>
+#include <regex>
 #include <slang-com-ptr.h>
 #include <slang.h>
 #include <string_view>
@@ -28,6 +29,12 @@ namespace VTX::Renderer::Shader
 			}
 
 			return std::string( static_cast<const char *>( p_blob->getBufferPointer() ), p_blob->getBufferSize() );
+		}
+
+		std::string _renameStorageBlocks( const std::string & p_code )
+		{
+			static const std::regex STORAGE_BLOCK( R"(buffer\s+\w+(\s*\{[^}]*\}\s*)(\w+);)" );
+			return std::regex_replace( p_code, STORAGE_BLOCK, "buffer block_$2$1$2;" );
 		}
 
 		E_STAGE _toStage( const SlangStage p_stage )
@@ -236,9 +243,12 @@ namespace VTX::Renderer::Shader
 			}
 
 			// Get the reflection information for the entry point.
+			const std::string source = p_target == E_TARGET::GLSL ? _renameStorageBlocks( _toString( code ) )
+																  : _toString( code );
+
 			slang::EntryPointReflection * const reflection = layout->getEntryPointByIndex( i );
 			program.entryPoints.emplace_back(
-				CompiledEntryPoint { reflection->getName(), _toStage( reflection->getStage() ), _toString( code ) }
+				CompiledEntryPoint { reflection->getName(), _toStage( reflection->getStage() ), source }
 			);
 		}
 

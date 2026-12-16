@@ -59,7 +59,7 @@ namespace VTX::Renderer::Builder::PostProcess
 			buffer.write( static_cast<uint32_t>( p_config.background ) );
 			buffer.close();
 
-			p_context.setBuffer( { Desc::Key { PASS } }, buffer.bytes() );
+			p_context.setBuffer( Desc::Key { PASS }, buffer.bytes() );
 		}
 	};
 } // namespace VTX::Renderer::Builder::PostProcess

@@ -61,7 +61,7 @@ namespace VTX::Renderer::Layout
 			for ( const Desc::VertexAttribute & attribute : _vertexLayout.attributes )
 			{
 				const size_t bytes = Util::Math::alignUp<size_t>( capacity * Desc::sizeOf( attribute.type ), 4 );
-				p_context.setBuffer<std::byte>( { attribute.name }, bytes );
+				p_context.setBuffer<std::byte>( attribute.name, bytes );
 			}
 		}
 
@@ -97,7 +97,7 @@ namespace VTX::Renderer::Layout
 			assert( sizeof( T ) == Desc::sizeOf( _vertexLayout.attributes[ attribute ].type ) );
 			assert( p_data.size() <= size( p_handle ) );
 
-			p_context.setBuffer<T>( { _vertexLayout.attributes[ attribute ].name }, p_data, offset( p_handle ) );
+			p_context.setBuffer<T>( _vertexLayout.attributes[ attribute ].name, p_data, offset( p_handle ) );
 		}
 
 		/**

@@ -138,7 +138,6 @@ namespace VTX::Renderer::Context
 			case E_COMMAND::DISPATCH_INDIRECT:
 				_executePayload<E_COMMAND::DISPATCH_INDIRECT>( p_executor, p_commands, p_command );
 				break;
-			case E_COMMAND::EXTERNAL: _executePayload<E_COMMAND::EXTERNAL>( p_executor, p_commands, p_command ); break;
 			case E_COMMAND::END_PASS: _executePayload<E_COMMAND::END_PASS>( p_executor, p_commands, p_command ); break;
 			case E_COMMAND::PRESENT: _executePayload<E_COMMAND::PRESENT>( p_executor, p_commands, p_command ); break;
 			default: break;
@@ -165,37 +164,30 @@ namespace VTX::Renderer::Context
 		}
 
 		template<bool TIMING, typename Executor>
-		void _executePasses(
-			const Executor &			  p_executor,
-			const CommandBuffer &		  p_commands,
-			const std::span<const PassID> p_passIDs
+		void _executePass(
+			const Executor &		 p_executor,
+			const CommandBuffer &	 p_commands,
+			const PassCommandRange & p_pass
 		) noexcept
 		{
-			for ( const PassID passID : p_passIDs )
+			if constexpr ( TIMING )
 			{
-				const PassCommandRange & pass = p_commands.passRange( passID );
-				if constexpr ( TIMING )
-				{
-					p_executor.beginPassTiming( pass.name );
-				}
-				_executeRange( p_executor, p_commands, pass.commands );
-				if constexpr ( TIMING )
-				{
-					p_executor.endPassTiming();
-				}
+				p_executor.beginPassTiming( p_pass.name );
+			}
+			_executeRange( p_executor, p_commands, p_pass.commands );
+			if constexpr ( TIMING )
+			{
+				p_executor.endPassTiming();
 			}
 		}
 
 		template<bool TIMING, typename Executor>
-		void _executeFrame( const Executor & p_executor, CommandBuffer & p_commands ) noexcept
+		void _executeFrame( const Executor & p_executor, const CommandBuffer & p_commands ) noexcept
 		{
-			if ( not p_commands.onDirtyPassIDs.empty() )
+			for ( const PassCommandRange & pass : p_commands.passes )
 			{
-				_executePasses<TIMING>( p_executor, p_commands, p_commands.onDirtyPassIDs );
-				p_commands.clearDirtyPasses();
+				_executePass<TIMING>( p_executor, p_commands, pass );
 			}
-
-			_executePasses<TIMING>( p_executor, p_commands, p_commands.everyFramePassIDs );
 		}
 
 		/**
@@ -286,7 +278,6 @@ namespace VTX::Renderer::Context
 		const Backend::OpenGL * const openGL = std::get_if<Backend::OpenGL>( &_impl->backend );
 		if ( openGL == nullptr )
 		{
-			_impl->commands.clearDirtyPasses();
 			return;
 		}
 
@@ -301,20 +292,6 @@ namespace VTX::Renderer::Context
 		}
 	}
 
-	void ContextWrapper::execute( const std::span<const PassID> p_passIDs ) const noexcept
-	{
-		assert( not _impl->backend.valueless_by_exception() );
-
-		static_assert( std::variant_size_v<BackendVariant> == 2, "Execute the new backend here." );
-
-		// Avoid std::visit to stay noexcept.
-		const Backend::OpenGL * const openGL = std::get_if<Backend::OpenGL>( &_impl->backend );
-		if ( openGL != nullptr )
-		{
-			_executePasses<false>( openGL->executor(), _impl->commands, p_passIDs );
-		}
-	}
-
 	void ContextWrapper::build( const Desc::RenderQueue & p_renderQueue, const Desc::Resources & p_resources )
 	{
 		_impl->commands.clear();
@@ -324,30 +301,6 @@ namespace VTX::Renderer::Context
 			_impl->backend
 		);
 	}
-
-	void ContextWrapper::setExternalPass(
-		const Desc::Key & p_pass,
-		const uintptr_t	  p_function,
-		const uintptr_t	  p_context
-	)
-	{
-		const PassCommandRange & pass	  = _impl->commands.passRange( p_pass );
-		const CommandRange &	 commands = pass.commands;
-
-		assert( commands.count == 1 );
-
-		const Command & command = _impl->commands.commands[ commands.first ];
-		assert( command.type == E_COMMAND::EXTERNAL );
-
-		PayloadExternal & payload = _impl->commands.getPayload<PayloadExternal>( command.payloadOffset );
-		payload.function		  = p_function;
-		payload.context			  = p_context;
-	}
-
-	bool ContextWrapper::containsPass( const Desc::Key & p_pass ) const
-	{ return _impl->commands.containsPass( p_pass ); }
-
-	void ContextWrapper::markPassDirty( const Desc::Key & p_pass ) { _impl->commands.markPassDirty( p_pass ); }
 
 	void ContextWrapper::resize(
 		const uint32_t										 p_width,
@@ -361,7 +314,7 @@ namespace VTX::Renderer::Context
 		);
 	}
 
-	void ContextWrapper::setBuffer( const Desc::BufferRef & p_ref, SpanBytes p_bytes, const size_t p_offset )
+	void ContextWrapper::setBuffer( const Desc::Key & p_key, SpanBytes p_bytes, const size_t p_offset )
 	{
 		if ( p_bytes.empty() )
 		{
@@ -369,44 +322,32 @@ namespace VTX::Renderer::Context
 		}
 
 		std::visit(
-			[ & ]( auto & p_backend ) { p_backend.setBufferData( p_ref, p_bytes, p_offset ); }, _impl->backend
-		);
-	}
-
-	bool ContextWrapper::ensureBufferChunk( const Desc::BufferRef & p_ref )
-	{
-		return std::visit( [ & ]( auto & p_backend ) { return p_backend.ensureBufferChunk( p_ref ); }, _impl->backend );
-	}
-
-	bool ContextWrapper::releaseBufferChunk( const Desc::BufferRef & p_ref )
-	{
-		return std::visit(
-			[ & ]( auto & p_backend ) { return p_backend.releaseBufferChunk( p_ref ); }, _impl->backend
+			[ & ]( auto & p_backend ) { p_backend.setBufferData( p_key, p_bytes, p_offset ); }, _impl->backend
 		);
 	}
 
 	Desc::InteropBufferMapping ContextWrapper::mapInteropBuffer(
 		const Desc::E_INTEROP_API p_api,
-		const Desc::BufferRef &	  p_ref
+		const Desc::Key &		  p_key
 	)
 	{
-		auto refs	  = std::to_array<Desc::BufferRef>( { p_ref } );
-		auto mappings = mapInteropBuffers( p_api, refs );
+		auto keys	  = std::to_array<Desc::Key>( { p_key } );
+		auto mappings = mapInteropBuffers( p_api, keys );
 		if ( mappings.empty() )
 		{
-			throw GraphicException( "Could not map interop buffer '{}'", p_ref.key );
+			throw GraphicException( "Could not map interop buffer '{}'", p_key );
 		}
 		assert( mappings.size() == 1 );
 		return std::move( mappings.front() );
 	}
 
 	std::vector<Desc::InteropBufferMapping> ContextWrapper::mapInteropBuffers(
-		const Desc::E_INTEROP_API		 p_api,
-		std::span<const Desc::BufferRef> p_refs
+		const Desc::E_INTEROP_API  p_api,
+		std::span<const Desc::Key> p_keys
 	)
 	{
 		return std::visit(
-			[ & ]( auto & p_backend ) { return p_backend.mapInteropBuffers( p_api, p_refs ); }, _impl->backend
+			[ & ]( auto & p_backend ) { return p_backend.mapInteropBuffers( p_api, p_keys ); }, _impl->backend
 		);
 	}
 
@@ -427,9 +368,9 @@ namespace VTX::Renderer::Context
 		std::visit( [ & ]( auto & p_backend ) { p_backend.unmapInteropBuffers( p_api, p_mappings ); }, _impl->backend );
 	}
 
-	void ContextWrapper::unregisterInteropBuffer( const Desc::E_INTEROP_API p_api, const Desc::BufferRef & p_ref )
+	void ContextWrapper::unregisterInteropBuffer( const Desc::E_INTEROP_API p_api, const Desc::Key & p_key )
 	{
-		std::visit( [ & ]( auto & p_backend ) { p_backend.unregisterInteropBuffer( p_api, p_ref ); }, _impl->backend );
+		std::visit( [ & ]( auto & p_backend ) { p_backend.unregisterInteropBuffer( p_api, p_key ); }, _impl->backend );
 	}
 
 	Desc::InteropAvailability ContextWrapper::interopAvailability( const Desc::E_INTEROP_API p_api ) const

@@ -122,7 +122,7 @@ namespace VTX::Renderer::Builder::PostProcess
 			buffer.write( p_config.scale );
 			buffer.close();
 
-			p_context.setBuffer( { programKey( p_config.method ) }, buffer.bytes() );
+			p_context.setBuffer( programKey( p_config.method ), buffer.bytes() );
 		}
 	};
 } // namespace VTX::Renderer::Builder::PostProcess

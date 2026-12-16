@@ -57,6 +57,38 @@ namespace VTX::Renderer::Context::ParameterBinding
 
 			return std::nullopt;
 		}
+
+		std::optional<Desc::Key> findVertexAttributeBufferKey(
+			const Desc::Resources & p_resources,
+			const std::string &		p_parameter
+		)
+		{
+			using namespace Desc;
+
+			std::optional<Key> result;
+			for ( const auto & [ name, layout ] : p_resources.vertexStreams )
+			{
+				for ( const VertexAttribute & attribute : layout.attributes )
+				{
+					if ( attribute.parameter != p_parameter )
+					{
+						continue;
+					}
+
+					if ( result && *result != attribute.name )
+					{
+						throw GraphicException( "Parameter '{}' matches several vertex attributes: '{}' and '{}'",
+												p_parameter,
+												*result,
+												attribute.name );
+					}
+
+					result = attribute.name;
+				}
+			}
+
+			return result;
+		}
 	} // namespace
 
 	const Desc::ResourceBinding * findBinding(
@@ -119,7 +151,7 @@ namespace VTX::Renderer::Context::ParameterBinding
 			return it->first;
 		}
 
-		return std::nullopt;
+		return findVertexAttributeBufferKey( p_resources, p_parameter );
 	}
 
 	std::optional<Desc::Buffer> programUniformBuffer( const Desc::Program & p_program )

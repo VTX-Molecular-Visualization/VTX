@@ -48,8 +48,6 @@ namespace VTX::Renderer
 		bool _updateColorLayout			  = false;
 		bool _updateModels				  = false;
 		bool _updateDrawRanges			  = false;
-		bool _updateGeometryChunks		  = false;
-		bool _updateExternalPasses		  = false;
 		bool _updateCommandBuffer		  = false;
 
 		/**
@@ -64,6 +62,8 @@ namespace VTX::Renderer
 		void _uploadCamera();
 		void _uploadDirtySystems();
 		void _refreshSystemGeometries();
+		void _refreshGeometryVisibilities();
+		void _refreshGeometryVisibility( const Desc::Handle p_system );
 		void _rebuildSystemGeometries();
 		void _uploadAtoms( const Desc::Handle p_system, const Cache::System & p_cache );
 		void _uploadResidues( const Desc::Handle p_system, const Cache::System & p_cache );

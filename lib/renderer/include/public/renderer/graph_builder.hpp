@@ -187,7 +187,6 @@ namespace VTX::Renderer
 			const Desc::Key &,
 			Desc::E_BUFFER_USAGE,
 			Desc::E_UPDATE_FREQUENCY				  = Desc::E_UPDATE_FREQUENCY::STATIC,
-			Desc::E_BUFFER_ALLOCATION				  = Desc::E_BUFFER_ALLOCATION::SINGLE,
 			Desc::E_BUFFER_MUTABILITY				  = Desc::E_BUFFER_MUTABILITY::MUTABLE,
 			Desc::E_BUFFER_ACCESS					  = Desc::E_BUFFER_ACCESS::NONE,
 			std::optional<uint32_t>					  = std::nullopt,
@@ -213,15 +212,9 @@ namespace VTX::Renderer
 		/**
 		 * @brief pass().
 		 */
-		PassBuilder pass(
-			const Desc::Key &,
-			Desc::E_PASS_TYPE	   = Desc::E_PASS_TYPE::GRAPHICS,
-			Desc::E_PASS_EXECUTION = Desc::E_PASS_EXECUTION::EVERY_FRAME
-		);
+		PassBuilder pass( const Desc::Key &, Desc::E_PASS_TYPE = Desc::E_PASS_TYPE::GRAPHICS );
 
-		PassBuilder computePass( const Desc::Key &, Desc::E_PASS_EXECUTION = Desc::E_PASS_EXECUTION::EVERY_FRAME );
-
-		PassBuilder externalPass( const Desc::Key &, Desc::E_PASS_EXECUTION = Desc::E_PASS_EXECUTION::ON_DIRTY );
+		PassBuilder computePass( const Desc::Key & );
 	};
 
 	/**
@@ -315,10 +308,9 @@ namespace VTX::Renderer
 		/**
 		 * @brief Constructor.
 		 */
-		PassBuilder( GraphBuilder &, const Desc::Key &, Desc::E_PASS_TYPE, Desc::E_PASS_EXECUTION );
+		PassBuilder( GraphBuilder &, const Desc::Key &, Desc::E_PASS_TYPE );
 
 		PassBuilder & type( Desc::E_PASS_TYPE );
-		PassBuilder & execution( Desc::E_PASS_EXECUTION );
 
 		/**
 		 * @brief in().
