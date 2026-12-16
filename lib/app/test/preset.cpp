@@ -17,6 +17,7 @@
 #include <app/session.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <filesystem>
+#include <io/json.hpp>
 #include <optional>
 #include <renderer/color.hpp>
 #include <renderer/graphics_config.hpp>
@@ -28,7 +29,6 @@
 #include <util/constants.hpp>
 #include <util/exceptions.hpp>
 #include <util/filesystem.hpp>
-#include <util/json.hpp>
 #include <vector>
 
 namespace
@@ -55,9 +55,9 @@ namespace
 		REQUIRE( view.begin() != view.end() );
 		for ( const Entity entity : view )
 		{
-			const Util::Json::Document json = view.template get<T>( entity );
-			const T					   data = json.get<T>();
-			CHECK( Util::Json::Document( data ) == json );
+			const IO::Json::Document json = view.template get<T>( entity );
+			const T					 data = json.get<T>();
+			CHECK( IO::Json::Document( data ) == json );
 		}
 	}
 
@@ -83,12 +83,12 @@ namespace
 		const std::string_view p_type = Helper::Preset::TYPE_NAME<Renderer::Representation>
 	)
 	{
-		Util::Json::Document document;
+		IO::Json::Document document;
 		document[ "version" ] = p_version;
 		document[ "type" ]	  = p_type;
 		document[ "name" ]	  = p_name;
 		document[ "data" ]	  = Renderer::Representation {};
-		Util::Json::write( p_path, document );
+		IO::Json::write( p_path, document );
 	}
 } // namespace
 
@@ -137,14 +137,14 @@ TEST_CASE( "VTX_APP - Preset - Load directory", "[preset]" )
 	std::filesystem::remove_all( directory );
 	std::filesystem::create_directories( directory );
 
-	writePreset( directory / "valid.json", 1, "Test preset" );
-	writePreset( directory / "newer.json", Helper::Preset::VERSION<Renderer::Representation> + 1, "Newer preset" );
-	writePreset( directory / "duplicate.json", 1, "Sticks" );
-	writePreset( directory / "default.json", 1, Helper::Preset::DEFAULT_NAME<Renderer::Representation> );
+	writePreset( directory / "valid.vtxpreset", 1, "Test preset" );
+	writePreset( directory / "newer.vtxpreset", Helper::Preset::VERSION<Renderer::Representation> + 1, "Newer preset" );
+	writePreset( directory / "duplicate.vtxpreset", 1, "Sticks" );
+	writePreset( directory / "default.vtxpreset", 1, Helper::Preset::DEFAULT_NAME<Renderer::Representation> );
 	writePreset(
-		directory / "wrong_type.json", 1, "Wrong type preset", Helper::Preset::TYPE_NAME<Renderer::Material>
+		directory / "wrong_type.vtxpreset", 1, "Wrong type preset", Helper::Preset::TYPE_NAME<Renderer::Material>
 	);
-	Util::Filesystem::writeFile( directory / "invalid.json", "{ \"version\": " );
+	Util::Filesystem::writeFile( directory / "invalid.vtxpreset", "{ \"version\": " );
 	writePreset( directory / "ignored.txt", 1, "Ignored preset" );
 
 	ACTION().execute<Action::Preset::LoadDirectory<Renderer::Representation>>( directory, false );
@@ -152,7 +152,7 @@ TEST_CASE( "VTX_APP - Preset - Load directory", "[preset]" )
 	const std::optional<Entity> valid = Helper::Preset::getByName<Renderer::Representation>( "Test preset" );
 	REQUIRE( valid.has_value() );
 	CHECK( not REG().all_of<Generic::ReadOnly>( *valid ) );
-	CHECK( REG().get<Generic::File>( *valid ).path == directory / "valid.json" );
+	CHECK( REG().get<Generic::File>( *valid ).path == directory / "valid.vtxpreset" );
 
 	CHECK( not Helper::Preset::exists<Renderer::Representation>( "Newer preset" ) );
 	CHECK( not Helper::Preset::exists<Renderer::Representation>( "Ignored preset" ) );
@@ -162,7 +162,7 @@ TEST_CASE( "VTX_APP - Preset - Load directory", "[preset]" )
 	CHECK( REG().all_of<Generic::ReadOnly>( sticks[ 0 ] ) != REG().all_of<Generic::ReadOnly>( sticks[ 1 ] ) );
 	CHECK( not REG().all_of<Generic::ReadOnly>( *Helper::Preset::getByName<Renderer::Representation>( "Sticks" ) ) );
 	CHECK( REG().get<Generic::File>( *Helper::Preset::getDefault<Renderer::Representation>() ).path
-		   == directory / "default.json" );
+		   == directory / "default.vtxpreset" );
 
 	ACTION().execute<Action::Preset::LoadDirectory<Renderer::Representation>>( directory / "missing", false );
 
@@ -178,28 +178,28 @@ TEST_CASE( "VTX_APP - Preset - Out of range values", "[preset]" )
 	std::filesystem::create_directories( directory );
 
 	Renderer::GraphicsConfig config;
-	config.ssao		   = Renderer::SSAOConfig {};
+	config.ssao		   = Renderer::Config::SSAO {};
 	config.ssao->scale = 0.f;
 
-	Util::Json::Document ssao;
+	IO::Json::Document ssao;
 	ssao[ "version" ] = Helper::Preset::VERSION<Renderer::GraphicsConfig>;
 	ssao[ "type" ]	  = Helper::Preset::TYPE_NAME<Renderer::GraphicsConfig>;
 	ssao[ "name" ]	  = "Clamped SSAO";
 	ssao[ "data" ]	  = config;
-	Util::Json::write( directory / "ssao.json", ssao );
+	IO::Json::write( directory / "ssao.vtxpreset", ssao );
 
-	Util::Json::Document shading = ssao;
+	IO::Json::Document shading = ssao;
 	shading[ "name" ]							= "Invalid shading";
-	shading[ "data" ][ "ssao" ][ "scale" ]		= Renderer::SSAO_SCALE_DEFAULT;
+	shading[ "data" ][ "ssao" ][ "scale" ]		= Renderer::Config::SSAO_SCALE_DEFAULT;
 	shading[ "data" ][ "shading" ][ "mode" ]	= "COUNT";
-	Util::Json::write( directory / "shading.json", shading );
+	IO::Json::write( directory / "shading.vtxpreset", shading );
 
 	ACTION().execute<Action::Preset::LoadDirectory<Renderer::GraphicsConfig>>( directory, false );
 
 	const std::optional<Entity> clamped = Helper::Preset::getByName<Renderer::GraphicsConfig>( "Clamped SSAO" );
 	REQUIRE( clamped.has_value() );
 	REQUIRE( REG().get<Renderer::GraphicsConfig>( *clamped ).ssao.has_value() );
-	CHECK( REG().get<Renderer::GraphicsConfig>( *clamped ).ssao->scale == Renderer::SSAO_SCALE_MIN );
+	CHECK( REG().get<Renderer::GraphicsConfig>( *clamped ).ssao->scale == Renderer::Config::SSAO_SCALE_MIN );
 	CHECK( not Helper::Preset::exists<Renderer::GraphicsConfig>( "Invalid shading" ) );
 
 	ACTION().execute<Action::Preset::Add<Renderer::Representation>>( std::string_view( "Clamped representation" ) );
@@ -220,23 +220,23 @@ TEST_CASE( "VTX_APP - Preset - Import", "[preset]" )
 	std::filesystem::remove_all( directory );
 	std::filesystem::create_directories( directory );
 
-	writePreset( directory / "imported.json", 1, "Sticks" );
-	writePreset( directory / "opened.json", 1, "Opened preset" );
-	writePreset( directory / "unknown.json", 1, "Unknown type preset", "unknown" );
-	writePreset( directory / "newer.json", Helper::Preset::VERSION<Renderer::Representation> + 1, "Newer preset" );
+	writePreset( directory / "imported.vtxpreset", 1, "Sticks" );
+	writePreset( directory / "opened.vtxpreset", 1, "Opened preset" );
+	writePreset( directory / "unknown.vtxpreset", 1, "Unknown type preset", "unknown" );
+	writePreset( directory / "newer.vtxpreset", Helper::Preset::VERSION<Renderer::Representation> + 1, "Newer preset" );
 
-	Util::Json::Document layout;
+	IO::Json::Document layout;
 	layout[ "version" ] = Helper::Preset::VERSION<Renderer::Color::Layout>;
 	layout[ "type" ]	= Helper::Preset::TYPE_NAME<Renderer::Color::Layout>;
 	layout[ "name" ]	= "Imported layout";
 	layout[ "data" ]	= Renderer::Color::Layout {};
-	Util::Json::write( directory / "layout.json", layout );
+	IO::Json::write( directory / "layout.vtxpreset", layout );
 
-	ACTION().execute<Action::Preset::Import>( directory / "imported.json" );
-	ACTION().execute<Action::Preset::Import>( directory / "layout.json" );
-	ACTION().execute<Action::IO::Open>( directory / "opened.json" );
-	ACTION().execute<Action::Preset::Import>( directory / "unknown.json" );
-	ACTION().execute<Action::Preset::Import>( directory / "newer.json" );
+	ACTION().execute<Action::Preset::Import>( directory / "imported.vtxpreset" );
+	ACTION().execute<Action::Preset::Import>( directory / "layout.vtxpreset" );
+	ACTION().execute<Action::IO::Open>( directory / "opened.vtxpreset" );
+	ACTION().execute<Action::Preset::Import>( directory / "unknown.vtxpreset" );
+	ACTION().execute<Action::Preset::Import>( directory / "newer.vtxpreset" );
 
 	const std::vector<Entity> sticks = getAllByName<Renderer::Representation>( "Sticks" );
 	REQUIRE( sticks.size() == 2 );
@@ -246,7 +246,7 @@ TEST_CASE( "VTX_APP - Preset - Import", "[preset]" )
 	REQUIRE( imported != sticks.end() );
 
 	CHECK( not REG().all_of<Generic::File>( *imported ) );
-	CHECK( not std::filesystem::exists( SESSION().getRepresentationsDir() / "imported.json" ) );
+	CHECK( not std::filesystem::exists( SESSION().getRepresentationsDir() / "imported.vtxpreset" ) );
 
 	const std::optional<Entity> opened = Helper::Preset::getByName<Renderer::Representation>( "Opened preset" );
 	REQUIRE( opened.has_value() );
@@ -255,7 +255,7 @@ TEST_CASE( "VTX_APP - Preset - Import", "[preset]" )
 	const std::optional<Entity> importedLayout = Helper::Preset::getByName<Renderer::Color::Layout>( "Imported layout" );
 	REQUIRE( importedLayout.has_value() );
 	CHECK( ECS::getFirstComponent<App::Scene::ColorLayout>().preset == *importedLayout );
-	CHECK( not std::filesystem::exists( SESSION().getColorLayoutsDir() / "layout.json" ) );
+	CHECK( not std::filesystem::exists( SESSION().getColorLayoutsDir() / "layout.vtxpreset" ) );
 
 	CHECK( not Helper::Preset::exists<Renderer::Representation>( "Unknown type preset" ) );
 	CHECK( not Helper::Preset::exists<Renderer::Representation>( "Newer preset" ) );
@@ -265,7 +265,7 @@ TEST_CASE( "VTX_APP - Preset - Import", "[preset]" )
 
 TEST_CASE( "VTX_APP - Preset - Color layout entries", "[preset]" )
 {
-	const Util::Json::Document json = Util::Json::Document::parse( R"({
+	const IO::Json::Document json = IO::Json::Document::parse( R"({
 		"atoms": { "C": "#112233FF", "cl": "#445566FF", "XX": "#000000FF" },
 		"chains": { "B": "#778899FF", "HETATM_B": "#AABBCCFF" },
 		"ribbons": { "STRAND": "#FFC800FF" },
@@ -346,24 +346,24 @@ TEST_CASE( "VTX_APP - Preset - Default values", "[preset]" )
 	}
 
 	const Renderer::GraphicsConfig config {};
-	CHECK( config.ssao.has_value() == Renderer::ACTIVE_SSAO_DEFAULT );
-	CHECK( config.outline.has_value() == Renderer::ACTIVE_OUTLINE_DEFAULT );
-	CHECK( config.fog.has_value() == Renderer::ACTIVE_FOG_DEFAULT );
-	CHECK( config.chromaticAberration.has_value() == Renderer::ACTIVE_CHROMAB_DEFAULT );
-	CHECK( config.pixelize.has_value() == Renderer::ACTIVE_PIXELIZE_DEFAULT );
-	CHECK( config.crt.has_value() == Renderer::ACTIVE_CRT_DEFAULT );
-	CHECK( config.selection.has_value() == Renderer::ACTIVE_SELECTION_DEFAULT );
-	CHECK( config.shading.colorLight == Renderer::COLOR_LIGHT_DEFAULT );
-	CHECK( config.selection->color == Renderer::COLOR_SELECTION_DEFAULT );
+	CHECK( config.ssao.has_value() == Renderer::Config::ACTIVE_SSAO_DEFAULT );
+	CHECK( config.outline.has_value() == Renderer::Config::ACTIVE_OUTLINE_DEFAULT );
+	CHECK( config.fog.has_value() == Renderer::Config::ACTIVE_FOG_DEFAULT );
+	CHECK( config.chromaticAberration.has_value() == Renderer::Config::ACTIVE_CHROMAB_DEFAULT );
+	CHECK( config.pixelize.has_value() == Renderer::Config::ACTIVE_PIXELIZE_DEFAULT );
+	CHECK( config.crt.has_value() == Renderer::Config::ACTIVE_CRT_DEFAULT );
+	CHECK( config.selection.has_value() == Renderer::Config::ACTIVE_SELECTION_DEFAULT );
+	CHECK( config.shading.colorLight == Renderer::Config::COLOR_LIGHT_DEFAULT );
+	CHECK( config.selection->color == Renderer::Config::COLOR_SELECTION_DEFAULT );
 
 	const Renderer::Representation representation {};
 	CHECK( representation.radiusCylinder == Renderer::RADIUS_CYLINDER_DEFAULT );
 	CHECK( representation.sesComputeMode == Renderer::SES_COMPUTE_MODE_DEFAULT );
 
-	const Util::Json::Document empty = Util::Json::Document::object();
-	CHECK( Util::Json::Document( empty.get<Renderer::GraphicsConfig>() ) == Util::Json::Document( config ) );
-	CHECK( Util::Json::Document( empty.get<Renderer::Representation>() ) == Util::Json::Document( representation ) );
-	CHECK( Util::Json::Document( empty.get<Renderer::Color::Layout>() ) == Util::Json::Document( layout ) );
+	const IO::Json::Document empty = IO::Json::Document::object();
+	CHECK( IO::Json::Document( empty.get<Renderer::GraphicsConfig>() ) == IO::Json::Document( config ) );
+	CHECK( IO::Json::Document( empty.get<Renderer::Representation>() ) == IO::Json::Document( representation ) );
+	CHECK( IO::Json::Document( empty.get<Renderer::Color::Layout>() ) == IO::Json::Document( layout ) );
 }
 
 TEST_CASE( "VTX_APP - Preset - Scene material", "[preset]" )

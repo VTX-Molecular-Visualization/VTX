@@ -12,7 +12,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 
 		float _exposureEvFromMultiplier( const float p_value )
 		{
-			const float minimumExposure = Util::Math::exp2( VTX::Renderer::TONE_MAPPING_EXPOSURE_EV_MIN );
+			const float minimumExposure = Util::Math::exp2( VTX::Renderer::Config::TONE_MAPPING_EXPOSURE_EV_MIN );
 			return Util::Math::log2( Util::Math::max( p_value, minimumExposure ) );
 		}
 	} // namespace
@@ -38,7 +38,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 
 		if ( auto * const model = qobject_cast<QStandardItemModel *>( _comboBoxShadingMode->model() ) )
 		{
-			model->item( static_cast<int>( E_SHADING::PBR ) )->setEnabled( false );
+			model->item( static_cast<int>( Config::E_SHADING::PBR ) )->setEnabled( false );
 		}
 
 		_colorPickerLight = Helper::makeQObject<ColorPicker>( this );
@@ -49,15 +49,15 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		addWidget( _labelLightIntensity );
 		_sliderLightIntensity = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderLightIntensity );
-		_sliderLightIntensity->setMinimum( LIGHT_INTENSITY_MIN );
-		_sliderLightIntensity->setMaximum( LIGHT_INTENSITY_MAX );
+		_sliderLightIntensity->setMinimum( Config::LIGHT_INTENSITY_MIN );
+		_sliderLightIntensity->setMaximum( Config::LIGHT_INTENSITY_MAX );
 
 		_labelAmbientIntensity = Helper::makeQObject<QLabel>( "Ambient light intensity", this );
 		addWidget( _labelAmbientIntensity );
 		_sliderAmbientIntensity = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderAmbientIntensity );
-		_sliderAmbientIntensity->setMinimum( AMBIENT_INTENSITY_MIN );
-		_sliderAmbientIntensity->setMaximum( AMBIENT_INTENSITY_MAX );
+		_sliderAmbientIntensity->setMinimum( Config::AMBIENT_INTENSITY_MIN );
+		_sliderAmbientIntensity->setMaximum( Config::AMBIENT_INTENSITY_MAX );
 
 		_labelToneMappingMode = Helper::makeQObject<QLabel>( "Tone mapping", this );
 		addWidget( _labelToneMappingMode );
@@ -69,7 +69,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 												QUtf8StringView { "Filmic (ACES)" },
 												QUtf8StringView { "Natural (Uncharted 2)" } };
 
-		static_assert( TONE_MAPPING_STR.size() == static_cast<size_t>( E_TONE_MAPPING::COUNT ) );
+		static_assert( TONE_MAPPING_STR.size() == static_cast<size_t>( Config::E_TONE_MAPPING::COUNT ) );
 
 		for ( const QUtf8StringView toneMapping : TONE_MAPPING_STR )
 		{
@@ -80,8 +80,8 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		addWidget( _labelToneMappingExposure );
 		_sliderToneMappingExposure = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderToneMappingExposure );
-		_sliderToneMappingExposure->setMinimum( TONE_MAPPING_EXPOSURE_EV_MIN );
-		_sliderToneMappingExposure->setMaximum( TONE_MAPPING_EXPOSURE_EV_MAX );
+		_sliderToneMappingExposure->setMinimum( Config::TONE_MAPPING_EXPOSURE_EV_MIN );
+		_sliderToneMappingExposure->setMaximum( Config::TONE_MAPPING_EXPOSURE_EV_MAX );
 		_sliderToneMappingExposure->setStep( 0.1f );
 		_sliderToneMappingExposure->setDecimals( 2 );
 		_sliderToneMappingExposure->setSuffix( "EV" );
@@ -90,22 +90,22 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		addWidget( _labelSpecularFactor );
 		_sliderSpecularFactor = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderSpecularFactor );
-		_sliderSpecularFactor->setMinimum( SPECULAR_FACTOR_MIN );
-		_sliderSpecularFactor->setMaximum( SPECULAR_FACTOR_MAX );
+		_sliderSpecularFactor->setMinimum( Config::SPECULAR_FACTOR_MIN );
+		_sliderSpecularFactor->setMaximum( Config::SPECULAR_FACTOR_MAX );
 
 		_labelShininess = Helper::makeQObject<QLabel>( "Shininess", this );
 		addWidget( _labelShininess );
 		_sliderShininess = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderShininess );
-		_sliderShininess->setMinimum( SHININESS_MIN );
-		_sliderShininess->setMaximum( SHININESS_MAX );
+		_sliderShininess->setMinimum( Config::SHININESS_MIN );
+		_sliderShininess->setMaximum( Config::SHININESS_MAX );
 
 		_labelToonSteps = Helper::makeQObject<QLabel>( "Toon steps", this );
 		addWidget( _labelToonSteps );
 		_sliderToonSteps = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderToonSteps );
-		_sliderToonSteps->setMinimum( TOON_STEPS_MIN );
-		_sliderToonSteps->setMaximum( TOON_STEPS_MAX );
+		_sliderToonSteps->setMinimum( Config::TOON_STEPS_MIN );
+		_sliderToonSteps->setMaximum( Config::TOON_STEPS_MAX );
 		_sliderToonSteps->setStep( 1 );
 		_sliderToonSteps->setDecimals( 0 );
 
@@ -113,7 +113,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 			_comboBoxShadingMode,
 			QOverload<int>::of( &QComboBox::currentIndexChanged ),
 			[ this ]( const int p_index )
-			{ _changeValue<E_GRAPHICS_CONFIG_VALUES::SHADING_MODE, E_SHADING>( E_SHADING( p_index ) ); }
+			{ _changeValue<E_GRAPHICS_CONFIG_VALUES::SHADING_MODE, Config::E_SHADING>( Config::E_SHADING( p_index ) ); }
 		);
 		connect(
 			_colorPickerLight,
@@ -137,7 +137,11 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 			_comboBoxToneMappingMode,
 			QOverload<int>::of( &QComboBox::currentIndexChanged ),
 			[ this ]( const int p_index )
-			{ _changeValue<E_GRAPHICS_CONFIG_VALUES::TONE_MAPPING_MODE, E_TONE_MAPPING>( E_TONE_MAPPING( p_index ) ); }
+			{
+				_changeValue<E_GRAPHICS_CONFIG_VALUES::TONE_MAPPING_MODE, Config::E_TONE_MAPPING>(
+					Config::E_TONE_MAPPING( p_index )
+				);
+			}
 		);
 		connect(
 			_sliderToneMappingExposure,
@@ -190,8 +194,8 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		_sliderShininess->setValue( p_config.shading.shininess );
 		_sliderToonSteps->setValue( p_config.shading.toonSteps );
 		using namespace Renderer;
-		const bool pbr			  = p_config.shading.mode == E_SHADING::PBR;
-		const bool hasEnvironment = p_config.shading.backgroundMode == E_BACKGROUND_MODE::ENVIRONMENT
+		const bool pbr			  = p_config.shading.mode == Config::E_SHADING::PBR;
+		const bool hasEnvironment = p_config.shading.backgroundMode == Config::E_BACKGROUND_MODE::ENVIRONMENT
 									&& p_config.shading.environmentPath.has_value();
 		_labelLightIntensity->setVisible( pbr );
 		_sliderLightIntensity->setVisible( pbr );
@@ -201,8 +205,8 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		_comboBoxToneMappingMode->setVisible( pbr );
 		_labelToneMappingExposure->setVisible( pbr );
 		_sliderToneMappingExposure->setVisible( pbr );
-		const bool glossy = p_config.shading.mode == E_SHADING::GLOSSY;
-		const bool toon	  = p_config.shading.mode == E_SHADING::TOON;
+		const bool glossy = p_config.shading.mode == Config::E_SHADING::GLOSSY;
+		const bool toon	  = p_config.shading.mode == Config::E_SHADING::TOON;
 		_labelSpecularFactor->setVisible( glossy );
 		_sliderSpecularFactor->setVisible( glossy );
 		_labelShininess->setVisible( glossy );

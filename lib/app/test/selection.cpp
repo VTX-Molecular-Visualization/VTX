@@ -63,10 +63,10 @@ TEST_CASE( "VTX_APP - Selection - Extend selection to X angstrom", "[extendSelec
 
 	// Testing extendSelectionFromSelec
 	Index toMask { 120 };
-	App::ACTION().execute<SetVisible<E_SYSTEM_ITEM::ATOM>>( system1, toMask, false );
+	App::ACTION().execute<SetVisible>( system1, E_SYSTEM_ITEM::ATOM, IndexRangeList( toMask ), false );
 
 	Index toSelect { 125 };
-	App::ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( system1, toSelect );
+	App::ACTION().execute<SetSelected>( system1, E_SYSTEM_ITEM::ATOM, IndexRangeList( toSelect ) );
 
 	app.loadSystem( VTX::FilePath( Util::Filesystem::getExecutableDir() / "data" / "2qwo.pdb" ) );
 	App::ACTION().execute<App::Action::Selection::ExtendSelection>( 4.f );
@@ -81,7 +81,7 @@ TEST_CASE( "VTX_APP - Selection - Extend selection to X angstrom", "[extendSelec
 		}
 	}
 	CHECK( count == 13 );
-	App::ACTION().execute<SetVisible<E_SYSTEM_ITEM::ATOM>>( system1, toMask );
+	App::ACTION().execute<SetVisible>( system1, E_SYSTEM_ITEM::ATOM, IndexRangeList( toMask ) );
 
 	App::ACTION().execute<Clear>();
 
@@ -89,10 +89,10 @@ TEST_CASE( "VTX_APP - Selection - Extend selection to X angstrom", "[extendSelec
 	Entity					 system2	= getSystemByFileName( "2qwo.pdb" );
 	const auto &			 selection2 = App::REG().get<App::System::Selection>( system2 );
 	Core::Struct::IndexRange range { 1, static_cast<Index>( selection2.atoms.size() ) };
-	App::ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( system2, range );
+	App::ACTION().execute<SetSelected>( system2, E_SYSTEM_ITEM::ATOM, IndexRangeList( range ) );
 
 	toMask = 46;
-	App::ACTION().execute<SetVisible<E_SYSTEM_ITEM::ATOM>>( system1, toMask, false );
+	App::ACTION().execute<SetVisible>( system1, E_SYSTEM_ITEM::ATOM, IndexRangeList( toMask ), false );
 	App::ACTION().execute<App::Action::Selection::ExtendSelection>( 5.f );
 
 	count = 0;
@@ -109,8 +109,8 @@ TEST_CASE( "VTX_APP - Selection - Extend selection to X angstrom", "[extendSelec
 	App::ACTION().execute<Clear>();
 
 	range = { 1, static_cast<Index>( selection1.atoms.size() ) };
-	App::ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( system1, range );
-	App::ACTION().execute<SetVisible<E_SYSTEM_ITEM::ATOM>>( system1, range, false );
+	App::ACTION().execute<SetSelected>( system1, E_SYSTEM_ITEM::ATOM, IndexRangeList( range ) );
+	App::ACTION().execute<SetVisible>( system1, E_SYSTEM_ITEM::ATOM, IndexRangeList( range ), false );
 	App::ACTION().execute<App::Action::Selection::ExtendSelection>( 4.f );
 
 	count = 0;
@@ -186,13 +186,13 @@ TEST_CASE( "VTX_APP - Selection - Extend selection to residues", "[extendSelecti
 
 	Index toSelect { 118 };
 	Index toMask { 119 };
-	App::ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( system1, toSelect );
-	App::ACTION().execute<SetVisible<E_SYSTEM_ITEM::ATOM>>( system1, toMask, false );
+	App::ACTION().execute<SetSelected>( system1, E_SYSTEM_ITEM::ATOM, IndexRangeList( toSelect ) );
+	App::ACTION().execute<SetVisible>( system1, E_SYSTEM_ITEM::ATOM, IndexRangeList( toMask ), false );
 
 	toSelect = 1802;
 	toMask	 = 1799;
-	App::ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( system2, toSelect );
-	App::ACTION().execute<SetVisible<E_SYSTEM_ITEM::ATOM>>( system2, toMask, false );
+	App::ACTION().execute<SetSelected>( system2, E_SYSTEM_ITEM::ATOM, IndexRangeList( toSelect ) );
+	App::ACTION().execute<SetVisible>( system2, E_SYSTEM_ITEM::ATOM, IndexRangeList( toMask ), false );
 
 	App::ACTION().execute<App::Action::Selection::ExtendSelectionToResidue>();
 
@@ -248,13 +248,13 @@ TEST_CASE( "VTX_APP - Selection - RevertSelection", "[revertSelection][selection
 	const auto & selection1 = App::REG().get<App::System::Selection>( system1 );
 
 	Core::Struct::IndexRange range { 1, static_cast<Index>( selection1.atoms.size() - 10 ) };
-	App::ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( system1, range );
+	App::ACTION().execute<SetSelected>( system1, E_SYSTEM_ITEM::ATOM, IndexRangeList( range ) );
 
 	Index toMask { 1 };
-	App::ACTION().execute<SetVisible<E_SYSTEM_ITEM::ATOM>>( system2, toMask, false );
+	App::ACTION().execute<SetVisible>( system2, E_SYSTEM_ITEM::ATOM, IndexRangeList( toMask ), false );
 
 	toMask = static_cast<Index>( selection1.atoms.size() - 1 );
-	App::ACTION().execute<SetVisible<E_SYSTEM_ITEM::ATOM>>( system1, toMask, false );
+	App::ACTION().execute<SetVisible>( system1, E_SYSTEM_ITEM::ATOM, IndexRangeList( toMask ), false );
 
 	App::ACTION().execute<App::Action::Selection::InvertSelection>();
 
@@ -339,28 +339,28 @@ TEST_CASE( "VTX_APP - Selection - SetSelected maps items to atom selections", "[
 		const Index		 firstAtom	  = residueAtoms.getFirst();
 		const Index		 secondAtom	  = firstAtom + 1;
 
-		ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( system, firstAtom );
+		ACTION().execute<SetSelected>( system, E_SYSTEM_ITEM::ATOM, IndexRangeList( firstAtom ) );
 
 		CHECK( REG().get<System::Selection>( system ).atoms.count() == 1 );
 		CHECK( getSelectionState( { system, E_SYSTEM_ITEM::ATOM, firstAtom } ) == E_SELECTION_STATE::FULL );
 		CHECK( getSelectionState( { system, E_SYSTEM_ITEM::RESIDUE, residueIndex } ) == E_SELECTION_STATE::PARTIAL );
 		CHECK( getSelectionState( { system, E_SYSTEM_ITEM::SYSTEM } ) == E_SELECTION_STATE::PARTIAL );
 
-		ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( system, std::vector<Index> { secondAtom }, true, true );
+		ACTION().execute<SetSelected>( system, E_SYSTEM_ITEM::ATOM, IndexRangeList( secondAtom ), true, true );
 
 		const auto & updatedSelection = REG().get<System::Selection>( system );
 		CHECK( updatedSelection.atoms.test( firstAtom ) );
 		CHECK( updatedSelection.atoms.test( secondAtom ) );
 		CHECK( updatedSelection.atoms.count() == 2 );
 
-		ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( system, firstAtom, false, true );
+		ACTION().execute<SetSelected>( system, E_SYSTEM_ITEM::ATOM, IndexRangeList( firstAtom ), false, true );
 
 		CHECK_FALSE( REG().get<System::Selection>( system ).atoms.test( firstAtom ) );
 		CHECK( REG().get<System::Selection>( system ).atoms.test( secondAtom ) );
 		CHECK( REG().get<System::Selection>( system ).atoms.count() == 1 );
 
-		ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( system, firstAtom, true, true );
-		ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( system, firstAtom, false, false );
+		ACTION().execute<SetSelected>( system, E_SYSTEM_ITEM::ATOM, IndexRangeList( firstAtom ), true, true );
+		ACTION().execute<SetSelected>( system, E_SYSTEM_ITEM::ATOM, IndexRangeList( firstAtom ), false, false );
 
 		CHECK_FALSE( REG().get<System::Selection>( system ).atoms.test( firstAtom ) );
 		CHECK( REG().get<System::Selection>( system ).atoms.test( secondAtom ) );
@@ -376,7 +376,7 @@ TEST_CASE( "VTX_APP - Selection - SetSelected maps items to atom selections", "[
 		const IndexRange secondResidueAtoms = topology.getResidueAtomRange( 1 );
 		const IndexRange thirdResidueAtoms	= topology.getResidueAtomRange( 2 );
 
-		ACTION().execute<SetSelected<E_SYSTEM_ITEM::RESIDUE>>( system, selectedResidues );
+		ACTION().execute<SetSelected>( system, E_SYSTEM_ITEM::RESIDUE, IndexRangeList( selectedResidues ) );
 
 		const auto & updatedSelection = REG().get<System::Selection>( system );
 		_checkAtomRangeSelection( updatedSelection.atoms, firstResidueAtoms, true );
@@ -388,7 +388,7 @@ TEST_CASE( "VTX_APP - Selection - SetSelected maps items to atom selections", "[
 		CHECK( getSelectionState( { system, E_SYSTEM_ITEM::RESIDUE, 2 } ) == E_SELECTION_STATE::NONE );
 		CHECK( getSelectionState( { system, E_SYSTEM_ITEM::SYSTEM } ) == E_SELECTION_STATE::PARTIAL );
 
-		ACTION().execute<SetSelected<E_SYSTEM_ITEM::RESIDUE>>( system, Index( 0 ), false, true );
+		ACTION().execute<SetSelected>( system, E_SYSTEM_ITEM::RESIDUE, IndexRangeList( Index( 0 ) ), false, true );
 
 		_checkAtomRangeSelection( REG().get<System::Selection>( system ).atoms, firstResidueAtoms, false );
 		_checkAtomRangeSelection( REG().get<System::Selection>( system ).atoms, secondResidueAtoms, true );
@@ -397,7 +397,7 @@ TEST_CASE( "VTX_APP - Selection - SetSelected maps items to atom selections", "[
 	SECTION( "system selection uses the default empty range list as full-system selection" )
 	{
 		const IndexRangeList noRanges;
-		ACTION().execute<SetSelected<E_SYSTEM_ITEM::SYSTEM>>( system, noRanges, true );
+		ACTION().execute<SetSelected>( system, E_SYSTEM_ITEM::SYSTEM, noRanges, true );
 
 		CHECK( REG().get<System::Selection>( system ).atoms.count() == topology.getAtomCount() );
 		CHECK( getSelectionState( { system, E_SYSTEM_ITEM::SYSTEM } ) == E_SELECTION_STATE::FULL );
@@ -440,8 +440,8 @@ TEST_CASE( "VTX_APP - Selection - Clear handles this system / others / all syste
 		REQUIRE( secondSystem != InvalidEntity );
 	}
 
-	ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( firstSystem, Index( 0 ) );
-	ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( secondSystem, Index( 0 ) );
+	ACTION().execute<SetSelected>( firstSystem, E_SYSTEM_ITEM::ATOM, IndexRangeList( Index( 0 ) ) );
+	ACTION().execute<SetSelected>( secondSystem, E_SYSTEM_ITEM::ATOM, IndexRangeList( Index( 0 ) ) );
 
 	CHECK( REG().get<System::Selection>( firstSystem ).atoms.count() == 1 );
 	CHECK( REG().get<System::Selection>( secondSystem ).atoms.count() == 1 );
@@ -451,7 +451,7 @@ TEST_CASE( "VTX_APP - Selection - Clear handles this system / others / all syste
 	CHECK( REG().get<System::Selection>( firstSystem ).atoms.none() );
 	CHECK( REG().get<System::Selection>( secondSystem ).atoms.count() == 1 );
 
-	ACTION().execute<SetSelected<E_SYSTEM_ITEM::ATOM>>( firstSystem, Index( 0 ) );
+	ACTION().execute<SetSelected>( firstSystem, E_SYSTEM_ITEM::ATOM, IndexRangeList( Index( 0 ) ) );
 	ACTION().execute<Clear>( firstSystem, Clear::E_MODE::OTHERS );
 
 	CHECK( REG().get<System::Selection>( firstSystem ).atoms.count() == 1 );

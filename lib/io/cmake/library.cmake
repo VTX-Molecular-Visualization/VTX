@@ -12,6 +12,7 @@ target_sources(vtx_io
 target_link_libraries(vtx_io PUBLIC vtx_util::vtx_util)
 target_link_libraries(vtx_io PUBLIC vtx_core::vtx_core)
 target_link_libraries(vtx_io PUBLIC chemfiles::chemfiles)
+target_link_libraries(vtx_io PUBLIC nlohmann_json::nlohmann_json)
 
 # Tests.
 if(VTX_BUILD_TESTS)

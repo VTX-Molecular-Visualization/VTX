@@ -1,5 +1,7 @@
 #include "ui/qt/dock_widget/console.hpp"
 #include "ui/qt/helper.hpp"
+#include "ui/qt/services.hpp"
+#include "ui/qt/style/style_manager.hpp"
 #include <QApplication>
 #include <QDesktopServices>
 #include <QRegularExpression>
@@ -16,31 +18,30 @@ namespace VTX::UI::QT::DockWidget
 	namespace
 	{
 		// Get color from log level/hint.
-		// TODO: Use palette color.
 		QColor _getLogColor( const VTX::Util::LogInfo & p_logInfo, const QColor & p_defaultColor )
 		{
 			if ( p_logInfo.hint == VTX::Util::LOG_HINT::STD )
 			{
 				if ( p_logInfo.level == ::VTX::Util::LOG_LEVEL::LOG_ERROR )
 				{
-					return Qt::red;
+					return STYLE().getErrorColor();
 				}
 				if ( p_logInfo.level == ::VTX::Util::LOG_LEVEL::LOG_WARNING )
 				{
-					return Qt::yellow;
+					return STYLE().getWarningColor();
 				}
 				if ( p_logInfo.level == ::VTX::Util::LOG_LEVEL::LOG_DEBUG )
 				{
-					return Qt::darkCyan;
+					return STYLE().getDebugColor();
 				}
 			}
 			else if ( p_logInfo.hint == VTX::Util::LOG_HINT::PY_IN )
 			{
-				return Qt::green;
+				return STYLE().getPythonInputColor();
 			}
 			else if ( p_logInfo.hint == VTX::Util::LOG_HINT::PY_OUT )
 			{
-				return Qt::darkGreen;
+				return STYLE().getPythonOutputColor();
 			}
 
 			return p_defaultColor;

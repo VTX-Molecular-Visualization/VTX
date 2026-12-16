@@ -6,8 +6,10 @@
 #include "renderer/graphics_config.hpp"
 #include "renderer/representation.hpp"
 #include <core/struct/mesh.hpp>
+#include <core/struct/property.hpp>
 #include <core/struct/topology.hpp>
 #include <cstdint>
+#include <map>
 #include <span>
 #include <unordered_map>
 #include <util/ecs.hpp>
@@ -47,7 +49,8 @@ namespace VTX::Renderer::Cache
 
 	struct ColorLayout
 	{
-		Color::Layout data;
+		Color::Layout				data;
+		Color::GradientLayoutArray gradients = Color::makeGradientLayouts();
 	};
 
 	struct GraphicsConfig
@@ -90,21 +93,19 @@ namespace VTX::Renderer::Cache
 		VTX_ENUM_ENABLE_BITMASK,
 		NONE			  = 0,
 		DRAW_RANGES		  = 1 << 0,
-		GEOMETRY_CHUNKS	  = 1 << 1,
-		EXTERNAL_PASSES	  = 1 << 2,
-		COMMAND_BUFFER	  = 1 << 3,
-		NEED_UPDATE		  = 1 << 4,
-		GRAPH			  = 1 << 5,
-		REPRESENTATIONS	  = 1 << 6,
-		CAMERA			  = 1 << 7,
-		MODELS			  = 1 << 8,
-		COLOR_LAYOUT	  = 1 << 9,
-		GRAPHICS_CONFIG	  = 1 << 10,
-		VOXELS			  = 1 << 11,
-		ENVIRONMENT		  = 1 << 12,
-		MATERIAL_TEXTURES = 1 << 13,
-		ALL = DRAW_RANGES | GEOMETRY_CHUNKS | EXTERNAL_PASSES | COMMAND_BUFFER | NEED_UPDATE | GRAPH | REPRESENTATIONS
-			  | CAMERA | MODELS | COLOR_LAYOUT | GRAPHICS_CONFIG | VOXELS | ENVIRONMENT | MATERIAL_TEXTURES
+		COMMAND_BUFFER	  = 1 << 1,
+		NEED_UPDATE		  = 1 << 2,
+		GRAPH			  = 1 << 3,
+		REPRESENTATIONS	  = 1 << 4,
+		CAMERA			  = 1 << 5,
+		MODELS			  = 1 << 6,
+		COLOR_LAYOUT	  = 1 << 7,
+		GRAPHICS_CONFIG	  = 1 << 8,
+		VOXELS			  = 1 << 9,
+		ENVIRONMENT		  = 1 << 10,
+		MATERIAL_TEXTURES = 1 << 11,
+		ALL = DRAW_RANGES | COMMAND_BUFFER | NEED_UPDATE | GRAPH | REPRESENTATIONS | CAMERA | MODELS | COLOR_LAYOUT
+			  | GRAPHICS_CONFIG | VOXELS | ENVIRONMENT | MATERIAL_TEXTURES
 	};
 
 	struct System
@@ -131,6 +132,8 @@ namespace VTX::Renderer::Cache
 			const std::unordered_map<Entity, Core::Struct::IndexRangeList> * presetAtoms {};
 			const Util::Math::BitSet *										 visibility {};
 			const Util::Math::BitSet *										 selection {};
+			const std::map<Color::PropertyColor, IndexRangeList> *			 propertyColorAtoms {};
+			const Core::Struct::Property *									 properties {};
 		};
 
 		Data data;

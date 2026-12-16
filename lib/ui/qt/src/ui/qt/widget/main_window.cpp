@@ -1,10 +1,8 @@
 #include "ui/qt/widget/main_window.hpp"
-#include "app/helper/trajectory.hpp"
 #include "app/services.hpp"
 #include "ui/qt/action_registry.hpp"
 #include "ui/qt/actions.hpp"
 #include "ui/qt/dialog/progress.hpp"
-#include "ui/qt/dialog/trajectory_association.hpp"
 #include "ui/qt/dialog/updater.hpp"
 #include "ui/qt/dock_widget/color_layouts.hpp"
 #include "ui/qt/dock_widget/console.hpp"
@@ -32,10 +30,7 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QTimer>
-#include <app/action/io.hpp>
-#include <io/file_format.hpp>
 #include <renderer/renderer.hpp>
-#include <util/action_manager.hpp>
 #include <util/event_hub.hpp>
 
 namespace VTX::UI::QT::Widget
@@ -279,16 +274,7 @@ namespace VTX::UI::QT::Widget
 	{
 		for ( const auto & url : p_event->mimeData()->urls() )
 		{
-			const FilePath path = url.toLocalFile().toStdString();
-			if ( VTX::IO::isTrajectoryFileFormat( path ) && App::Helper::Trajectory::hasSystemAcceptingTrajectory() )
-			{
-				Dialog::TrajectoryAssociation dialog( path );
-				dialog.exec();
-			}
-			else
-			{
-				App::ACTION().execute<App::Action::IO::Open>( path );
-			}
+			Helper::openFile( url.toLocalFile().toStdString() );
 		}
 
 		p_event->acceptProposedAction();

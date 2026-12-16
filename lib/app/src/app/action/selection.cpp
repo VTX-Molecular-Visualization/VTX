@@ -19,7 +19,7 @@
 
 namespace VTX::App::Action::Selection
 {
-	void SetSelectedItem::execute(
+	void SetSelected::execute(
 		const Entity						 p_ent,
 		const Core::Struct::E_SYSTEM_ITEM	 p_item,
 		const Core::Struct::IndexRangeList & p_ranges,
@@ -27,25 +27,26 @@ namespace VTX::App::Action::Selection
 		const bool							 p_append
 	)
 	{
-		switch ( p_item )
+		const Util::ScopedChrono timer( "App::Action::SetSelected" );
+
+		const auto &					   selection = REG().get<App::System::Selection>( p_ent );
+		const Core::Struct::IndexRangeList atoms	 = Helper::System::getAtomRangeList( p_ent, p_item, p_ranges );
+		Util::Math::BitSet				   current	 = selection.atoms;
+
+		if ( p_selected && not p_append )
 		{
-		case Core::Struct::E_SYSTEM_ITEM::SYSTEM:
-			SetSelected<Core::Struct::E_SYSTEM_ITEM::SYSTEM>().execute( p_ent, p_ranges, p_selected, p_append );
-			break;
-		case Core::Struct::E_SYSTEM_ITEM::CATEGORY:
-			SetSelected<Core::Struct::E_SYSTEM_ITEM::CATEGORY>().execute( p_ent, p_ranges, p_selected, p_append );
-			break;
-		case Core::Struct::E_SYSTEM_ITEM::CHAIN:
-			SetSelected<Core::Struct::E_SYSTEM_ITEM::CHAIN>().execute( p_ent, p_ranges, p_selected, p_append );
-			break;
-		case Core::Struct::E_SYSTEM_ITEM::RESIDUE:
-			SetSelected<Core::Struct::E_SYSTEM_ITEM::RESIDUE>().execute( p_ent, p_ranges, p_selected, p_append );
-			break;
-		case Core::Struct::E_SYSTEM_ITEM::ATOM:
-			SetSelected<Core::Struct::E_SYSTEM_ITEM::ATOM>().execute( p_ent, p_ranges, p_selected, p_append );
-			break;
-		default: assert( false && "Unhandled E_SYSTEM_ITEM type in SetSelectedItem action." ); break;
+			current.clear();
 		}
+		if ( p_selected )
+		{
+			current.mergeInPlace( atoms );
+		}
+		else
+		{
+			current.subtractInPlace( atoms );
+		}
+
+		patchSelection( p_ent, std::move( current ) );
 	}
 
 	void SelectAll::execute()
@@ -126,6 +127,9 @@ namespace VTX::App::Action::Selection
 
 		Core::Struct::IndexRangeList toSelect;
 		E_GRANULARITY				 granularity = p_granularity;
+		Entity						 firstEnt	 = InvalidEntity;
+		Core::Struct::E_SYSTEM_ITEM	 item		 = Core::Struct::E_SYSTEM_ITEM::SYSTEM;
+		bool						 select		 = true;
 
 		// Look for atom.
 		auto firstEntOpt  = Helper::Scene::findSystemByAtomUID( first );
@@ -133,7 +137,7 @@ namespace VTX::App::Action::Selection
 
 		if ( firstEntOpt )
 		{
-			Entity		 firstEnt  = *firstEntOpt;
+			firstEnt			   = *firstEntOpt;
 			const auto & topology  = REG().get<Core::Struct::Topology>( firstEnt );
 			const auto & uid	   = REG().get<System::UID>( firstEnt );
 			const auto & selection = REG().get<System::Selection>( firstEnt );
@@ -141,7 +145,7 @@ namespace VTX::App::Action::Selection
 			const Index			 firstAtomIndex = uid.getAtomIndex( first );
 			std::optional<Index> secondAtomIndex;
 
-			bool select = not( selection.atoms.test( firstAtomIndex ) && p_append );
+			select = not( selection.atoms.test( firstAtomIndex ) && p_append );
 			if ( secondEntOpt )
 			{
 				assert( *secondEntOpt == firstEnt );
@@ -153,19 +157,17 @@ namespace VTX::App::Action::Selection
 			{
 			case E_GRANULARITY::ATOM:
 			{
+				item = Core::Struct::E_SYSTEM_ITEM::ATOM;
 				toSelect.addRange( firstAtomIndex );
 				if ( secondAtomIndex )
 				{
 					toSelect.addRange( *secondAtomIndex );
 				}
-
-				ACTION().execute<SetSelected<Core::Struct::E_SYSTEM_ITEM::ATOM>>(
-					firstEnt, toSelect, select, p_append
-				);
 				break;
 			}
 			case E_GRANULARITY::RESIDUE:
 			{
+				item				 = Core::Struct::E_SYSTEM_ITEM::RESIDUE;
 				const Index resIndex = topology.getAtomResidueIndex( firstAtomIndex );
 				toSelect.addRange( resIndex );
 				if ( secondAtomIndex )
@@ -173,14 +175,11 @@ namespace VTX::App::Action::Selection
 					const Index resIndexSecond = topology.getAtomResidueIndex( *secondAtomIndex );
 					toSelect.addRange( resIndexSecond );
 				}
-
-				ACTION().execute<SetSelected<Core::Struct::E_SYSTEM_ITEM::RESIDUE>>(
-					firstEnt, toSelect, select, p_append
-				);
 				break;
 			}
 			case E_GRANULARITY::CHAIN:
 			{
+				item				   = Core::Struct::E_SYSTEM_ITEM::CHAIN;
 				const Index resIndex   = topology.getAtomResidueIndex( firstAtomIndex );
 				const Index chainIndex = topology.getResidueChainIndex( resIndex );
 				toSelect.addRange( chainIndex );
@@ -190,21 +189,11 @@ namespace VTX::App::Action::Selection
 					const Index chainIndexSecond = topology.getResidueChainIndex( resIndexSecond );
 					toSelect.addRange( chainIndexSecond );
 				}
-
-				ACTION().execute<SetSelected<Core::Struct::E_SYSTEM_ITEM::CHAIN>>(
-					firstEnt, toSelect, select, p_append
-				);
 				break;
 			}
-			case E_GRANULARITY::SYSTEM:
-			{
-				ACTION().execute<SetSelected<Core::Struct::E_SYSTEM_ITEM::SYSTEM>>(
-					firstEnt, toSelect, select, p_append
-				);
-				return;
-			}
+			case E_GRANULARITY::SYSTEM: item = Core::Struct::E_SYSTEM_ITEM::SYSTEM; break;
 
-			default: assert( false ); break;
+			default: assert( false ); return;
 			}
 		}
 		else
@@ -221,45 +210,33 @@ namespace VTX::App::Action::Selection
 				granularity = E_GRANULARITY::RESIDUE;
 			}
 
-			Entity firstEnt = *firstEntOpt;
+			firstEnt = *firstEntOpt;
 
 			const auto & system		  = REG().get<Core::Struct::Topology>( firstEnt );
 			const auto & uid		  = REG().get<System::UID>( firstEnt );
 			const Index	 residueIndex = uid.getResidueIndex( first );
 
-			bool select
-				= Helper::System::getSelectionState( { firstEnt, Core::Struct::E_SYSTEM_ITEM::RESIDUE, residueIndex } )
-					  != App::System::E_SELECTION_STATE::FULL
-				  || not p_append;
+			const App::System::E_SELECTION_STATE residueState
+				= Helper::System::getSelectionState( { firstEnt, Core::Struct::E_SYSTEM_ITEM::RESIDUE, residueIndex } );
+			select = residueState != App::System::E_SELECTION_STATE::FULL || not p_append;
 
 			switch ( granularity )
 			{
 			case E_GRANULARITY::RESIDUE:
-			{
+				item = Core::Struct::E_SYSTEM_ITEM::RESIDUE;
 				toSelect.addRange( residueIndex );
-				ACTION().execute<SetSelected<Core::Struct::E_SYSTEM_ITEM::RESIDUE>>(
-					firstEnt, toSelect, select, p_append
-				);
 				break;
-			}
 			case E_GRANULARITY::CHAIN:
-			{
-				const Index chainIndex = system.getResidueChainIndex( residueIndex );
-				toSelect.addRange( chainIndex );
-				ACTION().execute<SetSelected<Core::Struct::E_SYSTEM_ITEM::CHAIN>>(
-					firstEnt, toSelect, select, p_append
-				);
+				item = Core::Struct::E_SYSTEM_ITEM::CHAIN;
+				toSelect.addRange( system.getResidueChainIndex( residueIndex ) );
 				break;
-			}
-			case E_GRANULARITY::SYSTEM:
-				ACTION().execute<SetSelected<Core::Struct::E_SYSTEM_ITEM::SYSTEM>>(
-					firstEnt, toSelect, select, p_append
-				);
-				return;
+			case E_GRANULARITY::SYSTEM: item = Core::Struct::E_SYSTEM_ITEM::SYSTEM; break;
 
-			default: assert( false ); break;
+			default: assert( false ); return;
 			}
 		}
+
+		ACTION().execute<SetSelected>( firstEnt, item, toSelect, select, p_append );
 	}
 
 	namespace
@@ -480,7 +457,7 @@ namespace VTX::App::Action::Selection
 			}
 			for ( const SystemData & v : systems )
 			{
-				ACTION().execute<SetSelected<Core::Struct::E_SYSTEM_ITEM::ATOM>>( v.entity, v.toSelect, true, true );
+				ACTION().execute<SetSelected>( v.entity, Core::Struct::E_SYSTEM_ITEM::ATOM, v.toSelect, true, true );
 			}
 		}
 
@@ -547,7 +524,7 @@ namespace VTX::App::Action::Selection
 			}
 			for ( const SystemData & v : systems )
 			{
-				ACTION().execute<SetSelected<Core::Struct::E_SYSTEM_ITEM::ATOM>>( v.entity, v.toSelect, true, true );
+				ACTION().execute<SetSelected>( v.entity, Core::Struct::E_SYSTEM_ITEM::ATOM, v.toSelect, true, true );
 			}
 		}
 	} // namespace
@@ -616,7 +593,7 @@ namespace VTX::App::Action::Selection
 					}
 				}
 			}
-			ACTION().execute<SetSelected<Core::Struct::E_SYSTEM_ITEM::ATOM>>( system, toSelect, true, true );
+			ACTION().execute<SetSelected>( system, Core::Struct::E_SYSTEM_ITEM::ATOM, toSelect, true, true );
 		}
 	}
 

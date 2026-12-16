@@ -176,7 +176,7 @@ namespace VTX::IO::Writer
 		{
 			Atom w_atom = p_system.newAtom( AtomId { p_indexManager.newAtomIdx( static_cast<uint>( p_atomIdx ) ) } );
 			p_residue.add( w_atom );
-			w_atom.setName( p_topology.atomNames[ p_atomIdx ] );
+			w_atom.setName( p_topology.getAtomName( static_cast<Index>( p_atomIdx ) ) );
 			const auto & constSymbol
 				= VTX::Core::ChemDB::Atom ::SYMBOL_STR[ static_cast<int>( p_topology.atomSymbols[ p_atomIdx ] ) ];
 			w_atom.setSymbol( std::string( constSymbol.begin(), constSymbol.end() ) );
@@ -198,7 +198,7 @@ namespace VTX::IO::Writer
 				p_topology.residueSymbols[ p_residueIdx ] ) ];
 			const std::string residueSymbol
 				= p_topology.residueSymbols[ p_residueIdx ] == VTX::Core::ChemDB::Residue::SYMBOL::UNKNOWN
-					  ? p_topology.residueNames[ p_residueIdx ]
+					  ? p_topology.getResidueName( static_cast<Index>( p_residueIdx ) )
 					  : std::string( constSymbol.begin(), constSymbol.end() );
 			w_residue.setSymbol( residueSymbol );
 			w_residue.set( Property { .key	 = "secondary_structure",
