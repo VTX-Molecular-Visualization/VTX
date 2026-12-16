@@ -8,9 +8,9 @@ namespace VTX::Renderer::Builder::State
 		template<typename Resources>
 		void _assignIndexes( Resources & p_resources, uint32_t & p_modelIndex )
 		{
-			for ( auto entry : p_resources.entries() )
+			for ( const auto entry : p_resources.entries() )
 			{
-				entry.resource.modelIndex = p_modelIndex++;
+				p_resources.get( entry.handle ).modelIndex = p_modelIndex++;
 			}
 		}
 

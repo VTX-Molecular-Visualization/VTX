@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <functional>
@@ -94,7 +95,6 @@ namespace VTX::Renderer::Desc
 		POINTS,
 		LINES,
 		TRIANGLES,
-		PATCHES,
 		TRIANGLE_STRIP,
 	};
 
@@ -135,13 +135,12 @@ namespace VTX::Renderer::Desc
 	{
 		VTX_ENUM_ENABLE_BITMASK,
 		NONE	   = 0u,
-		VERTEX	   = 1u << 0,
-		INDEX	   = 1u << 1,
-		INDIRECT   = 1u << 2,
-		UNIFORM	   = 1u << 3,
-		STORAGE	   = 1u << 4,
-		CUDA_READ  = 1u << 5,
-		CUDA_WRITE = 1u << 6,
+		INDEX	   = 1u << 0,
+		INDIRECT   = 1u << 1,
+		UNIFORM	   = 1u << 2,
+		STORAGE	   = 1u << 3,
+		CUDA_READ  = 1u << 4,
+		CUDA_WRITE = 1u << 5,
 	};
 
 	/**
@@ -255,12 +254,6 @@ namespace VTX::Renderer::Desc
 	using Binding = uint32_t;
 
 	/**
-	 * @brief Files.
-	 */
-	using Files		 = std::vector<FilePath>;
-	using DirOrFiles = std::variant<FilePath, Files>;
-
-	/**
 	 * @brief 2D size absolute.
 	 */
 	struct Size2DAbsolute
@@ -283,6 +276,25 @@ namespace VTX::Renderer::Desc
 	 * monostate == auto
 	 */
 	using Size2D = std::variant<std::monostate, Size2DAbsolute, Size2DRelative>;
+
+	/**
+	 * @brief Resolve a 2D size against the output size.
+	 */
+	inline Size2DAbsolute resolveSize( const Size2D & p_size, const uint32_t p_width, const uint32_t p_height )
+	{
+		if ( const auto * const size = std::get_if<Size2DAbsolute>( &p_size ) )
+		{
+			return *size;
+		}
+
+		if ( const auto * const size = std::get_if<Size2DRelative>( &p_size ) )
+		{
+			return { std::max( 1u, static_cast<uint32_t>( static_cast<float>( p_width ) * size->width ) ),
+					 std::max( 1u, static_cast<uint32_t>( static_cast<float>( p_height ) * size->height ) ) };
+		}
+
+		return { p_width, p_height };
+	}
 
 	/**
 	 * @brief Texture descriptor.
@@ -337,7 +349,6 @@ namespace VTX::Renderer::Desc
 		E_BUFFER_MUTABILITY		  mutability = E_BUFFER_MUTABILITY::MUTABLE;
 		E_BUFFER_ACCESS			  access	 = E_BUFFER_ACCESS::NONE;
 		E_UPDATE_FREQUENCY		  frequency	 = E_UPDATE_FREQUENCY::STATIC;
-		std::optional<Binding>	  binding	 = std::nullopt; // TODO: remove and use backend reflection?
 		std::vector<UniformValue> values;
 		std::optional<Key>		  parameter	 = std::nullopt;
 	};
@@ -354,27 +365,10 @@ namespace VTX::Renderer::Desc
 	};
 
 	/**
-	 * @brief Vertex attribute descriptor.
-	 */
-	struct VertexAttribute
-	{
-		Key				   name;
-		E_TYPE			   type;
-		std::optional<Key> parameter = std::nullopt;
-	};
-
-	/**
-	 * @brief Vertex layout descriptor.
-	 */
-	struct VertexLayout
-	{ std::vector<VertexAttribute> attributes; };
-
-	/**
 	 * @brief Geometry descriptor.
 	 */
 	struct Geometry
 	{
-		Key				   vertexLayout;
 		std::optional<Key> indiceBuffer;
 		std::optional<Key> indirectBuffer;
 		uint32_t		   verticesPerIndex = 0;
@@ -454,13 +448,7 @@ namespace VTX::Renderer::Desc
 			uint32_t count = 0;
 		};
 
-		struct Indirect
-		{
-		};
-
-		// Could be a direct range, or an indirect draw buffer whose draw count lives on the GPU.
-		using RangesVariant	 = std::variant<Range, Indirect>;
-		RangesVariant ranges = Range { 0, 0 };
+		Range range;
 	};
 
 	/**
@@ -495,7 +483,7 @@ namespace VTX::Renderer::Desc
 	struct Program
 	{
 		Key								name;
-		DirOrFiles						shaders;
+		FilePath						shader;
 		std::vector<UniformValue>		uniforms;
 		std::optional<DrawCall>			drawCall;
 		std::optional<Dispatch>			dispatch;
@@ -523,11 +511,10 @@ namespace VTX::Renderer::Desc
 
 	struct Resources
 	{
-		ResourceMap<Texture>	  textures;
-		ResourceMap<Sampler>	  samplers;
-		ResourceMap<VertexLayout> vertexStreams;
-		ResourceMap<Buffer>		  buffers;
-		ResourceMap<Geometry>	  geometries;
+		ResourceMap<Texture>  textures;
+		ResourceMap<Sampler>  samplers;
+		ResourceMap<Buffer>	  buffers;
+		ResourceMap<Geometry> geometries;
 	};
 
 	/**

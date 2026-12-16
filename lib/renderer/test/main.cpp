@@ -31,7 +31,7 @@ namespace
 		g.pass( "A" )
 			.out( "A_out" )
 			.program( "ProgA" )
-			.shaders( { FilePath( "a.vert" ), FilePath( "a.frag" ) } )
+			.shader( "a.slang" )
 			.endProgram()
 			.endPass();
 
@@ -39,7 +39,7 @@ namespace
 			.in( "A_out" )
 			.out( "B_out" )
 			.program( "ProgB" )
-			.shaders( { FilePath( "b.vert" ), FilePath( "b.frag" ) } )
+			.shader( "b.slang" )
 			.endProgram()
 			.endPass();
 
@@ -47,7 +47,7 @@ namespace
 			.in( "B_out" )
 			.out( "C_out" )
 			.program( "ProgC" )
-			.shaders( { FilePath( "c.vert" ), FilePath( "c.frag" ) } )
+			.shader( "c.slang" )
 			.endProgram()
 			.endPass();
 
@@ -81,7 +81,7 @@ TEST_CASE( "RenderGraph: missing input causes build() to throw", "[renderer][gra
 		.in( "A_out" ) // Missing.
 		.out( "B_out" )
 		.program( "ProgB" )
-		.shaders( { FilePath( "b.vert" ), FilePath( "b.frag" ) } )
+		.shader( "b.slang" )
 		.endProgram()
 		.endPass();
 
@@ -106,7 +106,7 @@ TEST_CASE( "RenderGraph: external texture with data is accepted", "[renderer][gr
 		.in( "Noise" )
 		.out( "SSAO" )
 		.program( "ProgSSAO" )
-		.shaders( { FilePath( "ssao.vert" ), FilePath( "ssao.frag" ) } )
+		.shader( "ssao.slang" )
 		.endProgram()
 		.endPass();
 
@@ -128,7 +128,7 @@ TEST_CASE( "RenderGraph: add() merges builders and build() still works", "[rende
 	g1.pass( "A" )
 		.out( "A_out" )
 		.program( "ProgA" )
-		.shaders( { FilePath( "a.vert" ), FilePath( "a.frag" ) } )
+		.shader( "a.slang" )
 		.endProgram()
 		.endPass();
 
@@ -140,7 +140,7 @@ TEST_CASE( "RenderGraph: add() merges builders and build() still works", "[rende
 		.in( "A_out" )
 		.out( "B_out" )
 		.program( "ProgB" )
-		.shaders( { FilePath( "b.vert" ), FilePath( "b.frag" ) } )
+		.shader( "b.slang" )
 		.endProgram()
 		.endPass();
 
@@ -167,7 +167,7 @@ TEST_CASE( "RenderGraph: default pipeline builds with all features enabled", "[r
 	cfg.enableChromaticAberration = true;
 	cfg.enablePixelize			  = true;
 	cfg.enableCRT				  = true;
-	cfg.shadingMode				  = E_SHADING::PBR;
+	cfg.shadingMode				  = Config::E_SHADING::PBR;
 
 	RenderGraph graph;
 	graph.set( Builder::DefaultRenderGraph::build( cfg, Layouts {}, Geometries {} ) );
@@ -249,7 +249,7 @@ TEST_CASE( "GraphBuilder: compute dispatch pass builds", "[renderer][graph]" )
 
 	g.computePass( "Compute" )
 		.program( "ComputeProg" )
-		.shaders( { FilePath( "compute.comp" ) } )
+		.shader( "compute.slang" )
 		.dispatch( 4, 2, 1, E_MEMORY_BARRIER::SHADER_STORAGE | E_MEMORY_BARRIER::COMMAND )
 		.endProgram()
 		.endPass();
@@ -278,7 +278,7 @@ TEST_CASE( "GraphBuilder: compute dispatch indirect creates its buffer", "[rende
 
 	g.computePass( "Compute" )
 		.program( "ComputeProg" )
-		.shaders( { FilePath( "compute.comp" ) } )
+		.shader( "compute.slang" )
 		.dispatchIndirect( "DispatchIndirect", 16, E_MEMORY_BARRIER::COMMAND )
 		.endProgram()
 		.endPass();
@@ -308,14 +308,14 @@ TEST_CASE( "GraphBuilder: rejects pipeline commands in the wrong pass type", "[r
 		GraphBuilder g;
 		g.computePass( "Compute" )
 			.program( "DrawProg" )
-			.shaders( { FilePath( "draw.vert" ), FilePath( "draw.frag" ) } )
+			.shader( "draw.slang" )
 			.draw( "Geometry", E_PRIMITIVE::POINTS, DrawCall::Range { 0, 1 } );
 	};
 
 	auto dispatchInGraphics = []()
 	{
 		GraphBuilder g;
-		g.pass( "Graphics" ).program( "DispatchProg" ).shaders( { FilePath( "compute.comp" ) } ).dispatch( 1, 1, 1 );
+		g.pass( "Graphics" ).program( "DispatchProg" ).shader( "compute.slang" ).dispatch( 1, 1, 1 );
 	};
 
 	REQUIRE_THROWS_AS( drawInCompute(), GraphicException );
@@ -328,9 +328,9 @@ TEST_CASE( "RenderGraph: dispatch indirect buffer must exist", "[renderer][graph
 	g.computePass( "Compute" ).endPass();
 
 	g.passes[ 0 ]->programs.push_back( Program {} );
-	Program & program = g.passes[ 0 ]->programs.back();
-	program.name	  = "ComputeProg";
-	program.shaders.emplace<FilePath>( "compute.comp" );
+	Program & program		 = g.passes[ 0 ]->programs.back();
+	program.name			 = "ComputeProg";
+	program.shader			 = "compute.slang";
 	program.dispatchIndirect = DispatchIndirect { .indirectBuffer = "MissingDispatchIndirect", .offset = 0 };
 
 	RenderGraph graph;

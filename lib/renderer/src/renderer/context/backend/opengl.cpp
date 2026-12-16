@@ -3,14 +3,11 @@
 #include "renderer/context/backend/gl/debug.hpp"
 #include "renderer/context/context_info.hpp"
 #include "renderer/context/executor/opengl.hpp"
-#include "renderer/context/parameter_binding.hpp"
-#include <array>
 #include <numeric>
 #include <string>
 #include <util/constants.hpp>
 #include <util/enum.hpp>
 #include <util/exceptions.hpp>
-#include <util/math.hpp>
 #include <utility>
 
 namespace
@@ -96,23 +93,6 @@ namespace
 		}
 	}
 
-	constexpr GLenum _toGLShaderTarget( const Desc::E_BUFFER_USAGE p_usage ) noexcept
-	{
-		using namespace Desc;
-
-		if ( Util::Enum::hasAnyBit( p_usage, E_BUFFER_USAGE::UNIFORM ) )
-		{
-			return GL_UNIFORM_BUFFER;
-		}
-		if ( Util::Enum::hasAnyBit( p_usage, E_BUFFER_USAGE::STORAGE ) )
-		{
-			return GL_SHADER_STORAGE_BUFFER;
-		}
-
-		assert( false );
-		return GL_INVALID_INDEX;
-	}
-
 	constexpr GLbitfield _toGLStorageFlags(
 		const Desc::E_BUFFER_ACCESS	   p_access,
 		const Desc::E_UPDATE_FREQUENCY p_freq
@@ -160,54 +140,6 @@ namespace
 		}
 	}
 
-	/**
-	 * @brief GL attribute description.
-	 */
-	struct GLAttrib
-	{
-		GLenum	 baseType	  = 0;
-		uint8_t	 components	  = 0;
-		bool	 normalized	  = false;
-		uint32_t bytesPerComp = 0;
-		uint8_t	 columns	  = 1;
-	};
-
-	constexpr GLAttrib toGLAttrib( Desc::E_TYPE p_type ) noexcept
-	{
-		using namespace Desc;
-
-		switch ( p_type )
-		{
-		case E_TYPE::FLOAT: return { GL_FLOAT, 1, false, 4, 1 };
-		case E_TYPE::INT: return { GL_INT, 1, false, 4, 1 };
-		case E_TYPE::UINT: return { GL_UNSIGNED_INT, 1, false, 4, 1 };
-		case E_TYPE::BYTE: return { GL_BYTE, 1, false, 1, 1 };
-		case E_TYPE::UBYTE: return { GL_UNSIGNED_BYTE, 1, false, 1, 1 };
-		case E_TYPE::SHORT: return { GL_SHORT, 1, false, 2, 1 };
-		case E_TYPE::USHORT: return { GL_UNSIGNED_SHORT, 1, false, 2, 1 };
-		case E_TYPE::BOOL: return { GL_UNSIGNED_BYTE, 1, false, 1, 1 };
-		case E_TYPE::VEC2F: return { GL_FLOAT, 2, false, 4, 1 };
-		case E_TYPE::VEC3F: return { GL_FLOAT, 3, false, 4, 1 };
-		case E_TYPE::VEC4F: return { GL_FLOAT, 4, false, 4, 1 };
-		case E_TYPE::VEC2I: return { GL_INT, 2, false, 4, 1 };
-		case E_TYPE::VEC2U: return { GL_UNSIGNED_INT, 2, false, 4, 1 };
-		case E_TYPE::VEC4U: return { GL_UNSIGNED_INT, 4, false, 4, 1 };
-		case E_TYPE::MAT3F: return { GL_FLOAT, 3, false, 4, 3 };
-		case E_TYPE::MAT4F: return { GL_FLOAT, 4, false, 4, 4 };
-		default: assert( false ); return {};
-		}
-	}
-
-	uint32_t _toSettingFlags( const std::vector<Desc::E_SETTING> & p_settings )
-	{
-		uint32_t mask = 0;
-		for ( const Desc::E_SETTING setting : p_settings )
-		{
-			mask |= toUnderlying( setting );
-		}
-		return mask;
-	}
-
 	GLADapiproc loadExternalProc( void * const p_userPtr, const char * const p_name ) noexcept
 	{
 		try
@@ -225,8 +157,7 @@ namespace
 
 namespace VTX::Renderer::Context::Backend
 {
-	OpenGL::OpenGL( const size_t p_width, const size_t p_height, FilePath p_shaderDir ) :
-		_shaderPath( std::move( p_shaderDir ) )
+	OpenGL::OpenGL( const size_t p_width, const size_t p_height )
 	{
 		VTX_INFO( "Initializing OpenGL {}.{} context", Context::OPENGL_MAJOR_VERSION, Context::OPENGL_MINOR_VERSION );
 
@@ -240,13 +171,8 @@ namespace VTX::Renderer::Context::Backend
 		_height = static_cast<uint32_t>( p_height );
 	}
 
-	OpenGL::OpenGL(
-		const size_t						 p_width,
-		const size_t						 p_height,
-		const Context::HeadlessContextInfo & p_contextInfo,
-		FilePath							 p_shaderDir
-
-	) : OpenGL( p_width, p_height, std::move( p_shaderDir ) )
+	OpenGL::OpenGL( const size_t p_width, const size_t p_height, const Context::HeadlessContextInfo & p_contextInfo ) :
+		OpenGL( p_width, p_height )
 	{
 		// Create EGL/WGL context.
 		_glContext.emplace();
@@ -262,12 +188,8 @@ namespace VTX::Renderer::Context::Backend
 		_initOpenGL();
 	}
 
-	OpenGL::OpenGL(
-		const size_t				   p_width,
-		const size_t				   p_height,
-		const Context::OpenGLSurface & p_surface,
-		FilePath					   p_shaderDir
-	) : OpenGL( p_width, p_height, std::move( p_shaderDir ) )
+	OpenGL::OpenGL( const size_t p_width, const size_t p_height, const Context::OpenGLSurface & p_surface ) :
+		OpenGL( p_width, p_height )
 	{
 		_externalContext	  = p_surface;
 		_defaultFramebufferId = p_surface.defaultFramebuffer;
@@ -341,8 +263,6 @@ namespace VTX::Renderer::Context::Backend
 		_cudaInterop.refreshAvailability( cudaInteropProbeBuffer );
 		glDeleteBuffers( 1, &cudaInteropProbeBuffer );
 
-		glViewport( 0, 0, static_cast<GLsizei>( _width ), static_cast<GLsizei>( _height ) );
-		glPatchParameteri( GL_PATCH_VERTICES, 4 );
 		glEnable( GL_TEXTURE_CUBE_MAP_SEAMLESS );
 
 		// TODO: set from graph.
@@ -359,6 +279,8 @@ namespace VTX::Renderer::Context::Backend
 		glEnable( GL_DEBUG_OUTPUT_SYNCHRONOUS );
 		glDebugMessageCallback( GL::Debug::_debugMessageCallback, nullptr );
 #endif
+
+		_vertexArray.emplace();
 	}
 
 	OpenGL::~OpenGL() = default;
@@ -380,305 +302,28 @@ namespace VTX::Renderer::Context::Backend
 		VTX_ERROR( "Failed to swap OpenGL buffers" );
 	}
 
-	// Create resources, configure, and push commands.
-	// No OpenGL objects in this function, only Handles.
-	void OpenGL::build(
-		const Desc::RenderQueue & p_renderQueue,
-		const Desc::Resources &	  p_resources,
-		CommandBuffer &			  p_commands
-	)
+	void OpenGL::beginBuild()
 	{
-		using namespace Desc;
-
 		_cudaInterop.clear();
 
-		// Mark all resources as invalid.
-		_resourceTables.invalidate();
+		_resourceTables.clear();
 		_framebuffers.invalidate();
 		_textures.invalidate();
 		_samplers.invalidate();
 		_programs.invalidate();
 		_buffers.invalidate();
-		_vertexArrays.invalidate();
+	}
 
-		// Create all resources.
-		_getOrCreateQuad();
-		_getOrCreateVertexLayout( Desc::Key { EMPTY_VERTEX_ARRAY }, Desc::VertexLayout {} );
-
-		for ( const auto & [ key, texture ] : p_resources.textures )
-		{
-			_getOrCreateTexture( key, texture );
-		}
-		for ( const auto & [ key, sampler ] : p_resources.samplers )
-		{
-			_getOrCreateSampler( key, sampler );
-		}
-		for ( const auto & [ key, vertexStream ] : p_resources.vertexStreams )
-		{
-			_getOrCreateVertexLayout( key, vertexStream );
-		}
-		for ( const auto & [ key, buffer ] : p_resources.buffers )
-		{
-			_getOrCreateBuffer( key, buffer );
-		}
-
-		// Global resource table.
-		_globalShaderBuffers = _buildGlobalShaderBuffers( p_resources );
-
-		// Foreach pass.
-		for ( const Pass * const passPtr : p_renderQueue )
-		{
-			// CONFIGURATION.
-			const Pass & pass		= *passPtr;
-			const bool	 isLastPass = ( passPtr == p_renderQueue.back() );
-			const PassID passID		= p_commands.beginPass( pass );
-
-			// Create programs.
-			for ( const Program & program : pass.programs )
-			{
-				_getOrCreateProgram( program );
-			}
-
-			if ( pass.type == E_PASS_TYPE::GRAPHICS )
-			{
-				// Resource table, clear each build.
-				const Handle	hResourceTable = _getOrCreateResourceTable( pass, p_resources );
-				ResourceTable & resourceTable  = _resourceTables.get( hResourceTable );
-				resourceTable				   = _buildResourceTableForPass( pass, p_resources );
-
-				// FBO.
-				const Handle hFramebuffer = _getOrCreateFramebuffer( pass, p_resources, isLastPass );
-				_attachTexturesToFramebuffer( pass, p_resources.textures );
-
-				uint32_t passWidth	= _width;
-				uint32_t passHeight = _height;
-				for ( const ResourceBinding & output : pass.outputs )
-				{
-					if ( output.type == E_RESOURCE_TYPE::TEXTURE )
-					{
-						const GL::Texture & texture = _textures.get( output.primary );
-						passWidth					= static_cast<uint32_t>( texture.getWidth() );
-						passHeight					= static_cast<uint32_t>( texture.getHeight() );
-						break;
-					}
-				}
-
-				// Push BEGIN_PASS.
-				const uint32_t flags			 = _toSettingFlags( pass.settings );
-				const Handle   targetFramebuffer = isLastPass ? _target : hFramebuffer;
-				const uint32_t targetWidth		 = isLastPass ? _width : passWidth;
-				const uint32_t targetHeight		 = isLastPass ? _height : passHeight;
-
-				const PayloadBeginPass pBeginPass { targetFramebuffer, flags, targetWidth, targetHeight };
-				p_commands.push<E_COMMAND::BEGIN_PASS>( pBeginPass );
-
-				// Push BIND_RESOURCES.
-				const PayloadBindResources pBindResources { hResourceTable };
-				p_commands.push<E_COMMAND::BIND_RESOURCES>( pBindResources );
-
-				bool rebindPassResources = false;
-
-				// Foreach program.
-				for ( const Program & program : pass.programs )
-				{
-					const bool hasDrawCall = program.drawCall.has_value();
-
-					const bool isSlang = Shader::SlangCompiler::isSlang( program.shaders );
-					if ( isSlang )
-					{
-						_pushProgramResources( pass, program, p_resources, p_commands );
-						rebindPassResources = true;
-					}
-					else if ( rebindPassResources )
-					{
-						p_commands.push<E_COMMAND::BIND_RESOURCES>( pBindResources );
-						rebindPassResources = false;
-					}
-
-					// Push DRAW.
-					const Handle hProgram = _programs.handle( program.name );
-					if ( hasDrawCall )
-					{
-						const DrawCall & drawCall = program.drawCall.value();
-						const auto		 it		  = p_resources.geometries.find( drawCall.geometry );
-						assert( it != p_resources.geometries.end() );
-						const Geometry & geometry = it->second;
-						const bool		 indexed  = geometry.indiceBuffer.has_value() && geometry.verticesPerIndex == 0;
-						const bool		 indirect = geometry.indirectBuffer.has_value();
-
-						const Handle hVao = isSlang ? _vertexArrays.handle( Desc::Key { EMPTY_VERTEX_ARRAY } )
-													: _getOrCreateGeometryVertexArray( geometry, p_resources );
-
-						if ( not indirect )
-						{
-							const DrawCall::Range * rangePtr = std::get_if<DrawCall::Range>( &drawCall.ranges );
-							assert( rangePtr );
-
-							if ( indexed )
-							{
-								PayloadDrawIndexed pDraw { { .program = hProgram, .pipeline = hVao } };
-								pDraw.primitive	  = toUnderlying( drawCall.primitive );
-								pDraw.indexBuffer = _buffers.handle( geometry.indiceBuffer.value() );
-								pDraw.first		  = rangePtr->first;
-								pDraw.count		  = rangePtr->count;
-								p_commands.push<E_COMMAND::DRAW_INDEXED>( pDraw );
-							}
-							else
-							{
-								PayloadDraw pDraw { { .program = hProgram, .pipeline = hVao } };
-								pDraw.primitive = toUnderlying( drawCall.primitive );
-								pDraw.first		= rangePtr->first;
-								pDraw.count		= rangePtr->count;
-								p_commands.push<E_COMMAND::DRAW>( pDraw );
-							}
-						}
-						else
-						{
-							assert( std::holds_alternative<DrawCall::Indirect>( drawCall.ranges ) );
-
-							const Key &	   indirectBuffer  = geometry.indirectBuffer.value();
-							const Buffer & indirectDesc	   = p_resources.buffers.at( indirectBuffer );
-							const Handle   hIndirectBuffer = _buffers.handle( indirectBuffer );
-							const bool	   readable		   = indirectDesc.binding.has_value() && not isSlang;
-
-							if ( indexed )
-							{
-								const Handle hIndiceBuffer = _buffers.handle( geometry.indiceBuffer.value() );
-								if ( readable )
-								{
-									PayloadDrawIndexedIndirectReadable pDraw {};
-									pDraw.program			   = hProgram;
-									pDraw.pipeline			   = hVao;
-									pDraw.primitive			   = toUnderlying( drawCall.primitive );
-									pDraw.indirectBuffer	   = hIndirectBuffer;
-									pDraw.indiceBuffer		   = hIndiceBuffer;
-									pDraw.shaderStorageBinding = *indirectDesc.binding;
-									pDraw.countOffset		   = DRAW_INDIRECT_COUNT_OFFSET;
-									pDraw.commandOffset		   = DRAW_INDIRECT_COMMANDS_OFFSET;
-									pDraw.commandStride		   = DRAW_INDEXED_INDIRECT_RECORD_SIZE;
-									p_commands.push<E_COMMAND::DRAW_INDEXED_INDIRECT_READABLE>( pDraw );
-								}
-								else
-								{
-									PayloadDrawIndexedIndirect pDraw { { .program = hProgram, .pipeline = hVao } };
-									pDraw.primitive		 = toUnderlying( drawCall.primitive );
-									pDraw.indirectBuffer = hIndirectBuffer;
-									pDraw.indiceBuffer	 = hIndiceBuffer;
-									pDraw.countOffset	 = DRAW_INDIRECT_COUNT_OFFSET;
-									pDraw.commandOffset	 = DRAW_INDIRECT_COMMANDS_OFFSET;
-									pDraw.commandStride	 = DRAW_INDEXED_INDIRECT_RECORD_SIZE;
-									p_commands.push<E_COMMAND::DRAW_INDEXED_INDIRECT>( pDraw );
-								}
-							}
-							else
-							{
-								if ( readable )
-								{
-									PayloadDrawIndirectReadable pDraw {};
-									pDraw.program			   = hProgram;
-									pDraw.pipeline			   = hVao;
-									pDraw.primitive			   = toUnderlying( drawCall.primitive );
-									pDraw.indirectBuffer	   = hIndirectBuffer;
-									pDraw.shaderStorageBinding = *indirectDesc.binding;
-									pDraw.countOffset		   = DRAW_INDIRECT_COUNT_OFFSET;
-									pDraw.commandOffset		   = DRAW_INDIRECT_COMMANDS_OFFSET;
-									pDraw.commandStride		   = DRAW_INDIRECT_RECORD_SIZE;
-									p_commands.push<E_COMMAND::DRAW_INDIRECT_READABLE>( pDraw );
-								}
-								else
-								{
-									PayloadDrawIndirect pDraw { { .program = hProgram, .pipeline = hVao } };
-									pDraw.primitive		 = toUnderlying( drawCall.primitive );
-									pDraw.indirectBuffer = hIndirectBuffer;
-									pDraw.countOffset	 = DRAW_INDIRECT_COUNT_OFFSET;
-									pDraw.commandOffset	 = DRAW_INDIRECT_COMMANDS_OFFSET;
-									pDraw.commandStride	 = DRAW_INDIRECT_RECORD_SIZE;
-									p_commands.push<E_COMMAND::DRAW_INDIRECT>( pDraw );
-								}
-							}
-						}
-					}
-					else
-					{
-						// Fullscreen quad draw.
-						PayloadDraw pDraw { { .program	= hProgram,
-											  .pipeline = _vertexArrays.handle( Desc::Key { QUAD } ) } };
-						pDraw.primitive = static_cast<uint32_t>( toUnderlying( E_PRIMITIVE::TRIANGLE_STRIP ) );
-						pDraw.first		= 0;
-						pDraw.count		= 4;
-						p_commands.push<E_COMMAND::DRAW>( pDraw );
-					}
-				}
-
-				// Push END_PASS.
-				const PayloadEndPass pEndPass { hFramebuffer, flags };
-				p_commands.push<E_COMMAND::END_PASS>( pEndPass );
-
-				if ( isLastPass )
-				{
-					p_commands.push<E_COMMAND::PRESENT>();
-				}
-			}
-			else if ( pass.type == E_PASS_TYPE::COMPUTE )
-			{
-				// Resource table, clear each build.
-				const Handle	hResourceTable = _getOrCreateResourceTable( pass, p_resources );
-				ResourceTable & resourceTable  = _resourceTables.get( hResourceTable );
-				resourceTable				   = _buildResourceTableForPass( pass, p_resources );
-
-				const PayloadBindResources pBindResources { hResourceTable };
-				p_commands.push<E_COMMAND::BIND_RESOURCES>( pBindResources );
-
-				for ( const Program & program : pass.programs )
-				{
-					if ( Shader::SlangCompiler::isSlang( program.shaders ) )
-					{
-						_pushProgramResources( pass, program, p_resources, p_commands );
-					}
-
-					const Handle hProgram = _programs.handle( program.name );
-
-					if ( program.dispatch )
-					{
-						PayloadDispatch pDispatch { { .program = hProgram } };
-						pDispatch.barriers = toUnderlying( program.dispatch->barriers );
-						pDispatch.groupX   = program.dispatch->groupX;
-						pDispatch.groupY   = program.dispatch->groupY;
-						pDispatch.groupZ   = program.dispatch->groupZ;
-						p_commands.push<E_COMMAND::DISPATCH>( pDispatch );
-					}
-					else if ( program.dispatchIndirect )
-					{
-						PayloadDispatchIndirect pDispatch { { .program = hProgram } };
-						pDispatch.barriers		 = toUnderlying( program.dispatchIndirect->barriers );
-						pDispatch.indirectBuffer = _buffers.handle( program.dispatchIndirect->indirectBuffer );
-						pDispatch.offset		 = program.dispatchIndirect->offset;
-						p_commands.push<E_COMMAND::DISPATCH_INDIRECT>( pDispatch );
-					}
-				}
-			}
-
-			p_commands.endPass( passID );
-		}
-
-		// Purge invalid resources.
-		_resourceTables.purge();
+	void OpenGL::endBuild()
+	{
+		// Remove invalid resources.
 		_framebuffers.purge();
 		_textures.purge();
 		_samplers.purge();
 		_programs.purge();
 		_buffers.purge();
-		_vertexArrays.purge();
 
-		// Dump errors.
 		GL::Debug::dumpGLError();
-
-		// GLOBAL BINDINGS: done once at startup.
-		for ( auto & bufferBinding : _globalShaderBuffers )
-		{
-			_buffers.get( bufferBinding.buffer )
-				.bind( _toGLShaderTarget( bufferBinding.usage ), bufferBinding.binding );
-		}
 	}
 
 	void OpenGL::resize(
@@ -699,34 +344,21 @@ namespace VTX::Renderer::Context::Backend
 		_width	= p_width;
 		_height = p_height;
 
-		glViewport( 0, 0, static_cast<GLsizei>( _width ), static_cast<GLsizei>( _height ) );
-
-		for ( const auto & [ key, tex ] : p_textures )
+		// Resize textures.
+		for ( const auto & [ key, texture ] : p_textures )
 		{
-			const Size2D & size = tex.size;
-
-			// Do not resize absolute sized textures.
-			if ( std::get_if<Size2DAbsolute>( &size ) )
+			if ( std::holds_alternative<Size2DAbsolute>( texture.size ) )
 			{
 				continue;
 			}
 
-			uint32_t texWidth  = p_width;
-			uint32_t texHeight = p_height;
-
-			if ( const auto * sizePtr = std::get_if<Size2DRelative>( &tex.size ) )
-			{
-				texWidth  = static_cast<uint32_t>( static_cast<float>( _width ) * sizePtr->width );
-				texHeight = static_cast<uint32_t>( static_cast<float>( _height ) * sizePtr->height );
-				texWidth  = Util::Math::max( 1u, texWidth );
-				texHeight = Util::Math::max( 1u, texHeight );
-			}
-
-			assert( texWidth <= static_cast<uint32_t>( TypeMax<GLsizei> ) );
-			assert( texHeight <= static_cast<uint32_t>( TypeMax<GLsizei> ) );
-			_textures.get( key ).resize( static_cast<GLsizei>( texWidth ), static_cast<GLsizei>( texHeight ) );
+			const Size2DAbsolute size = resolveSize( texture.size, _width, _height );
+			assert( size.width <= static_cast<uint32_t>( TypeMax<GLsizei> ) );
+			assert( size.height <= static_cast<uint32_t>( TypeMax<GLsizei> ) );
+			_textures.get( key ).resize( static_cast<GLsizei>( size.width ), static_cast<GLsizei>( size.height ) );
 		}
 
+		// Attach textures to framebuffers.
 		for ( const auto & pass : p_passes )
 		{
 			if ( pass->type != E_PASS_TYPE::GRAPHICS )
@@ -738,10 +370,10 @@ namespace VTX::Renderer::Context::Backend
 		}
 	}
 
-	Desc::Handle OpenGL::_getOrCreateFramebuffer(
-		const Desc::Pass & p_pass,
-		const Desc::Resources &,
-		const bool p_isLast
+	Desc::Handle OpenGL::getOrCreateFramebuffer(
+		const Desc::Pass &						 p_pass,
+		const Desc::ResourceMap<Desc::Texture> & p_textures,
+		const bool								 p_isLast
 	)
 	{
 		using namespace Desc;
@@ -787,57 +419,12 @@ namespace VTX::Renderer::Context::Backend
 			}
 		}
 
-		return h;
-	}
-
-	Desc::Handle OpenGL::_getOrCreateResourceTable( const Desc::Pass & p_pass, const Desc::Resources & )
-	{
-		using namespace Desc;
-
-		const Key & key = p_pass.name;
-
-		if ( _resourceTables.validate( key ) )
-		{
-			return _resourceTables.handle( key );
-		}
-
-		const Handle h = _resourceTables.emplace( key );
+		_attachTexturesToFramebuffer( p_pass, p_textures );
 
 		return h;
 	}
 
-	Desc::Handle OpenGL::_getOrCreateProgramResourceTable( const Desc::Pass & p_pass, const Desc::Program & p_program )
-	{
-		using namespace Desc;
-
-		const Key key = p_pass.name + ".Program." + p_program.name;
-
-		if ( _resourceTables.validate( key ) )
-		{
-			return _resourceTables.handle( key );
-		}
-
-		const Handle h = _resourceTables.emplace( key );
-
-		return h;
-	}
-
-	void OpenGL::_pushProgramResources(
-		const Desc::Pass &		p_pass,
-		const Desc::Program &	p_program,
-		const Desc::Resources & p_resources,
-		CommandBuffer &			p_commands
-	)
-	{
-		const Desc::Handle hResourceTable = _getOrCreateProgramResourceTable( p_pass, p_program );
-		ResourceTable &	   resourceTable  = _resourceTables.get( hResourceTable );
-		resourceTable					  = _buildResourceTableForProgram( p_pass, p_program, p_resources );
-
-		const PayloadBindResources pBindResources { hResourceTable };
-		p_commands.push<E_COMMAND::BIND_RESOURCES>( pBindResources );
-	}
-
-	Desc::Handle OpenGL::_getOrCreateTexture( const Desc::Key & p_key, const Desc::Texture & p_text )
+	Desc::Handle OpenGL::getOrCreateTexture( const Desc::Key & p_key, const Desc::Texture & p_text )
 	{
 		using namespace Desc;
 
@@ -846,29 +433,14 @@ namespace VTX::Renderer::Context::Backend
 			return _textures.handle( p_key );
 		}
 
-		uint32_t width	= _width;
-		uint32_t height = _height;
-
-		if ( const auto * sizePtr = std::get_if<Size2DAbsolute>( &p_text.size ) )
-		{
-			width  = sizePtr->width;
-			height = sizePtr->height;
-		}
-		else if ( const auto * sizePtr = std::get_if<Size2DRelative>( &p_text.size ) )
-		{
-			width  = static_cast<uint32_t>( static_cast<float>( _width ) * sizePtr->width );
-			height = static_cast<uint32_t>( static_cast<float>( _height ) * sizePtr->height );
-			width  = Util::Math::max( 1u, width );
-			height = Util::Math::max( 1u, height );
-		}
-
-		const GLPixelFormat glFormat = _toGL( p_text.format );
+		const Size2DAbsolute size	  = resolveSize( p_text.size, _width, _height );
+		const GLPixelFormat	 glFormat = _toGL( p_text.format );
 
 		const Handle h = _textures.emplace(
 			p_key,
 			p_text,
-			static_cast<GLsizei>( width ),
-			static_cast<GLsizei>( height ),
+			static_cast<GLsizei>( size.width ),
+			static_cast<GLsizei>( size.height ),
 			glFormat.internalFormat,
 			_toGL( p_text.target ),
 			p_text.external
@@ -882,7 +454,7 @@ namespace VTX::Renderer::Context::Backend
 		return h;
 	}
 
-	Desc::Handle OpenGL::_getOrCreateSampler( const Desc::Key & p_key, const Desc::Sampler & p_sampler )
+	Desc::Handle OpenGL::getOrCreateSampler( const Desc::Key & p_key, const Desc::Sampler & p_sampler )
 	{
 		using namespace Desc;
 
@@ -904,61 +476,7 @@ namespace VTX::Renderer::Context::Backend
 		return h;
 	}
 
-	Desc::Handle OpenGL::_getOrCreateVertexLayout( const Desc::Key & p_key, const Desc::VertexLayout & p_vertexStream )
-	{
-		using namespace Desc;
-
-		if ( _vertexArrays.validate( p_key, p_vertexStream ) )
-		{
-			return _vertexArrays.handle( p_key );
-		}
-
-		const Handle h = _vertexArrays.emplace( p_key, p_vertexStream );
-
-		const auto & vao = _vertexArrays.get( h );
-		vao.bind();
-		GLuint location = 0;
-		for ( const auto & a : p_vertexStream.attributes )
-		{
-			const GLAttrib ga = toGLAttrib( a.type );
-
-			for ( uint8_t col = 0; col < ga.columns; ++col )
-			{
-				const GLuint attribIndex  = location;
-				const GLuint bindingIndex = location; // planar : 1 binding per attribute
-				const GLuint relOffset	  = static_cast<GLuint>( col * ga.components * ga.bytesPerComp );
-
-				vao.enableAttribute( attribIndex );
-				vao.setAttributeFormat(
-					attribIndex, ga.components, ga.baseType, relOffset, ga.normalized ? GL_TRUE : GL_FALSE
-				);
-				vao.setAttributeBinding( attribIndex, bindingIndex );
-
-				++location;
-			}
-		}
-		vao.unbind();
-
-		return h;
-	}
-
-	Desc::Handle OpenGL::_getOrCreateGeometryVertexArray(
-		const Desc::Geometry &	p_geometry,
-		const Desc::Resources & p_resources
-	)
-	{
-		const Desc::Key & vaoKey = p_geometry.vertexLayout;
-		const auto		  it	 = p_resources.vertexStreams.find( vaoKey );
-		assert( it != p_resources.vertexStreams.end() );
-		const Desc::VertexLayout & layout = it->second;
-
-		const Desc::Handle hVao = _getOrCreateVertexLayout( vaoKey, layout );
-		_bindGeometryToVao( vaoKey, p_geometry, p_resources );
-
-		return hVao;
-	}
-
-	Desc::Handle OpenGL::_getOrCreateBuffer( const Desc::Key & p_key, const Desc::Buffer & p_buffer )
+	Desc::Handle OpenGL::getOrCreateBuffer( const Desc::Key & p_key, const Desc::Buffer & p_buffer )
 	{
 		using namespace Desc;
 
@@ -997,201 +515,52 @@ namespace VTX::Renderer::Context::Backend
 		return hBuffer;
 	}
 
-	Desc::Handle OpenGL::_getOrCreateProgram( const Desc::Program & p_program )
+	std::optional<Desc::Handle> OpenGL::findProgram( const Desc::Program & p_program )
 	{
-		using namespace Desc;
-
-		// Create shader buffer if uniforms.
-		const std::optional<Buffer> uniformBuffer = ParameterBinding::programUniformBuffer( p_program );
-		if ( uniformBuffer )
+		if ( not _programs.validate( p_program.name, p_program ) )
 		{
-			_getOrCreateBuffer( uniformBuffer->name, *uniformBuffer );
+			return std::nullopt;
 		}
 
-		const Key & key = p_program.name;
-
-		if ( _programs.validate( key, p_program ) )
-		{
-			return _programs.handle( key );
-		}
-
-		if ( not Shader::SlangCompiler::isSlang( p_program.shaders ) )
-		{
-			return _programs.emplace( key, p_program, p_program.name, _shaderPath, p_program.shaders );
-		}
-
-		const std::vector<FilePath> & paths = std::get<std::vector<FilePath>>( p_program.shaders );
-		if ( paths.size() != 1 )
-		{
-			throw GraphicException( "Slang program '{}' must have exactly one shader file", p_program.name );
-		}
-
-		Shader::CompiledProgram compiled
-			= _getOrCreateSlangCompiler().compile( _shaderPath / paths.front(), Shader::E_TARGET::GLSL );
-		ParameterBinding::checkProgramUniforms( p_program, compiled.parameters );
-
-		return _programs.emplace( key, p_program, p_program.name, std::move( compiled ) );
+		return _programs.handle( p_program.name );
 	}
 
-	const Shader::SlangCompiler & OpenGL::_getOrCreateSlangCompiler()
+	Desc::Handle OpenGL::createProgram( const Desc::Program & p_program, Shader::CompiledProgram p_compiled )
+	{ return _programs.emplace( p_program.name, p_program, p_program.name, std::move( p_compiled ) ); }
+
+	const std::vector<Shader::Parameter> & OpenGL::programParameters( const Desc::Handle p_program ) const
+	{ return _programs.get( p_program ).parameters(); }
+
+	Desc::Handle OpenGL::createResourceTable( std::span<const ParameterBinding::ResolvedParameter> p_parameters )
 	{
-		if ( not _slangCompiler )
+		ResourceTable table;
+		for ( const ParameterBinding::ResolvedParameter & parameter : p_parameters )
 		{
-			_slangCompiler = std::make_unique<Shader::SlangCompiler>( _shaderPath );
-		}
-
-		return *_slangCompiler;
-	}
-
-	OpenGL::GlobalShaderBuffers OpenGL::_buildGlobalShaderBuffers( const Desc::Resources & p_resources )
-	{
-		using namespace Desc;
-
-		OpenGL::GlobalShaderBuffers gsb;
-
-		for ( const auto & [ key, buffer ] : p_resources.buffers )
-		{
-			if ( not buffer.binding )
+			switch ( parameter.kind )
 			{
-				continue;
-			}
-
-			assert( Util::Enum::hasAnyBit( buffer.usage, E_BUFFER_USAGE::UNIFORM | E_BUFFER_USAGE::STORAGE ) );
-			assert( buffer.binding );
-
-			const Handle hBuf = _buffers.handle( key );
-			gsb.emplace_back( hBuf, buffer.usage, *buffer.binding );
-		}
-
-		return gsb;
-	}
-
-	OpenGL::ResourceTable OpenGL::_buildResourceTableForPass(
-		const Desc::Pass &		p_pass,
-		const Desc::Resources & p_resources
-	)
-	{
-		using namespace Desc;
-
-		OpenGL::ResourceTable rt;
-		rt.buffers = _globalShaderBuffers;
-
-		// It's better to not use the same binding/unit several times in different contexts.
-		Binding b = 0;
-
-		// For each input.
-		for ( const auto & input : p_pass.inputs )
-		{
-			switch ( input.type )
-			{
-			case E_RESOURCE_TYPE::TEXTURE:
-			{
-				if ( not input.secondary )
-				{
-					throw GraphicException( "Texture input requires a sampler" );
-				}
-				const Handle hTex  = _textures.handle( input.primary );
-				const Handle hSamp = _samplers.handle( *input.secondary );
-				rt.textures.emplace_back( hTex, hSamp, b++ );
-				break;
-			}
-			case E_RESOURCE_TYPE::BUFFER:
-			{
-				const Handle hBuf = _buffers.handle( input.primary );
-				const auto	 it	  = p_resources.buffers.find( input.primary );
-				assert( it != p_resources.buffers.end() );
-				const Buffer & buffer  = it->second;
-				const Binding  binding = buffer.binding ? *buffer.binding : b++;
-				rt.buffers.emplace_back( hBuf, buffer.usage, binding );
-				break;
-			}
-			default: break;
-			}
-		}
-
-		// For each program check if shader buffer exists.
-		for ( const auto & program : p_pass.programs )
-		{
-			const Key & key = program.name;
-			if ( _buffers.contains( key ) )
-			{
-				const Handle hBuf = _buffers.handle( key );
-				rt.buffers.emplace_back( hBuf, E_BUFFER_USAGE::UNIFORM, b++ );
-			}
-		}
-
-		b = 0;
-		// For each output.
-		for ( const auto & output : p_pass.outputs )
-		{
-			switch ( output.type )
-			{
-			case E_RESOURCE_TYPE::BUFFER:
-			{
-				const Handle hBuf = _buffers.handle( output.primary );
-				const auto	 it	  = p_resources.buffers.find( output.primary );
-				assert( it != p_resources.buffers.end() );
-				const Buffer & buffer  = it->second;
-				const Binding  binding = buffer.binding ? *buffer.binding : b++;
-				rt.buffers.emplace_back( hBuf, buffer.usage, binding );
-
-				break;
-			}
-			default: break;
-			}
-		}
-
-		return rt;
-	}
-
-	OpenGL::ResourceTable OpenGL::_buildResourceTableForProgram(
-		const Desc::Pass &		p_pass,
-		const Desc::Program &	p_program,
-		const Desc::Resources & p_resources
-	)
-	{
-		using namespace Desc;
-
-		OpenGL::ResourceTable rt;
-
-		const GL::Program & glProgram = _programs.get( _programs.handle( p_program.name ) );
-		for ( const Shader::Parameter & parameter : glProgram.parameters() )
-		{
-			if ( parameter.kind == Shader::E_PARAMETER_KIND::TEXTURE )
-			{
-				const ResourceBinding * const input
-					= ParameterBinding::findBinding( p_pass.inputs, E_RESOURCE_TYPE::TEXTURE, parameter.name );
-				if ( input == nullptr )
-				{
-					throw GraphicException( "No texture input of pass '{}' is bound to parameter '{}' of program '{}'",
-											p_pass.name,
-											parameter.name,
-											p_program.name );
-				}
-
-				assert( input->secondary );
-				rt.textures.emplace_back(
-					_textures.handle( input->primary ), _samplers.handle( *input->secondary ), parameter.binding
+			case Shader::E_PARAMETER_KIND::TEXTURE:
+				assert( parameter.sampler );
+				table.textures.emplace_back(
+					_textures.handle( parameter.resource ), _samplers.handle( *parameter.sampler ), parameter.binding
 				);
-				continue;
-			}
-
-			const std::optional<Key> bufferKey
-				= ParameterBinding::findBufferKey( p_pass, p_program, p_resources, parameter.name );
-			if ( not bufferKey )
-			{
-				throw GraphicException(
-					"No buffer is bound to parameter '{}' of program '{}'", parameter.name, p_program.name
+				break;
+			case Shader::E_PARAMETER_KIND::UNIFORM_BUFFER:
+				table.buffers.emplace_back(
+					_buffers.handle( parameter.resource ), GL_UNIFORM_BUFFER, parameter.binding
 				);
+				break;
+			case Shader::E_PARAMETER_KIND::STORAGE_BUFFER:
+				table.buffers.emplace_back(
+					_buffers.handle( parameter.resource ), GL_SHADER_STORAGE_BUFFER, parameter.binding
+				);
+				break;
+			default: assert( false ); break;
 			}
-
-			const E_BUFFER_USAGE usage = parameter.kind == Shader::E_PARAMETER_KIND::UNIFORM_BUFFER
-											 ? E_BUFFER_USAGE::UNIFORM
-											 : E_BUFFER_USAGE::STORAGE;
-			rt.buffers.emplace_back( _buffers.handle( *bufferKey ), usage, parameter.binding );
 		}
 
-		return rt;
+		_resourceTables.emplace_back( std::move( table ) );
+
+		return static_cast<Desc::Handle>( _resourceTables.size() - 1 );
 	}
 
 	void OpenGL::_attachTexturesToFramebuffer(
@@ -1247,86 +616,7 @@ namespace VTX::Renderer::Context::Backend
 		assert( fbo.checkStatus() );
 	}
 
-	void OpenGL::_bindGeometryToVao(
-		const Desc::Key &		p_vaoKey,
-		const Desc::Geometry &	p_geo,
-		const Desc::Resources & p_resources
-	)
-	{
-		using namespace Desc;
-
-		const Key & kVao = p_geo.vertexLayout;
-		const auto	it	 = p_resources.vertexStreams.find( kVao );
-		assert( it != p_resources.vertexStreams.end() );
-		const VertexLayout & layout = it->second;
-		const auto &		 vao	= _vertexArrays.get( p_vaoKey );
-
-		vao.bind();
-
-		GLuint location = 0;
-
-		for ( const auto & a : layout.attributes )
-		{
-			const GLAttrib	   ga		 = toGLAttrib( a.type );
-			const Key		   bufferKey = a.name;
-			const Handle	   hBuffer	 = _buffers.handle( bufferKey );
-			const GL::Buffer & vbo		 = _buffers.get( hBuffer );
-
-			const GLsizei stride = static_cast<GLsizei>( Desc::sizeOf( a.type ) );
-			for ( uint8_t col = 0; col < ga.columns; ++col )
-			{
-				const GLuint bindingIndex = location;
-				vao.setVertexBuffer( bindingIndex, vbo, 0, stride );
-				++location;
-			}
-		}
-
-		vao.unbind();
-	}
-
-	Desc::Handle OpenGL::_getOrCreateQuad()
-	{
-		using namespace Desc;
-
-		const Key	 quadLayoutKey { QUAD };
-		VertexLayout quadLayout;
-		quadLayout.attributes = { VertexAttribute { Key { QUAD_VBO }, E_TYPE::VEC2F } };
-
-		const Key quadVboKey { QUAD_VBO };
-		Buffer	  quadVboDesc;
-		quadVboDesc.name	  = quadVboKey;
-		quadVboDesc.usage	  = E_BUFFER_USAGE::VERTEX;
-		quadVboDesc.frequency = E_UPDATE_FREQUENCY::STATIC;
-
-		if ( _vertexArrays.validate( quadLayoutKey, quadLayout ) && _buffers.validate( quadVboKey, quadVboDesc ) )
-		{
-			return _vertexArrays.handle( quadLayoutKey );
-		}
-
-		const auto quad = std::to_array<Vec2f>(
-			{ Vec2f { -1.f, 1.f }, Vec2f { -1.f, -1.f }, Vec2f { 1.f, 1.f }, Vec2f { 1.f, -1.f } }
-		);
-
-		Geometry quadGeo;
-		quadGeo.vertexLayout = quadLayoutKey;
-		quadGeo.indiceBuffer = std::nullopt;
-
-		const Handle h = _getOrCreateVertexLayout( quadLayoutKey, quadLayout );
-		_getOrCreateBuffer( quadVboKey, quadVboDesc );
-
-		Resources fakeRes;
-		fakeRes.vertexStreams.emplace( quadLayoutKey, quadLayout );
-		fakeRes.buffers.emplace( quadVboKey, quadVboDesc );
-		fakeRes.geometries.emplace( quadLayoutKey, quadGeo );
-
-		_bindGeometryToVao( quadLayoutKey, quadGeo, fakeRes );
-
-		_buffers.get( quadVboKey ).setStorage( quad.data(), static_cast<GLsizei>( sizeof( quad ) ) );
-
-		return h;
-	}
-
-	void OpenGL::_setBufferData( const Desc::Key & p_key, SpanBytes p_bytes, const size_t p_offset )
+	void OpenGL::setBufferData( const Desc::Key & p_key, SpanBytes p_bytes, const size_t p_offset )
 	{
 		using namespace Desc;
 
@@ -1361,22 +651,6 @@ namespace VTX::Renderer::Context::Backend
 		);
 	}
 
-	void OpenGL::setBufferData( const Desc::Key & p_key, SpanBytes p_bytes, const size_t p_offset )
-	{ _setBufferData( p_key, p_bytes, p_offset ); }
-
-	Desc::InteropBufferMapping OpenGL::mapInteropBuffer( const Desc::E_INTEROP_API p_api, const Desc::Key & p_key )
-	{
-		auto keys	  = std::to_array<Desc::Key>( { p_key } );
-		auto mappings = mapInteropBuffers( p_api, keys );
-		if ( mappings.empty() )
-		{
-			throw GraphicException( "Could not map interop buffer '{}'", p_key );
-		}
-		assert( mappings.size() == 1 );
-
-		return std::move( mappings.front() );
-	}
-
 	std::vector<Desc::InteropBufferMapping> OpenGL::mapInteropBuffers(
 		const Desc::E_INTEROP_API  p_api,
 		std::span<const Desc::Key> p_keys
@@ -1391,7 +665,7 @@ namespace VTX::Renderer::Context::Backend
 
 		std::vector<InteropBufferMapping> result;
 		result.reserve( p_keys.size() );
-		std::vector<Interop::OpenGLCudaInterop::BufferRequest> requests;
+		std::vector<GL::CudaInterop::BufferRequest> requests;
 		requests.reserve( p_keys.size() );
 
 		glFlush();
@@ -1433,12 +707,6 @@ namespace VTX::Renderer::Context::Backend
 		}
 
 		return result;
-	}
-
-	void OpenGL::unmapInteropBuffer( const Desc::E_INTEROP_API p_api, const Desc::InteropBufferMapping & p_mapping )
-	{
-		auto mappings = std::to_array<Desc::InteropBufferMapping>( { p_mapping } );
-		unmapInteropBuffers( p_api, mappings );
 	}
 
 	void OpenGL::unmapInteropBuffers(
@@ -1569,19 +837,6 @@ namespace VTX::Renderer::Context::Backend
 		_target = p_target == Desc::E_RENDER_TARGET::SCREEN ? _default : _offscreen;
 	}
 
-	// Old way: reading framebuffer. New way: read from texture directly.
-	/*
-	std::vector<std::byte> OpenGL::snapshot() const
-	{
-		std::vector<std::byte> data( _width * _height * 4 );
-		glBindFramebuffer( GL_READ_FRAMEBUFFER, 0 );
-		glReadBuffer( GL_BACK );
-		glReadPixels( 0, 0, _width, _height, GL_RGBA, GL_UNSIGNED_BYTE, data.data() );
-
-		return data;
-	}
-	*/
-
 	void OpenGL::setOption( const Desc::E_OPTION p_option, const bool p_value )
 	{
 		switch ( p_option )
@@ -1661,8 +916,6 @@ namespace VTX::Renderer::Context::Backend
 		glGetIntegerv( GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS, &_openglInfos.glMaxShaderStorageBufferBindings );
 		glGetIntegerv( GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS, &_openglInfos.glMaxVertexShaderStorageBlocks );
 		glGetIntegerv( GL_MAX_TEXTURE_SIZE, &_openglInfos.glMaxTextureSize );
-		glGetIntegerv( GL_MAX_PATCH_VERTICES, &_openglInfos.glMaxPatchVertices );
-		glGetIntegerv( GL_MAX_TESS_GEN_LEVEL, &_openglInfos.glMaxTessGenLevel );
 		glGetIntegeri_v( GL_MAX_COMPUTE_WORK_GROUP_COUNT, 0, &_openglInfos.glMaxComputeWorkGroupCount[ 0 ] );
 		glGetIntegeri_v( GL_MAX_COMPUTE_WORK_GROUP_COUNT, 1, &_openglInfos.glMaxComputeWorkGroupCount[ 1 ] );
 		glGetIntegeri_v( GL_MAX_COMPUTE_WORK_GROUP_COUNT, 2, &_openglInfos.glMaxComputeWorkGroupCount[ 2 ] );

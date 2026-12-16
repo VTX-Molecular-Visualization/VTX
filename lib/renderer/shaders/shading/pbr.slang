@@ -36,7 +36,7 @@ struct SampledMaterial
 };
 
 [shader( "vertex" )]
-ShadingVertex vertexMain( [[vk::location( 0 )]] float3 inPosition : POSITION ) { return shadingVertex( inPosition ); }
+ShadingVertex vertexMain( const uint p_vertexId : SV_VertexID ) { return shadingVertex( p_vertexId ); }
 
 bool hasMaterialTexture( const uint p_texture ) { return ( uniforms.materialTextureMask & p_texture ) != 0u; }
 

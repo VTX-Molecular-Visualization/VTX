@@ -45,9 +45,12 @@ namespace VTX::Renderer
 		emissiveTexture,
 		doubleSided
 	)
+} // namespace VTX::Renderer
 
+namespace VTX::Renderer::Config
+{
 	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
-		ShadingConfig,
+		Shading,
 		mode,
 		colorLight,
 		colorBackground,
@@ -64,18 +67,18 @@ namespace VTX::Renderer
 		environmentRotation
 	)
 
-	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( SSAOConfig, method, intensity, radius, scale, blurSize )
+	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( SSAO, method, intensity, radius, scale, blurSize )
 
-	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( OutlineConfig, color, sensitivity, thickness )
+	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( Outline, color, sensitivity, thickness )
 
-	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( FogConfig, color, near, far, density )
+	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( Fog, color, near, far, density )
 
-	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( ChromaticAberrationConfig, red, green, blue )
+	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( ChromaticAberration, red, green, blue )
 
-	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( PixelizeConfig, size, background )
+	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( Pixelize, size, background )
 
 	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
-		CRTConfig,
+		CRT,
 		curvatureX,
 		curvatureY,
 		ratio,
@@ -86,10 +89,13 @@ namespace VTX::Renderer
 		brightness
 	)
 
-	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( SelectionConfig, color )
+	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( Selection, color )
 
-	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( ToneMappingConfig, mode, exposure )
+	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( ToneMapping, mode, exposure )
+} // namespace VTX::Renderer::Config
 
+namespace VTX::Renderer
+{
 	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
 		GraphicsConfig,
 		shading,

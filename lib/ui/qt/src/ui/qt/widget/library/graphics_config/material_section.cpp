@@ -200,7 +200,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 	}
 
 	void MaterialSection::setConfig( const VTX::Renderer::GraphicsConfig & p_config )
-	{ setVisible( p_config.shading.mode == VTX::Renderer::E_SHADING::PBR ); }
+	{ setVisible( p_config.shading.mode == VTX::Renderer::Config::E_SHADING::PBR ); }
 
 	void MaterialSection::_onSceneMaterial( Registry &, Entity ) { _refresh(); }
 

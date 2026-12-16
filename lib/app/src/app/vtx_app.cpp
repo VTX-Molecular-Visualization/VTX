@@ -39,6 +39,7 @@
 #if VTX_PYTHON_BINDING
 #include <python_binding/interpretor.hpp>
 #endif
+#include <renderer/material.hpp>
 #include <renderer/renderer.hpp>
 #include <util/logger.hpp>
 #include <util/math/aabb.hpp>

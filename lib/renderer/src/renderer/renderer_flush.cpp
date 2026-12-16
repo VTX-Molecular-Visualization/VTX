@@ -35,11 +35,11 @@ namespace VTX::Renderer
 
 	void Renderer::_flushDirty() { Flush( *this ).run(); }
 
-	Renderer::Flush::Flush( Renderer & p_renderer ) : _renderer( p_renderer ) {}
+	Renderer::Flush::Flush( Renderer & p_renderer ) : _renderer( p_renderer ), _impl( *p_renderer._impl ) {}
 
 	void Renderer::Flush::run()
 	{
-		const RendererDirty & dirty = _renderer._dirtyRenderer;
+		const RendererDirty & dirty = _impl.dirtyRenderer;
 
 		_collectDirty();
 
@@ -71,10 +71,10 @@ namespace VTX::Renderer
 
 		if ( _updateModels )
 		{
-			Builder::State::ModelAttribute::assignIndexes( _renderer._systems, _renderer._meshes );
+			Builder::State::ModelAttribute::assignIndexes( _impl.systems, _impl.meshes );
 			Builder::State::Model::upload(
-				_renderer._context,
-				Builder::State::ModelAttribute::build( _renderer._camera, _renderer._systems, _renderer._meshes )
+				_impl.context,
+				Builder::State::ModelAttribute::build( _impl.camera, _impl.systems, _impl.meshes )
 			);
 		}
 
@@ -87,9 +87,9 @@ namespace VTX::Renderer
 
 	void Renderer::Flush::_collectDirty()
 	{
-		for ( const DirtySystem & dirty : _renderer._dirtySystems )
+		for ( const Impl::DirtySystem & dirty : _impl.dirtySystems )
 		{
-			if ( not _renderer._systems.contains( dirty.handle ) )
+			if ( not _impl.systems.contains( dirty.handle ) )
 			{
 				continue;
 			}
@@ -110,20 +110,20 @@ namespace VTX::Renderer
 		{
 			for ( const Desc::Handle system : deletingSystems )
 			{
-				Builder::System::Registry::removeSystemConstruction( _renderer._geometries, system );
-				_renderer._systems.erase( system );
+				Builder::System::Registry::removeSystemConstruction( _impl.geometries, system );
+				_impl.systems.erase( system );
 				_dirtySystems.erase( system );
 			}
 			std::erase_if(
-				_renderer._dirtySystems,
-				[ this ]( const DirtySystem & p_dirty ) { return not _renderer._systems.contains( p_dirty.handle ); }
+				_impl.dirtySystems,
+				[ this ]( const Impl::DirtySystem & p_dirty ) { return not _impl.systems.contains( p_dirty.handle ); }
 			);
 
-			_renderer._dirtyRenderer |= RendererDirty::ALL;
+			_impl.dirtyRenderer |= RendererDirty::ALL;
 		}
-		for ( const DirtyRepresentation & dirty : _renderer._dirtyRepresentations )
+		for ( const Impl::DirtyRepresentation & dirty : _impl.dirtyRepresentations )
 		{
-			if ( not _renderer._representations.contains( dirty.handle ) )
+			if ( not _impl.representations.contains( dirty.handle ) )
 			{
 				continue;
 			}
@@ -135,7 +135,7 @@ namespace VTX::Renderer
 		{
 			if ( _hasDirty( flags, SystemDirty::STRUCTURE ) )
 			{
-				_renderer._dirtyRenderer |= RendererDirty::ALL;
+				_impl.dirtyRenderer |= RendererDirty::ALL;
 				break;
 			}
 		}
@@ -144,38 +144,38 @@ namespace VTX::Renderer
 	void Renderer::Flush::_registerResources()
 	{
 		Builder::System::Registry::clearSystemRanges(
-			_renderer._layouts, _renderer._geometries, _geometryRefreshSystems
+			_impl.layouts, _impl.geometries, _geometryRefreshSystems
 		);
-		Builder::MeshRegistry::clear( _renderer._layouts, _renderer._geometries );
+		Builder::MeshRegistry::clear( _impl.layouts, _impl.geometries );
 
-		for ( const auto entry : _renderer._systems.entries() )
+		for ( const auto entry : _impl.systems.entries() )
 		{
 			Builder::System::Registry::registerSystem(
-				_renderer._systems, _renderer._geometries, _renderer._layouts, entry.handle
+				_impl.systems, _impl.geometries, _impl.layouts, entry.handle
 			);
 			_geometryRefreshSystems.insert( entry.handle );
 		}
-		for ( const auto entry : _renderer._meshes.entries() )
+		for ( const auto entry : _impl.meshes.entries() )
 		{
 			Builder::MeshRegistry::registerMesh(
-				_renderer._meshes, _renderer._geometries, _renderer._layouts, entry.handle
+				_impl.meshes, _impl.geometries, _impl.layouts, entry.handle
 			);
 		}
 	}
 
 	void Renderer::Flush::_refreshGraph()
 	{
-		const RendererDirty & dirty = _renderer._dirtyRenderer;
+		const RendererDirty & dirty = _impl.dirtyRenderer;
 
 		if ( _fullRefresh || _hasDirty( dirty, RendererDirty::GRAPH ) )
 		{
 			_graphChanged = Builder::RenderGraphRuntime::refreshGraph(
-				_renderer._graphicsConfig.data,
-				_renderer._config,
-				_renderer._graph,
-				_renderer._queue,
-				_renderer._layouts,
-				_renderer._geometries
+				_impl.graphicsConfig.data,
+				_impl.config,
+				_impl.graph,
+				_impl.queue,
+				_impl.layouts,
+				_impl.geometries
 			);
 			if ( _graphChanged )
 			{
@@ -192,23 +192,23 @@ namespace VTX::Renderer
 		if ( _fullRefresh )
 		{
 			_dirtyRepresentations.clear();
-			for ( const auto entry : _renderer._representations.entries() )
+			for ( const auto entry : _impl.representations.entries() )
 			{
 				_dirtyRepresentations.emplace( entry.handle, RepresentationDirty::ALL );
 			}
 		}
 
-		_updateRepresentations = _fullRefresh || _hasDirty( _renderer._dirtyRenderer, RendererDirty::REPRESENTATIONS )
+		_updateRepresentations = _fullRefresh || _hasDirty( _impl.dirtyRenderer, RendererDirty::REPRESENTATIONS )
 								 || not _dirtyRepresentations.empty();
 
 		for ( const auto & [ representation, flags ] : _dirtyRepresentations )
 		{
-			Builder::State::RepresentationAttribute::refreshCache( _renderer._representations.get( representation ) );
+			Builder::State::RepresentationAttribute::refreshCache( _impl.representations.get( representation ) );
 		}
 
 		if ( _updateRepresentations )
 		{
-			for ( const auto entry : _renderer._systems.entries() )
+			for ( const auto entry : _impl.systems.entries() )
 			{
 				_dirtySystems[ entry.handle ] |= SystemDirty::REPRESENTATION;
 			}
@@ -217,11 +217,11 @@ namespace VTX::Renderer
 
 	void Renderer::Flush::_uploadResources()
 	{
-		Builder::System::AtomLayout::allocateInputs( _renderer._context, _renderer._layouts );
+		Builder::System::AtomLayout::allocateInputs( _impl.context, _impl.layouts );
 
-		for ( const auto entry : _renderer._systems.entries() )
+		for ( const auto entry : _impl.systems.entries() )
 		{
-			_uploadAtoms( entry.handle, _renderer._systems.get( entry.handle ) );
+			_uploadAtoms( entry.handle, _impl.systems.get( entry.handle ) );
 		}
 
 		_refreshGeometryVisibilities();
@@ -231,25 +231,25 @@ namespace VTX::Renderer
 		_geometryIndexesUploaded = true;
 
 		Builder::MeshRegistry::upload(
-			_renderer._context, _renderer._meshes, _renderer._geometries, _renderer._layouts
+			_impl.context, _impl.meshes, _impl.geometries, _impl.layouts
 		);
 	}
 
 	void Renderer::Flush::_uploadVoxels()
 	{
-		if ( not _fullRefresh && not _hasDirty( _renderer._dirtyRenderer, RendererDirty::VOXELS ) )
+		if ( not _fullRefresh && not _hasDirty( _impl.dirtyRenderer, RendererDirty::VOXELS ) )
 		{
 			return;
 		}
 
-		_renderer._geometries.grid.setVoxelCount( _renderer._voxels.mins.size() );
-		_renderer._layouts.voxels.resizeStorage( _renderer._context, _renderer._geometries.grid.voxelCount() );
+		_impl.geometries.grid.setVoxelCount( _impl.voxels.mins.size() );
+		_impl.layouts.voxels.resizeStorage( _impl.context, _impl.geometries.grid.voxelCount() );
 
-		_renderer._layouts.voxels.upload<Layout::VOXEL_ATTR::MINS, Vec3f>(
-			_renderer._context, Desc::NO_HANDLE, std::span<const Vec3f> { _renderer._voxels.mins }
+		_impl.layouts.voxels.upload<Layout::VOXEL_ATTR::MINS, Vec3f>(
+			_impl.context, Desc::NO_HANDLE, std::span<const Vec3f> { _impl.voxels.mins }
 		);
-		_renderer._layouts.voxels.upload<Layout::VOXEL_ATTR::MAXS, Vec3f>(
-			_renderer._context, Desc::NO_HANDLE, std::span<const Vec3f> { _renderer._voxels.maxs }
+		_impl.layouts.voxels.upload<Layout::VOXEL_ATTR::MAXS, Vec3f>(
+			_impl.context, Desc::NO_HANDLE, std::span<const Vec3f> { _impl.voxels.maxs }
 		);
 
 		_updateDrawRanges = true;
@@ -257,27 +257,27 @@ namespace VTX::Renderer
 
 	void Renderer::Flush::_uploadCamera()
 	{
-		if ( not _fullRefresh && not _hasDirty( _renderer._dirtyRenderer, RendererDirty::CAMERA ) )
+		if ( not _fullRefresh && not _hasDirty( _impl.dirtyRenderer, RendererDirty::CAMERA ) )
 		{
 			return;
 		}
 
 		Builder::State::Camera::upload(
-			_renderer._context,
-			Builder::State::CameraAttribute::build( _renderer._camera, _renderer.width(), _renderer.height() )
+			_impl.context,
+			Builder::State::CameraAttribute::build( _impl.camera, _impl.width, _impl.height )
 		);
 		_updateModels = true;
 	}
 
 	void Renderer::Flush::_uploadDirtySystems()
 	{
-		Context::ContextWrapper & context	 = _renderer._context;
-		Layouts &				  layouts	 = _renderer._layouts;
-		Geometries &			  geometries = _renderer._geometries;
+		Context::ContextWrapper & context	 = _impl.context;
+		Layouts &				  layouts	 = _impl.layouts;
+		Geometries &			  geometries = _impl.geometries;
 
 		for ( const auto & [ system, flags ] : _dirtySystems )
 		{
-			const Cache::System & cache = _renderer._systems.get( system );
+			const Cache::System & cache = _impl.systems.get( system );
 
 			if ( _hasDirty( flags, SystemDirty::TRANSFORM ) )
 			{
@@ -347,49 +347,49 @@ namespace VTX::Renderer
 			_refreshGeometryVisibility( system );
 		}
 
-		std::vector<Desc::Handle> lostSystems = _renderer._geometries.ses.takeLostSystems();
+		std::vector<Desc::Handle> lostSystems = _impl.geometries.ses.takeLostSystems();
 		while ( not lostSystems.empty() )
 		{
 			for ( const Desc::Handle system : lostSystems )
 			{
-				_renderer._geometries.ses.invalidateForRecompute( system );
+				_impl.geometries.ses.invalidateForRecompute( system );
 				_geometryRefreshSystems.insert( system );
 				_refreshGeometryVisibility( system );
 			}
-			lostSystems = _renderer._geometries.ses.takeLostSystems();
+			lostSystems = _impl.geometries.ses.takeLostSystems();
 		}
 	}
 
 	void Renderer::Flush::_refreshGeometryVisibility( const Desc::Handle p_system )
 	{
 		Builder::System::Visibility::refreshGeometryVisibility(
-			_renderer._context,
-			_renderer._systems,
-			_renderer._representations,
-			_renderer._layouts,
-			_renderer._geometries,
+			_impl.context,
+			_impl.systems,
+			_impl.representations,
+			_impl.layouts,
+			_impl.geometries,
 			p_system
 		);
 	}
 
 	void Renderer::Flush::_rebuildSystemGeometries()
 	{
-		Context::ContextWrapper & context	 = _renderer._context;
-		Layouts &				  layouts	 = _renderer._layouts;
-		Geometries &			  geometries = _renderer._geometries;
+		Context::ContextWrapper & context	 = _impl.context;
+		Layouts &				  layouts	 = _impl.layouts;
+		Geometries &			  geometries = _impl.geometries;
 
 		Builder::System::ResidueLayout::allocateInputs( context, layouts );
 
-		for ( const auto entry : _renderer._systems.entries() )
+		for ( const auto entry : _impl.systems.entries() )
 		{
-			const Cache::System & cache = _renderer._systems.get( entry.handle );
+			const Cache::System & cache = _impl.systems.get( entry.handle );
 			_uploadResidues( entry.handle, cache );
 			_uploadResiduePositions( entry.handle, cache.data.trajectory );
 		}
 
 		geometries.resizeSystems( context );
 
-		for ( const auto entry : _renderer._systems.entries() )
+		for ( const auto entry : _impl.systems.entries() )
 		{
 			geometries.uploadIndexes( context, entry.handle );
 		}
@@ -397,8 +397,8 @@ namespace VTX::Renderer
 
 	void Renderer::Flush::_uploadAtoms( const Desc::Handle p_system, const Cache::System & p_cache )
 	{
-		Context::ContextWrapper & context = _renderer._context;
-		Layouts &				  layouts = _renderer._layouts;
+		Context::ContextWrapper & context = _impl.context;
+		Layouts &				  layouts = _impl.layouts;
 
 		Builder::System::AtomLayout::uploadSymbols( context, layouts, p_system, p_cache.data.topology->atomSymbols );
 		Builder::System::AtomLayout::uploadIds( context, layouts, p_system, p_cache.data.atomUids->toStdVector() );
@@ -425,8 +425,8 @@ namespace VTX::Renderer
 			return;
 		}
 
-		Context::ContextWrapper & context = _renderer._context;
-		Layouts &				  layouts = _renderer._layouts;
+		Context::ContextWrapper & context = _impl.context;
+		Layouts &				  layouts = _impl.layouts;
 
 		ResidueLayout::uploadIds( context, layouts, p_system, ResidueAttribute::buildIds( p_cache, *construction ) );
 		ResidueLayout::uploadTypes(
@@ -462,8 +462,8 @@ namespace VTX::Renderer
 			return;
 		}
 
-		Context::ContextWrapper & context = _renderer._context;
-		Layouts &				  layouts = _renderer._layouts;
+		Context::ContextWrapper & context = _impl.context;
+		Layouts &				  layouts = _impl.layouts;
 
 		ResidueLayout::uploadPositions(
 			context, layouts, p_system, ResidueAttribute::buildPositions( *construction, p_positions )
@@ -475,7 +475,7 @@ namespace VTX::Renderer
 
 	const Geometry::Ribbon::Construction * Renderer::Flush::_ribbonConstruction( const Desc::Handle p_system ) const
 	{
-		const Geometry::Ribbon & ribbons = _renderer._geometries.ribbons;
+		const Geometry::Ribbon & ribbons = _impl.geometries.ribbons;
 		if ( ribbons.empty( p_system ) )
 		{
 			return nullptr;
@@ -488,7 +488,7 @@ namespace VTX::Renderer
 	{
 		if ( _updateDrawRanges )
 		{
-			_renderer._geometries.buildDrawRanges( _renderer._context, _renderer._systems, _renderer._meshes );
+			_impl.geometries.buildDrawRanges( _impl.context, _impl.systems, _impl.meshes );
 		}
 		if ( _updateCommandBuffer )
 		{
@@ -498,14 +498,14 @@ namespace VTX::Renderer
 
 	void Renderer::Flush::_loadTextures()
 	{
-		ShadingConfig & shading = _renderer._graphicsConfig.data.shading;
+		Config::Shading & shading = _impl.graphicsConfig.data.shading;
 
-		if ( _hasDirty( _renderer._dirtyRenderer, RendererDirty::ENVIRONMENT )
-			 && shading.backgroundMode == E_BACKGROUND_MODE::ENVIRONMENT && shading.environmentPath )
+		if ( _hasDirty( _impl.dirtyRenderer, RendererDirty::ENVIRONMENT )
+			 && shading.backgroundMode == Config::E_BACKGROUND_MODE::ENVIRONMENT && shading.environmentPath )
 		{
 			try
 			{
-				Builder::PostProcess::Shading::loadEnvironment( _renderer._context, shading );
+				Builder::PostProcess::Shading::loadEnvironment( _impl.context, shading );
 			}
 			catch ( const std::exception & p_e )
 			{
@@ -514,11 +514,11 @@ namespace VTX::Renderer
 				_updateGraphicsConfig = true;
 			}
 		}
-		if ( _hasDirty( _renderer._dirtyRenderer, RendererDirty::MATERIAL_TEXTURES ) )
+		if ( _hasDirty( _impl.dirtyRenderer, RendererDirty::MATERIAL_TEXTURES ) )
 		{
 			try
 			{
-				Builder::PostProcess::Shading::loadMaterialTextures( _renderer._context, shading );
+				Builder::PostProcess::Shading::loadMaterialTextures( _impl.context, shading );
 			}
 			catch ( const std::exception & p_e )
 			{
@@ -540,26 +540,26 @@ namespace VTX::Renderer
 		if ( _updateRepresentations )
 		{
 			Builder::State::Representation::upload(
-				_renderer._context, Builder::State::RepresentationAttribute::build( _renderer._representations )
+				_impl.context, Builder::State::RepresentationAttribute::build( _impl.representations )
 			);
 		}
 		if ( _updateGraphicsConfig )
 		{
-			Builder::State::GraphicsConfig::upload( _renderer._context, _renderer._graphicsConfig.data );
+			Builder::State::GraphicsConfig::upload( _impl.context, _impl.graphicsConfig.data );
 		}
 		if ( _updateColorLayout )
 		{
 			Builder::State::ColorLayout::upload(
-				_renderer._context, Builder::State::ColorLayoutAttribute::buildLinearPages( _renderer._colorLayout )
+				_impl.context, Builder::State::ColorLayoutAttribute::buildLinearPages( _impl.colorLayout )
 			);
 		}
 	}
 
 	void Renderer::_clearDirty() noexcept
 	{
-		_dirtyRenderer = RendererDirty::NONE;
-		_dirtySystems.clear();
-		_dirtyRepresentations.clear();
-		_flushRetried = false;
+		_impl->dirtyRenderer = RendererDirty::NONE;
+		_impl->dirtySystems.clear();
+		_impl->dirtyRepresentations.clear();
+		_impl->flushRetried = false;
 	}
 } // namespace VTX::Renderer

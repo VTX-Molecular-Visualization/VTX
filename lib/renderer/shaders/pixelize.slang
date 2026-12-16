@@ -1,3 +1,4 @@
+import fullscreen;
 import packed_data;
 import pixel_grid;
 import texture_size;
@@ -15,9 +16,9 @@ struct Uniforms
 ConstantBuffer<Uniforms> uniforms;
 
 [shader( "vertex" )]
-float4 vertexMain( [[vk::location( 0 )]] float3 inPosition : POSITION ) : SV_Position
+float4 vertexMain( const uint p_vertexId : SV_VertexID ) : SV_Position
 {
-	return float4( inPosition, 1.f );
+	return fullscreenPosition( p_vertexId );
 }
 
 [shader( "fragment" )]

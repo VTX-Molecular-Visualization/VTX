@@ -5,7 +5,6 @@
 #include "renderer/context/command_buffer.hpp"
 #include <util/constants.hpp>
 #include <util/hashing.hpp>
-#include <util/type_traits.hpp>
 #include <utility>
 
 namespace VTX::Renderer::Context::Executor
@@ -25,11 +24,7 @@ namespace VTX::Renderer::Context::Executor
 		 * @brief Execute a single command.
 		 */
 		template<typename PayLoad>
-		void execute( const PayLoad & ) const noexcept
-		{
-			// Display an error with payload type.
-			VTX_ERROR( "OpenGL::execute: unknown payload type {}", Util::typeName<PayLoad>() );
-		}
+		void execute( const PayLoad & ) const = delete;
 
 		bool beginFrameTiming() const noexcept
 		{
@@ -65,6 +60,7 @@ namespace VTX::Renderer::Context::Executor
 
 			// Bind framebuffer.
 			_backend.framebuffer( p_payload.framebuffer ).bind();
+			_backend.vertexArray().bind();
 			glViewport( 0, 0, static_cast<GLsizei>( p_payload.width ), static_cast<GLsizei>( p_payload.height ) );
 
 			// Setting flags.
@@ -123,8 +119,7 @@ namespace VTX::Renderer::Context::Executor
 			// Shader-visible buffers.
 			for ( const auto & bufferBinding : rt.buffers )
 			{
-				const Backend::GL::Buffer & buffer = _backend.buffer( bufferBinding.buffer );
-				buffer.bind( _toGLShaderTarget( bufferBinding.usage ), bufferBinding.binding );
+				_backend.buffer( bufferBinding.buffer ).bind( bufferBinding.target, bufferBinding.binding );
 			}
 
 			_dumpGLError();
@@ -136,14 +131,12 @@ namespace VTX::Renderer::Context::Executor
 			assert( p_payload.first <= static_cast<uint64_t>( TypeMax<GLint> ) );
 			assert( p_payload.count <= static_cast<uint64_t>( TypeMax<GLsizei> ) );
 
-			_backend.vertexArray( p_payload.pipeline ).bind();
 			_backend.program( p_payload.program ).use();
-			_backend.vertexArray( p_payload.pipeline )
-				.drawArrays(
-					_toGL( p_payload.primitive ),
-					static_cast<GLint>( p_payload.first ),
-					static_cast<GLsizei>( p_payload.count )
-				);
+			Backend::GL::VertexArray::drawArrays(
+				_toGL( p_payload.primitive ),
+				static_cast<GLint>( p_payload.first ),
+				static_cast<GLsizei>( p_payload.count )
+			);
 
 			_dumpGLError();
 		}
@@ -154,17 +147,14 @@ namespace VTX::Renderer::Context::Executor
 			assert( p_payload.count <= static_cast<uint64_t>( TypeMax<GLsizei> ) );
 			assert( p_payload.first <= TypeMax<uintptr_t> / sizeof( uint32_t ) );
 
-			const auto & vao = _backend.vertexArray( p_payload.pipeline );
-			vao.bind();
-			vao.bindElementBuffer( _backend.buffer( p_payload.indexBuffer ) );
+			_backend.vertexArray().bindElementBuffer( _backend.buffer( p_payload.indexBuffer ) );
 			_backend.program( p_payload.program ).use();
-			_backend.vertexArray( p_payload.pipeline )
-				.drawElements(
-					_toGL( p_payload.primitive ),
-					static_cast<GLsizei>( p_payload.count ),
-					GL_UNSIGNED_INT,
-					reinterpret_cast<const void *>( static_cast<uintptr_t>( p_payload.first * sizeof( uint32_t ) ) )
-				);
+			Backend::GL::VertexArray::drawElements(
+				_toGL( p_payload.primitive ),
+				static_cast<GLsizei>( p_payload.count ),
+				GL_UNSIGNED_INT,
+				reinterpret_cast<const void *>( static_cast<uintptr_t>( p_payload.first * sizeof( uint32_t ) ) )
+			);
 
 			_dumpGLError();
 		}
@@ -180,46 +170,16 @@ namespace VTX::Renderer::Context::Executor
 				return;
 			}
 
-			_backend.vertexArray( p_payload.pipeline ).bind();
 			indirectBuffer.bind( GL_DRAW_INDIRECT_BUFFER );
 			indirectBuffer.bind( GL_PARAMETER_BUFFER );
 			_backend.program( p_payload.program ).use();
-			_backend.vertexArray( p_payload.pipeline )
-				.multiDrawArraysIndirectCount(
-					_toGL( p_payload.primitive ),
-					reinterpret_cast<const void *>( static_cast<uintptr_t>( p_payload.commandOffset ) ),
-					p_payload.countOffset,
-					drawCapacity,
-					static_cast<GLsizei>( p_payload.commandStride )
-				);
-
-			_dumpGLError();
-		}
-
-		void execute( const PayloadDrawIndirectReadable & p_payload ) const noexcept
-		{
-			const Backend::GL::Buffer & indirectBuffer = _backend.buffer( p_payload.indirectBuffer );
-			const GLsizei				drawCapacity
-				= _drawCapacity( indirectBuffer, p_payload.commandOffset, p_payload.commandStride );
-
-			if ( drawCapacity == 0 )
-			{
-				return;
-			}
-
-			_backend.vertexArray( p_payload.pipeline ).bind();
-			indirectBuffer.bind( GL_DRAW_INDIRECT_BUFFER );
-			indirectBuffer.bind( GL_PARAMETER_BUFFER );
-			indirectBuffer.bind( GL_SHADER_STORAGE_BUFFER, p_payload.shaderStorageBinding );
-			_backend.program( p_payload.program ).use();
-			_backend.vertexArray( p_payload.pipeline )
-				.multiDrawArraysIndirectCount(
-					_toGL( p_payload.primitive ),
-					reinterpret_cast<const void *>( static_cast<uintptr_t>( p_payload.commandOffset ) ),
-					p_payload.countOffset,
-					drawCapacity,
-					static_cast<GLsizei>( p_payload.commandStride )
-				);
+			Backend::GL::VertexArray::multiDrawArraysIndirectCount(
+				_toGL( p_payload.primitive ),
+				reinterpret_cast<const void *>( static_cast<uintptr_t>( p_payload.commandOffset ) ),
+				p_payload.countOffset,
+				drawCapacity,
+				static_cast<GLsizei>( p_payload.commandStride )
+			);
 
 			_dumpGLError();
 		}
@@ -235,52 +195,18 @@ namespace VTX::Renderer::Context::Executor
 				return;
 			}
 
-			const auto & vao = _backend.vertexArray( p_payload.pipeline );
-			vao.bind();
-			vao.bindElementBuffer( _backend.buffer( p_payload.indiceBuffer ) );
+			_backend.vertexArray().bindElementBuffer( _backend.buffer( p_payload.indiceBuffer ) );
 			indirectBuffer.bind( GL_DRAW_INDIRECT_BUFFER );
 			indirectBuffer.bind( GL_PARAMETER_BUFFER );
 			_backend.program( p_payload.program ).use();
-			_backend.vertexArray( p_payload.pipeline )
-				.multiDrawElementsIndirectCount(
-					_toGL( p_payload.primitive ),
-					GL_UNSIGNED_INT,
-					reinterpret_cast<const void *>( static_cast<uintptr_t>( p_payload.commandOffset ) ),
-					p_payload.countOffset,
-					drawCapacity,
-					static_cast<GLsizei>( p_payload.commandStride )
-				);
-
-			_dumpGLError();
-		}
-
-		void execute( const PayloadDrawIndexedIndirectReadable & p_payload ) const noexcept
-		{
-			const Backend::GL::Buffer & indirectBuffer = _backend.buffer( p_payload.indirectBuffer );
-			const GLsizei				drawCapacity
-				= _drawCapacity( indirectBuffer, p_payload.commandOffset, p_payload.commandStride );
-
-			if ( drawCapacity == 0 )
-			{
-				return;
-			}
-
-			const auto & vao = _backend.vertexArray( p_payload.pipeline );
-			vao.bind();
-			vao.bindElementBuffer( _backend.buffer( p_payload.indiceBuffer ) );
-			indirectBuffer.bind( GL_DRAW_INDIRECT_BUFFER );
-			indirectBuffer.bind( GL_PARAMETER_BUFFER );
-			indirectBuffer.bind( GL_SHADER_STORAGE_BUFFER, p_payload.shaderStorageBinding );
-			_backend.program( p_payload.program ).use();
-			_backend.vertexArray( p_payload.pipeline )
-				.multiDrawElementsIndirectCount(
-					_toGL( p_payload.primitive ),
-					GL_UNSIGNED_INT,
-					reinterpret_cast<const void *>( static_cast<uintptr_t>( p_payload.commandOffset ) ),
-					p_payload.countOffset,
-					drawCapacity,
-					static_cast<GLsizei>( p_payload.commandStride )
-				);
+			Backend::GL::VertexArray::multiDrawElementsIndirectCount(
+				_toGL( p_payload.primitive ),
+				GL_UNSIGNED_INT,
+				reinterpret_cast<const void *>( static_cast<uintptr_t>( p_payload.commandOffset ) ),
+				p_payload.countOffset,
+				drawCapacity,
+				static_cast<GLsizei>( p_payload.commandStride )
+			);
 
 			_dumpGLError();
 		}
@@ -429,26 +355,8 @@ namespace VTX::Renderer::Context::Executor
 			case E_PRIMITIVE::LINES: return GL_LINES;
 			case E_PRIMITIVE::TRIANGLES: return GL_TRIANGLES;
 			case E_PRIMITIVE::TRIANGLE_STRIP: return GL_TRIANGLE_STRIP;
-			case E_PRIMITIVE::PATCHES: return GL_PATCHES;
 			default: assert( false ); return GL_INVALID_INDEX;
 			}
-		}
-
-		static constexpr GLenum _toGLShaderTarget( const Desc::E_BUFFER_USAGE p_usage ) noexcept
-		{
-			using namespace Desc;
-
-			if ( Util::Enum::hasAnyBit( p_usage, E_BUFFER_USAGE::UNIFORM ) )
-			{
-				return GL_UNIFORM_BUFFER;
-			}
-			if ( Util::Enum::hasAnyBit( p_usage, E_BUFFER_USAGE::STORAGE ) )
-			{
-				return GL_SHADER_STORAGE_BUFFER;
-			}
-
-			assert( false );
-			return GL_INVALID_INDEX;
 		}
 
 		static GLsizei _drawCapacity(

@@ -13,18 +13,18 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		addWidget( Helper::makeQObject<QLabel>( "Near", this ) );
 		_sliderNear = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderNear );
-		_sliderNear->setMinimum( FOG_NEAR_MIN );
-		_sliderNear->setMaximum( FOG_NEAR_MAX );
+		_sliderNear->setMinimum( Config::FOG_NEAR_MIN );
+		_sliderNear->setMaximum( Config::FOG_NEAR_MAX );
 		addWidget( Helper::makeQObject<QLabel>( "Far", this ) );
 		_sliderFar = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderFar );
-		_sliderFar->setMinimum( FOG_FAR_MIN );
-		_sliderFar->setMaximum( FOG_FAR_MAX );
+		_sliderFar->setMinimum( Config::FOG_FAR_MIN );
+		_sliderFar->setMaximum( Config::FOG_FAR_MAX );
 		addWidget( Helper::makeQObject<QLabel>( "Density", this ) );
 		_sliderDensity = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderDensity );
-		_sliderDensity->setMinimum( FOG_DENSITY_MIN );
-		_sliderDensity->setMaximum( FOG_DENSITY_MAX );
+		_sliderDensity->setMinimum( Config::FOG_DENSITY_MIN );
+		_sliderDensity->setMaximum( Config::FOG_DENSITY_MAX );
 
 		connect(
 			this,
@@ -62,7 +62,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		const QSignalBlocker blockerNear( _sliderNear );
 		const QSignalBlocker blockerFar( _sliderFar );
 		const QSignalBlocker blockerDensity( _sliderDensity );
-		const auto			 config = p_config.fog.value_or( VTX::Renderer::FogConfig {} );
+		const auto			 config = p_config.fog.value_or( VTX::Renderer::Config::Fog {} );
 		setChecked( p_config.fog.has_value() );
 		_colorPicker->setColor( Helper::toQColor( config.color ) );
 		_sliderNear->setValue( config.near );

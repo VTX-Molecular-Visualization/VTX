@@ -1,6 +1,7 @@
 module common;
 
 import camera;
+import fullscreen;
 import packed_data;
 import texture_size;
 
@@ -56,14 +57,14 @@ public interface ILighting
 	static float compute( const UnpackedData p_data, const float3 p_lightDirection );
 };
 
-public ShadingVertex shadingVertex( const float3 p_position )
+public ShadingVertex shadingVertex( const uint p_vertexId )
 {
 	ShadingVertex output;
-	output.position = float4( p_position, 1.f );
+	output.position = fullscreenPosition( p_vertexId );
 
 	const float	 aspect		   = float( camera.resolution.x ) / float( camera.resolution.y );
 	const float3 viewDirection = float3(
-		p_position.x * aspect * camera.tanHalfFov, p_position.y * camera.tanHalfFov, -1.f
+		output.position.x * aspect * camera.tanHalfFov, output.position.y * camera.tanHalfFov, -1.f
 	);
 	output.worldDirection = mul( float3x3( camera.matrixViewInv ), viewDirection );
 	return output;

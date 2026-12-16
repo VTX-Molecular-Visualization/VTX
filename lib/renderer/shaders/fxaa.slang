@@ -1,3 +1,4 @@
+import fullscreen;
 import texture_size;
 
 // #define MANUAL_SRGB
@@ -38,9 +39,9 @@ static const float AA_QUALITY[ 12 ] = { 1.f, 1.f, 1.f, 1.f, 1.f, 1.5f, 2.f, 2.f,
 static const float3 luma = float3( 0.299f, 0.587f, 0.114f );
 
 [shader( "vertex" )]
-float4 vertexMain( [[vk::location( 0 )]] float3 inPosition : POSITION ) : SV_Position
+float4 vertexMain( const uint p_vertexId : SV_VertexID ) : SV_Position
 {
-	return float4( inPosition, 1.f );
+	return fullscreenPosition( p_vertexId );
 }
 
 float rgb2lumaSrgb( const float3 p_srgb ) { return dot( p_srgb, luma ); }

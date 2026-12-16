@@ -14,7 +14,7 @@ namespace VTX::Renderer::Builder::State
 	void GraphicsConfig::upload( Context::ContextWrapper & p_context, const VTX::Renderer::GraphicsConfig & p_config )
 	{
 		PostProcess::Shading::upload( p_context, p_config.shading, p_config.fog, p_config.ssao );
-		if ( p_config.shading.mode == E_SHADING::PBR )
+		if ( p_config.shading.mode == Config::E_SHADING::PBR )
 		{
 			PostProcess::ToneMapping::upload( p_context, p_config.toneMapping );
 		}

@@ -1,6 +1,8 @@
 #include "renderer/context/parameter_binding.hpp"
 #include "renderer/binary_buffer.hpp"
 #include <algorithm>
+#include <cassert>
+#include <string>
 #include <util/enum.hpp>
 #include <util/exceptions.hpp>
 
@@ -28,19 +30,6 @@ namespace VTX::Renderer::Context::ParameterBinding
 			}
 			const Geometry & geometry = itGeometry->second;
 
-			const auto itLayout = p_resources.vertexStreams.find( geometry.vertexLayout );
-			if ( itLayout != p_resources.vertexStreams.end() )
-			{
-				const auto itAttribute = std::ranges::find_if(
-					itLayout->second.attributes,
-					[ & ]( const VertexAttribute & p_attribute ) { return p_attribute.parameter == p_parameter; }
-				);
-				if ( itAttribute != itLayout->second.attributes.end() )
-				{
-					return itAttribute->name;
-				}
-			}
-
 			for ( const std::optional<Key> & key : { geometry.indiceBuffer, geometry.indirectBuffer } )
 			{
 				if ( not key )
@@ -58,108 +47,119 @@ namespace VTX::Renderer::Context::ParameterBinding
 			return std::nullopt;
 		}
 
-		std::optional<Desc::Key> findVertexAttributeBufferKey(
+		const Desc::ResourceBinding * findBinding(
+			const std::vector<Desc::ResourceBinding> & p_bindings,
+			const Desc::E_RESOURCE_TYPE				   p_type,
+			const std::string &						   p_parameter
+		)
+		{
+			const auto it = std::ranges::find_if(
+				p_bindings,
+				[ & ]( const Desc::ResourceBinding & p_binding )
+				{ return p_binding.type == p_type && p_binding.parameter == p_parameter; }
+			);
+
+			return it == p_bindings.end() ? nullptr : &*it;
+		}
+
+		std::optional<Desc::Key> findBufferKey(
+			const Desc::Pass &		p_pass,
+			const Desc::Program &	p_program,
 			const Desc::Resources & p_resources,
 			const std::string &		p_parameter
 		)
 		{
 			using namespace Desc;
 
-			std::optional<Key> result;
-			for ( const auto & [ name, layout ] : p_resources.vertexStreams )
+			if ( p_parameter == PROGRAM_UNIFORMS_PARAMETER )
 			{
-				for ( const VertexAttribute & attribute : layout.attributes )
+				return p_program.uniforms.empty() ? std::nullopt : std::optional<Key> { p_program.name };
+			}
+
+			for ( const std::vector<ResourceBinding> * const bindings : { &p_pass.inputs, &p_pass.outputs } )
+			{
+				const ResourceBinding * const binding = findBinding( *bindings, E_RESOURCE_TYPE::BUFFER, p_parameter );
+				if ( binding != nullptr )
 				{
-					if ( attribute.parameter != p_parameter )
-					{
-						continue;
-					}
-
-					if ( result && *result != attribute.name )
-					{
-						throw GraphicException( "Parameter '{}' matches several vertex attributes: '{}' and '{}'",
-												p_parameter,
-												*result,
-												attribute.name );
-					}
-
-					result = attribute.name;
+					return binding->primary;
 				}
 			}
 
-			return result;
+			const std::optional<Key> geometryKey = findGeometryBufferKey( p_program, p_resources, p_parameter );
+			if ( geometryKey )
+			{
+				return geometryKey;
+			}
+
+			constexpr E_BUFFER_USAGE geometryUsage = E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::INDIRECT;
+
+			std::optional<Key> bufferKey;
+			for ( const auto & [ key, buffer ] : p_resources.buffers )
+			{
+				if ( buffer.parameter != p_parameter || Util::Enum::hasAnyBit( buffer.usage, geometryUsage ) )
+				{
+					continue;
+				}
+
+				if ( bufferKey )
+				{
+					throw GraphicException(
+						"Parameter '{}' matches several buffers: '{}' and '{}'", p_parameter, *bufferKey, key
+					);
+				}
+
+				bufferKey = key;
+			}
+
+			return bufferKey;
 		}
 	} // namespace
 
-	const Desc::ResourceBinding * findBinding(
-		const std::vector<Desc::ResourceBinding> & p_bindings,
-		const Desc::E_RESOURCE_TYPE				   p_type,
-		const std::string &						   p_parameter
-	)
-	{
-		const auto it = std::ranges::find_if(
-			p_bindings,
-			[ & ]( const Desc::ResourceBinding & p_binding )
-			{ return p_binding.type == p_type && p_binding.parameter == p_parameter; }
-		);
-
-		return it == p_bindings.end() ? nullptr : &*it;
-	}
-
-	std::optional<Desc::Key> findBufferKey(
-		const Desc::Pass &		p_pass,
-		const Desc::Program &	p_program,
-		const Desc::Resources & p_resources,
-		const std::string &		p_parameter
+	std::vector<ResolvedParameter> resolveProgramParameters(
+		const Desc::Pass &					   p_pass,
+		const Desc::Program &				   p_program,
+		const Desc::Resources &				   p_resources,
+		const std::vector<Shader::Parameter> & p_parameters
 	)
 	{
 		using namespace Desc;
 
-		if ( p_parameter == PROGRAM_UNIFORMS_PARAMETER )
-		{
-			return p_program.uniforms.empty() ? std::nullopt : std::optional<Key> { p_program.name };
-		}
+		std::vector<ResolvedParameter> resolved;
+		resolved.reserve( p_parameters.size() );
 
-		for ( const std::vector<ResourceBinding> * const bindings : { &p_pass.inputs, &p_pass.outputs } )
+		for ( const Shader::Parameter & parameter : p_parameters )
 		{
-			const ResourceBinding * const binding = findBinding( *bindings, E_RESOURCE_TYPE::BUFFER, p_parameter );
-			if ( binding != nullptr )
+			if ( parameter.kind == Shader::E_PARAMETER_KIND::TEXTURE )
 			{
-				return binding->primary;
-			}
-		}
+				const ResourceBinding * const input
+					= findBinding( p_pass.inputs, E_RESOURCE_TYPE::TEXTURE, parameter.name );
+				if ( input == nullptr )
+				{
+					throw GraphicException(
+						"No texture input of pass '{}' is bound to parameter '{}' of program '{}'",
+						p_pass.name,
+						parameter.name,
+						p_program.name
+					);
+				}
 
-		const std::optional<Key> geometryKey = findGeometryBufferKey( p_program, p_resources, p_parameter );
-		if ( geometryKey )
-		{
-			return geometryKey;
-		}
-
-		constexpr E_BUFFER_USAGE geometryUsage = E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::INDIRECT;
-
-		std::optional<Key> bufferKey;
-		for ( const auto & [ key, buffer ] : p_resources.buffers )
-		{
-			if ( buffer.parameter != p_parameter || Util::Enum::hasAnyBit( buffer.usage, geometryUsage ) )
-			{
+				assert( input->secondary );
+				resolved.emplace_back( parameter.kind, input->primary, input->secondary, parameter.binding );
 				continue;
 			}
 
-			if ( bufferKey )
+			const std::optional<Key> bufferKey = findBufferKey( p_pass, p_program, p_resources, parameter.name );
+			if ( not bufferKey )
 			{
 				throw GraphicException(
-					"Parameter '{}' matches several buffers: '{}' and '{}'", p_parameter, *bufferKey, key
+					"No buffer is bound to parameter '{}' of program '{}'", parameter.name, p_program.name
 				);
 			}
 
-			bufferKey = key;
-		}
-		if ( bufferKey )
-		{
-			return bufferKey;
+			resolved.emplace_back( parameter.kind, *bufferKey, std::nullopt, parameter.binding );
 		}
 
-		return findVertexAttributeBufferKey( p_resources, p_parameter );
+		return resolved;
 	}
 
 	std::optional<Desc::Buffer> programUniformBuffer( const Desc::Program & p_program )
@@ -212,10 +212,12 @@ namespace VTX::Renderer::Context::ParameterBinding
 
 		if ( it->fields.size() != p_program.uniforms.size() )
 		{
-			throw GraphicException( "Program '{}' declares {} uniforms, its shader expects {}",
-									p_program.name,
-									p_program.uniforms.size(),
-									it->fields.size() );
+			throw GraphicException(
+				"Program '{}' declares {} uniforms, its shader expects {}",
+				p_program.name,
+				p_program.uniforms.size(),
+				it->fields.size()
+			);
 		}
 
 		BinaryBuffer<E_LAYOUT_TYPE::Std140> layout;

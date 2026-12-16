@@ -1,4 +1,5 @@
 #include "renderer/renderer.hpp"
+#include "renderer/renderer_impl.hpp"
 #include "renderer/builder/render_graph_build.hpp"
 #include "renderer/builder/state/representation_attribute.hpp"
 #include "renderer/builder/system/registry.hpp"
@@ -8,13 +9,23 @@
 
 namespace VTX::Renderer
 {
-	Renderer::Renderer( const size_t p_width, const size_t p_height ) : _width( p_width ), _height( p_height ) {}
+	Renderer::Renderer( const size_t p_width, const size_t p_height ) : _impl( std::make_unique<Impl>() )
+	{
+		_impl->width  = p_width;
+		_impl->height = p_height;
+	}
+
+	Renderer::~Renderer() = default;
+
+	size_t Renderer::width() const noexcept { return _impl->width; }
+
+	size_t Renderer::height() const noexcept { return _impl->height; }
 
 	void Renderer::_setNullBackend()
 	{
 		const Util::ScopedChrono timer( "[RENDERER] setNullBackend" );
 
-		_context.setNullBackend();
+		_impl->context.setNullBackend();
 		try
 		{
 			_rebuildCommandBuffer();
@@ -32,7 +43,7 @@ namespace VTX::Renderer
 	{
 		const Util::ScopedChrono timer( "[RENDERER] setBackend / headless context" );
 
-		_context.setBackend( _width, _height, p_contextInfo, getShadersDir( p_applicationDir ) );
+		_impl->context.setBackend( _impl->width, _impl->height, p_contextInfo, getShadersDir( p_applicationDir ) );
 		_onBackendSet();
 	}
 
@@ -40,7 +51,7 @@ namespace VTX::Renderer
 	{
 		const Util::ScopedChrono timer( "[RENDERER] setBackend / external context" );
 
-		_context.setBackend( _width, _height, p_contextInfo, getShadersDir( p_applicationDir ) );
+		_impl->context.setBackend( _impl->width, _impl->height, p_contextInfo, getShadersDir( p_applicationDir ) );
 		_onBackendSet();
 	}
 
@@ -50,10 +61,10 @@ namespace VTX::Renderer
 		{
 			_rebuildCommandBuffer();
 			_markDirty( Cache::E_RENDERER_DIRTY::ENVIRONMENT );
-			_context.fillInfos( _infos );
+			_impl->context.fillInfos( _impl->infos );
 			if ( onReady )
 			{
-				onReady( _infos );
+				onReady( _impl->infos );
 			}
 		}
 		catch ( const std::exception & p_e )
@@ -66,7 +77,7 @@ namespace VTX::Renderer
 
 	void Renderer::setDefaultFramebuffer( const uint32_t p_id )
 	{
-		_context.setDefaultFramebuffer( p_id );
+		_impl->context.setDefaultFramebuffer( p_id );
 		_markDirty( Cache::E_RENDERER_DIRTY::COMMAND_BUFFER | Cache::E_RENDERER_DIRTY::NEED_UPDATE );
 	}
 
@@ -74,7 +85,7 @@ namespace VTX::Renderer
 	{
 		const Util::ScopedChrono timer( "[RENDERER] resize" );
 
-		const size_t maxSize = _infos.maxTextureSize;
+		const size_t maxSize = _impl->infos.maxTextureSize;
 		if ( maxSize != 0 && ( p_width > maxSize || p_height > maxSize ) )
 		{
 			throw GraphicException(
@@ -84,14 +95,14 @@ namespace VTX::Renderer
 
 		VTX_TRACE( "Resizing renderer to {}x{}", p_width, p_height );
 
-		_width	= p_width;
-		_height = p_height;
+		_impl->width  = p_width;
+		_impl->height = p_height;
 
-		_context.resize(
+		_impl->context.resize(
 			static_cast<uint32_t>( p_width ),
 			static_cast<uint32_t>( p_height ),
-			_graph.getPasses(),
-			_graph.getResources().textures
+			_impl->graph.getPasses(),
+			_impl->graph.getResources().textures
 		);
 		_markDirty(
 			Cache::E_RENDERER_DIRTY::COMMAND_BUFFER | Cache::E_RENDERER_DIRTY::CAMERA
@@ -101,24 +112,24 @@ namespace VTX::Renderer
 
 	void Renderer::clear()
 	{
-		_context.clear();
-		_graph.clear();
-		_voxels = {};
+		_impl->context.clear();
+		_impl->graph.clear();
+		_impl->voxels = {};
 		_clearDirty();
 	}
 
 	bool Renderer::render( const float p_deltaTime, const float p_elapsedTime ) noexcept
 	try
 	{
-		const bool hasDirty = _dirtyRenderer != Cache::E_RENDERER_DIRTY::NONE || not _dirtySystems.empty()
-							  || not _dirtyRepresentations.empty();
+		const bool hasDirty = _impl->dirtyRenderer != Cache::E_RENDERER_DIRTY::NONE || not _impl->dirtySystems.empty()
+							  || not _impl->dirtyRepresentations.empty();
 		const auto recoverFromFlushFailure = [ this ]()
 		{
-			if ( not _flushRetried )
+			if ( not _impl->flushRetried )
 			{
-				_flushRetried = true;
+				_impl->flushRetried = true;
 				_markDirty( Cache::E_RENDERER_DIRTY::ALL );
-				_onPending();
+				_impl->onPending();
 				VTX_WARNING( "Renderer update will be retried with a full refresh" );
 				return;
 			}
@@ -132,7 +143,7 @@ namespace VTX::Renderer
 			try
 			{
 				_flushDirty();
-				_flushRetried = false;
+				_impl->flushRetried = false;
 			}
 			catch ( const std::exception & p_e )
 			{
@@ -148,10 +159,10 @@ namespace VTX::Renderer
 			}
 		}
 
-		if ( hasDirty || _forceUpdate )
+		if ( hasDirty || _impl->forceUpdate )
 		{
 			_render( p_deltaTime, p_elapsedTime );
-			if ( _forceUpdate )
+			if ( _impl->forceUpdate )
 			{
 				_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
 			}
@@ -175,23 +186,23 @@ namespace VTX::Renderer
 
 		const size_t				currentWidth		  = width();
 		const size_t				currentHeight		  = height();
-		const Cache::Camera			currentCamera		  = _camera;
-		const Cache::GraphicsConfig currentGraphicsConfig = _graphicsConfig;
+		const Cache::Camera			currentCamera		  = _impl->camera;
+		const Cache::GraphicsConfig currentGraphicsConfig = _impl->graphicsConfig;
 
 		const auto snapshotOffscreen = [ this ]()
 		{
-			_context.setRenderTarget( Desc::E_RENDER_TARGET::OFFSCREEN );
+			_impl->context.setRenderTarget( Desc::E_RENDER_TARGET::OFFSCREEN );
 			_markDirty( Cache::E_RENDERER_DIRTY::COMMAND_BUFFER );
 			_flushDirty();
 			_render( 0.f, 0.f );
 
 			// TODO: get last pass instead of hardcoding post-process output.
-			return _context.getTextureData( "FXAA", Desc::E_FORMAT::RGBA8UI );
+			return _impl->context.getTextureData( "FXAA", Desc::E_FORMAT::RGBA8UI );
 		};
 
 		const auto restoreScreenRenderTarget = [ this ]()
 		{
-			_context.setRenderTarget( Desc::E_RENDER_TARGET::SCREEN );
+			_impl->context.setRenderTarget( Desc::E_RENDER_TARGET::SCREEN );
 			_markDirty( Cache::E_RENDERER_DIRTY::COMMAND_BUFFER );
 			_flushDirty();
 			_render( 0.f, 0.f );
@@ -199,19 +210,19 @@ namespace VTX::Renderer
 
 		const auto restoreCurrentState = [ this, currentWidth, currentHeight, currentCamera ]()
 		{
-			_camera = currentCamera;
+			_impl->camera = currentCamera;
 			resize( currentWidth, currentHeight );
 		};
 
 		const auto restoreGraphicsConfig = [ this, currentGraphicsConfig ]()
 		{
-			_graphicsConfig = currentGraphicsConfig;
+			_impl->graphicsConfig = currentGraphicsConfig;
 			_markDirty( Cache::E_RENDERER_DIRTY::GRAPHICS_CONFIG );
 		};
 
 		if ( p_backgroundOpacity.has_value() )
 		{
-			_graphicsConfig.data.shading.colorBackground.a() = *p_backgroundOpacity;
+			_impl->graphicsConfig.data.shading.colorBackground.a() = *p_backgroundOpacity;
 			_markDirty( Cache::E_RENDERER_DIRTY::GRAPHICS_CONFIG );
 		}
 
@@ -233,9 +244,9 @@ namespace VTX::Renderer
 			}
 
 			resize( p_resolution->width, p_resolution->height );
-			_camera.camera.screenWidth	= p_resolution->width;
-			_camera.camera.screenHeight = p_resolution->height;
-			_camera.matProj				= _camera.camera.computeProjectionMatrix( _camera.position );
+			_impl->camera.camera.screenWidth  = p_resolution->width;
+			_impl->camera.camera.screenHeight = p_resolution->height;
+			_impl->camera.matProj			  = _impl->camera.camera.computeProjectionMatrix( _impl->camera.position );
 			_markDirty( Cache::E_RENDERER_DIRTY::CAMERA );
 
 			std::vector<std::byte> data = snapshotOffscreen();
@@ -276,7 +287,7 @@ namespace VTX::Renderer
 
 	Vec2i Renderer::getPickedIds( const size_t p_x, const size_t p_y ) const
 	{
-		std::vector<std::byte> data = _context.getTextureData( "Picking", {}, p_x, _height - p_y );
+		std::vector<std::byte> data = _impl->context.getTextureData( "Picking", {}, p_x, _impl->height - p_y );
 
 		assert( data.size() == sizeof( Vec2i ) );
 
@@ -290,17 +301,17 @@ namespace VTX::Renderer
 	{
 		if ( not p_refresh )
 		{
-			return _infos;
+			return _impl->infos;
 		}
 
-		_context.fillInfos( _infos );
+		_impl->context.fillInfos( _impl->infos );
 
-		return _infos;
+		return _impl->infos;
 	}
 
 	void Renderer::_rebuildCommandBuffer()
 	{
-		Builder::RenderGraphRuntime::rebuildCommandBuffer( _context, _queue, _graph.getResources() );
+		Builder::RenderGraphRuntime::rebuildCommandBuffer( _impl->context, _impl->queue, _impl->graph.getResources() );
 	}
 
 	void Renderer::setCamera(
@@ -310,13 +321,13 @@ namespace VTX::Renderer
 		const Mat4f &  p_matProj
 	)
 	{
-		_camera = { p_camera, p_position, p_matView, p_matProj };
+		_impl->camera = { p_camera, p_position, p_matView, p_matProj };
 		_markDirty( Cache::E_RENDERER_DIRTY::CAMERA );
 	}
 
 	void Renderer::setGraphicsConfig( const GraphicsConfig & p_config )
 	{
-		const ShadingConfig & currentShading = _graphicsConfig.data.shading;
+		const Config::Shading & currentShading = _impl->graphicsConfig.data.shading;
 		const bool environmentChanged = currentShading.environmentPath != p_config.shading.environmentPath
 										|| currentShading.backgroundMode != p_config.shading.backgroundMode
 										|| currentShading.environmentFaceSize != p_config.shading.environmentFaceSize;
@@ -330,10 +341,10 @@ namespace VTX::Renderer
 			  || currentMaterial.ambientOcclusionTexture != material.ambientOcclusionTexture
 			  || currentMaterial.emissiveTexture != material.emissiveTexture;
 		const Builder::PipelineConfig pipelineConfig = Builder::RenderGraphRuntime::pipelineConfig( p_config );
-		const bool					  graphReady	 = _config.has_value();
-		const bool					  graphChanged	 = not graphReady || *_config != pipelineConfig;
+		const bool					  graphReady	 = _impl->config.has_value();
+		const bool					  graphChanged	 = not graphReady || *_impl->config != pipelineConfig;
 
-		_graphicsConfig.data = p_config;
+		_impl->graphicsConfig.data = p_config;
 		_markDirty( Cache::E_RENDERER_DIRTY::GRAPHICS_CONFIG );
 		if ( graphChanged )
 		{
@@ -351,20 +362,20 @@ namespace VTX::Renderer
 
 	void Renderer::setColorLayout( const Color::Layout & p_layout )
 	{
-		_colorLayout.data = p_layout;
+		_impl->colorLayout.data = p_layout;
 		_markDirty( Cache::E_RENDERER_DIRTY::COLOR_LAYOUT );
 	}
 
 	void Renderer::setGradientLayouts( const Color::GradientLayoutArray & p_layouts )
 	{
-		_colorLayout.gradients = p_layouts;
+		_impl->colorLayout.gradients = p_layouts;
 		_markDirty( Cache::E_RENDERER_DIRTY::COLOR_LAYOUT );
 	}
 
 	Desc::Handle Renderer::addRepresentation( const Representation & p_representation )
 	{
 		const Desc::Handle handle
-			= _representations.emplace( Builder::State::RepresentationAttribute::buildCache( p_representation ) );
+			= _impl->representations.emplace( Builder::State::RepresentationAttribute::buildCache( p_representation ) );
 
 		_markDirty( Cache::E_RENDERER_DIRTY::REPRESENTATIONS );
 
@@ -376,57 +387,57 @@ namespace VTX::Renderer
 		const Cache::Representation::Data & p_representation
 	)
 	{
-		assert( _representations.contains( p_handle ) );
+		assert( _impl->representations.contains( p_handle ) );
 
-		_representations.get( p_handle ).data = p_representation;
+		_impl->representations.get( p_handle ).data = p_representation;
 	}
 
 	void Renderer::removeRepresentation( const Desc::Handle p_handle )
 	{
-		assert( _representations.contains( p_handle ) );
+		assert( _impl->representations.contains( p_handle ) );
 
-		_representations.erase( p_handle );
+		_impl->representations.erase( p_handle );
 
 		_markDirty( Cache::E_RENDERER_DIRTY::REPRESENTATIONS );
 	}
 
 	void Renderer::setRepresentationDirty( const Desc::Handle p_handle, const Cache::E_REPRESENTATION_DIRTY p_flags )
 	{
-		assert( _representations.contains( p_handle ) );
+		assert( _impl->representations.contains( p_handle ) );
 
 		_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
-		_dirtyRepresentations.emplace_back( p_handle, p_flags );
+		_impl->dirtyRepresentations.emplace_back( p_handle, p_flags );
 	}
 
 	Desc::Handle Renderer::addSystem( const Cache::System & p_system )
 	{
-		const Desc::Handle handle = _systems.emplace( p_system );
-		Builder::System::Registry::registerSystem( _systems, _geometries, _layouts, handle );
+		const Desc::Handle handle = _impl->systems.emplace( p_system );
+		Builder::System::Registry::registerSystem( _impl->systems, _impl->geometries, _impl->layouts, handle );
 
 		_markDirty( Cache::E_RENDERER_DIRTY::ALL );
-		_dirtySystems.emplace_back( handle, Cache::E_SYSTEM_DIRTY::ALL );
+		_impl->dirtySystems.emplace_back( handle, Cache::E_SYSTEM_DIRTY::ALL );
 
 		return handle;
 	}
 
 	void Renderer::patchSystem( const Desc::Handle p_handle, const Cache::System::Data & p_system )
 	{
-		assert( _systems.contains( p_handle ) );
+		assert( _impl->systems.contains( p_handle ) );
 
-		_systems.get( p_handle ).data = p_system;
+		_impl->systems.get( p_handle ).data = p_system;
 	}
 
 	void Renderer::removeSystem( const Desc::Handle p_handle )
 	{
-		assert( _systems.contains( p_handle ) );
+		assert( _impl->systems.contains( p_handle ) );
 
 		_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
-		_dirtySystems.emplace_back( p_handle, Cache::E_SYSTEM_DIRTY::DELETING );
+		_impl->dirtySystems.emplace_back( p_handle, Cache::E_SYSTEM_DIRTY::DELETING );
 	}
 
 	Desc::Handle Renderer::addMesh( const Cache::Mesh & p_mesh )
 	{
-		const Desc::Handle handle = _meshes.emplace( p_mesh );
+		const Desc::Handle handle = _impl->meshes.emplace( p_mesh );
 		_markDirty( Cache::E_RENDERER_DIRTY::ALL );
 
 		return handle;
@@ -434,76 +445,101 @@ namespace VTX::Renderer
 
 	void Renderer::patchMesh( const Desc::Handle p_handle, const Core::Struct::Mesh & p_mesh )
 	{
-		assert( _meshes.contains( p_handle ) );
+		assert( _impl->meshes.contains( p_handle ) );
 
-		_meshes.get( p_handle ).data = &p_mesh;
+		_impl->meshes.get( p_handle ).data = &p_mesh;
 	}
 
 	void Renderer::removeMesh( const Desc::Handle p_handle )
 	{
-		assert( _meshes.contains( p_handle ) );
+		assert( _impl->meshes.contains( p_handle ) );
 
-		_meshes.erase( p_handle );
+		_impl->meshes.erase( p_handle );
 		_markDirty( Cache::E_RENDERER_DIRTY::ALL );
 	}
 
 	void Renderer::setMeshTransform( const Desc::Handle p_handle, const Mat4f & p_transform )
 	{
-		assert( _meshes.contains( p_handle ) );
+		assert( _impl->meshes.contains( p_handle ) );
 
-		_meshes.get( p_handle ).transform = p_transform;
+		_impl->meshes.get( p_handle ).transform = p_transform;
 		_markDirty( Cache::E_RENDERER_DIRTY::MODELS );
 	}
 
 	void Renderer::setSystemTransform( const Desc::Handle p_handle, const Mat4f & p_transform )
 	{
-		assert( _systems.contains( p_handle ) );
+		assert( _impl->systems.contains( p_handle ) );
 
-		_systems.get( p_handle ).transform = p_transform;
+		_impl->systems.get( p_handle ).transform = p_transform;
 		_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
-		_dirtySystems.emplace_back( p_handle, Cache::E_SYSTEM_DIRTY::TRANSFORM );
+		_impl->dirtySystems.emplace_back( p_handle, Cache::E_SYSTEM_DIRTY::TRANSFORM );
 	}
 
 	void Renderer::setSystemPositions( const Desc::Handle p_handle, std::span<const Vec3f> p_positions )
 	{
-		assert( _systems.contains( p_handle ) );
+		assert( _impl->systems.contains( p_handle ) );
 
-		_systems.get( p_handle ).data.trajectory = p_positions;
+		_impl->systems.get( p_handle ).data.trajectory = p_positions;
 		_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
-		_dirtySystems.emplace_back( p_handle, Cache::E_SYSTEM_DIRTY::TRAJECTORY );
+		_impl->dirtySystems.emplace_back( p_handle, Cache::E_SYSTEM_DIRTY::TRAJECTORY );
 	}
 
 	void Renderer::setSystemDirty( const Desc::Handle p_handle, const Cache::E_SYSTEM_DIRTY p_flags )
 	{
-		assert( _systems.contains( p_handle ) );
+		assert( _impl->systems.contains( p_handle ) );
 
 		_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
-		_dirtySystems.emplace_back( p_handle, p_flags );
+		_impl->dirtySystems.emplace_back( p_handle, p_flags );
 	}
 
 	void Renderer::setVoxels( std::span<const Vec3f> p_mins, std::span<const Vec3f> p_maxs )
 	{
 		assert( p_mins.size() == p_maxs.size() );
 
-		_voxels.mins.assign( p_mins.begin(), p_mins.end() );
-		_voxels.maxs.assign( p_maxs.begin(), p_maxs.end() );
+		_impl->voxels.mins.assign( p_mins.begin(), p_mins.end() );
+		_impl->voxels.maxs.assign( p_maxs.begin(), p_maxs.end() );
 		_markDirty( Cache::E_RENDERER_DIRTY::VOXELS );
 	}
 
 	bool Renderer::_isClean() const noexcept
 	{
-		return _dirtyRenderer == Cache::E_RENDERER_DIRTY::NONE && _dirtySystems.empty()
-			   && _dirtyRepresentations.empty();
+		return _impl->dirtyRenderer == Cache::E_RENDERER_DIRTY::NONE && _impl->dirtySystems.empty()
+			   && _impl->dirtyRepresentations.empty();
 	}
 
 	void Renderer::_markDirty( const Cache::E_RENDERER_DIRTY p_flags ) noexcept
 	{
 		const bool wasClean = _isClean();
-		_dirtyRenderer |= p_flags;
+		_impl->dirtyRenderer |= p_flags;
 		if ( wasClean )
 		{
-			_onPending();
+			_impl->onPending();
 		}
 	}
 
+
+	void Renderer::setNeedUpdate() noexcept { _markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE ); }
+
+	void Renderer::setForceUpdate( const bool p_value ) noexcept
+	{
+		_impl->forceUpdate = p_value;
+		if ( _impl->forceUpdate )
+		{
+			_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
+		}
+	}
+
+	void Renderer::setVSync( const bool p_value ) { _impl->context.setOption( Desc::E_OPTION::VSYNC, p_value ); }
+
+	void Renderer::setGPUTiming( const bool p_value )
+	{
+		_impl->context.setOption( Desc::E_OPTION::GPU_TIMING, p_value );
+	}
+
+	void Renderer::setOnPending( const Util::AtomicCallback::Function p_function, void * const p_context ) noexcept
+	{
+		_impl->onPending.set( p_function, p_context );
+	}
+
+	void Renderer::_render( const float, const float ) const noexcept { _impl->context.execute(); }
 } // namespace VTX::Renderer

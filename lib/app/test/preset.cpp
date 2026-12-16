@@ -178,7 +178,7 @@ TEST_CASE( "VTX_APP - Preset - Out of range values", "[preset]" )
 	std::filesystem::create_directories( directory );
 
 	Renderer::GraphicsConfig config;
-	config.ssao		   = Renderer::SSAOConfig {};
+	config.ssao		   = Renderer::Config::SSAO {};
 	config.ssao->scale = 0.f;
 
 	IO::Json::Document ssao;
@@ -190,7 +190,7 @@ TEST_CASE( "VTX_APP - Preset - Out of range values", "[preset]" )
 
 	IO::Json::Document shading = ssao;
 	shading[ "name" ]							= "Invalid shading";
-	shading[ "data" ][ "ssao" ][ "scale" ]		= Renderer::SSAO_SCALE_DEFAULT;
+	shading[ "data" ][ "ssao" ][ "scale" ]		= Renderer::Config::SSAO_SCALE_DEFAULT;
 	shading[ "data" ][ "shading" ][ "mode" ]	= "COUNT";
 	IO::Json::write( directory / "shading.vtxpreset", shading );
 
@@ -199,7 +199,7 @@ TEST_CASE( "VTX_APP - Preset - Out of range values", "[preset]" )
 	const std::optional<Entity> clamped = Helper::Preset::getByName<Renderer::GraphicsConfig>( "Clamped SSAO" );
 	REQUIRE( clamped.has_value() );
 	REQUIRE( REG().get<Renderer::GraphicsConfig>( *clamped ).ssao.has_value() );
-	CHECK( REG().get<Renderer::GraphicsConfig>( *clamped ).ssao->scale == Renderer::SSAO_SCALE_MIN );
+	CHECK( REG().get<Renderer::GraphicsConfig>( *clamped ).ssao->scale == Renderer::Config::SSAO_SCALE_MIN );
 	CHECK( not Helper::Preset::exists<Renderer::GraphicsConfig>( "Invalid shading" ) );
 
 	ACTION().execute<Action::Preset::Add<Renderer::Representation>>( std::string_view( "Clamped representation" ) );
@@ -346,15 +346,15 @@ TEST_CASE( "VTX_APP - Preset - Default values", "[preset]" )
 	}
 
 	const Renderer::GraphicsConfig config {};
-	CHECK( config.ssao.has_value() == Renderer::ACTIVE_SSAO_DEFAULT );
-	CHECK( config.outline.has_value() == Renderer::ACTIVE_OUTLINE_DEFAULT );
-	CHECK( config.fog.has_value() == Renderer::ACTIVE_FOG_DEFAULT );
-	CHECK( config.chromaticAberration.has_value() == Renderer::ACTIVE_CHROMAB_DEFAULT );
-	CHECK( config.pixelize.has_value() == Renderer::ACTIVE_PIXELIZE_DEFAULT );
-	CHECK( config.crt.has_value() == Renderer::ACTIVE_CRT_DEFAULT );
-	CHECK( config.selection.has_value() == Renderer::ACTIVE_SELECTION_DEFAULT );
-	CHECK( config.shading.colorLight == Renderer::COLOR_LIGHT_DEFAULT );
-	CHECK( config.selection->color == Renderer::COLOR_SELECTION_DEFAULT );
+	CHECK( config.ssao.has_value() == Renderer::Config::ACTIVE_SSAO_DEFAULT );
+	CHECK( config.outline.has_value() == Renderer::Config::ACTIVE_OUTLINE_DEFAULT );
+	CHECK( config.fog.has_value() == Renderer::Config::ACTIVE_FOG_DEFAULT );
+	CHECK( config.chromaticAberration.has_value() == Renderer::Config::ACTIVE_CHROMAB_DEFAULT );
+	CHECK( config.pixelize.has_value() == Renderer::Config::ACTIVE_PIXELIZE_DEFAULT );
+	CHECK( config.crt.has_value() == Renderer::Config::ACTIVE_CRT_DEFAULT );
+	CHECK( config.selection.has_value() == Renderer::Config::ACTIVE_SELECTION_DEFAULT );
+	CHECK( config.shading.colorLight == Renderer::Config::COLOR_LIGHT_DEFAULT );
+	CHECK( config.selection->color == Renderer::Config::COLOR_SELECTION_DEFAULT );
 
 	const Renderer::Representation representation {};
 	CHECK( representation.radiusCylinder == Renderer::RADIUS_CYLINDER_DEFAULT );

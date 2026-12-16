@@ -331,22 +331,18 @@ namespace VTX::Renderer::Geometry
 
 	SES::SES()
 	{
-		convexPatches.vertexLayout	   = GEOMETRY_CONVEX_PATCHES;
 		convexPatches.indiceBuffer	   = INDEX_CONVEX_PATCHES;
 		convexPatches.indirectBuffer   = INDIRECT_CONVEX_PATCHES;
 		convexPatches.verticesPerIndex = VERTICES_PER_PATCH;
 
-		circlePatches.vertexLayout	   = GEOMETRY_CIRCLE_PATCHES;
 		circlePatches.indiceBuffer	   = INDEX_CIRCLE_PATCHES;
 		circlePatches.indirectBuffer   = INDIRECT_CIRCLE_PATCHES;
 		circlePatches.verticesPerIndex = VERTICES_PER_PATCH;
 
-		segmentPatches.vertexLayout		= GEOMETRY_SEGMENT_PATCHES;
 		segmentPatches.indiceBuffer		= INDEX_SEGMENT_PATCHES;
 		segmentPatches.indirectBuffer	= INDIRECT_SEGMENT_PATCHES;
 		segmentPatches.verticesPerIndex = VERTICES_PER_PATCH;
 
-		concavePatches.vertexLayout		= GEOMETRY_CONCAVE_PATCHES;
 		concavePatches.indiceBuffer		= INDEX_CONCAVE_PATCHES;
 		concavePatches.indirectBuffer	= INDIRECT_CONCAVE_PATCHES;
 		concavePatches.verticesPerIndex = VERTICES_PER_PATCH;
@@ -739,6 +735,11 @@ namespace VTX::Renderer::Geometry
 		{
 			if ( capacities[ pool ] * POOL_ELEMENT_SIZES[ pool ] > MAX_POOL_BUFFER_SIZE )
 			{
+				if ( std::ranges::find( _rejectedSystems, p_key.system ) == _rejectedSystems.end() )
+				{
+					_rejectedSystems.emplace_back( p_key.system );
+				}
+
 				_allocations.erase( current );
 				throw GraphicException( "SES shared buffers would exceed {} bytes", MAX_POOL_BUFFER_SIZE );
 			}
@@ -819,13 +820,31 @@ namespace VTX::Renderer::Geometry
 		_poolCapacities = {};
 		_poolEnds		= {};
 		_lostSystems.clear();
+		_rejectedSystems.clear();
 	}
 
 	void SES::remove( const Desc::Handle p_handle )
 	{
 		_removeSurfaces( p_handle );
-		std::erase_if( _allocations, [ & ]( const auto & p_entry ) { return p_entry.first.system == p_handle; } );
+		const size_t released = std::erase_if(
+			_allocations, [ & ]( const auto & p_entry ) { return p_entry.first.system == p_handle; }
+		);
 		std::erase( _lostSystems, p_handle );
+		std::erase( _rejectedSystems, p_handle );
+
+		if ( released == 0 )
+		{
+			return;
+		}
+
+		for ( const Desc::Handle system : _rejectedSystems )
+		{
+			if ( std::ranges::find( _lostSystems, system ) == _lostSystems.end() )
+			{
+				_lostSystems.emplace_back( system );
+			}
+		}
+		_rejectedSystems.clear();
 	}
 
 	void SES::invalidateForRecompute( const Desc::Handle p_handle ) { _removeSurfaces( p_handle ); }

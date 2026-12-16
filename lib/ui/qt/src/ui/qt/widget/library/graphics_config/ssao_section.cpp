@@ -25,7 +25,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 										  QUtf8StringView { "BMGTAO" },
 										  QUtf8StringView { "HBAO" } };
 
-		static_assert( METHOD_STR.size() == static_cast<size_t>( E_SSAO_METHOD::COUNT ) );
+		static_assert( METHOD_STR.size() == static_cast<size_t>( Config::E_SSAO_METHOD::COUNT ) );
 
 		for ( const QUtf8StringView method : METHOD_STR )
 		{
@@ -42,13 +42,13 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		addWidget( Helper::makeQObject<QLabel>( "Intensity", this ) );
 		_sliderIntensity = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderIntensity );
-		_sliderIntensity->setMinimum( SSAO_INTENSITY_MIN );
-		_sliderIntensity->setMaximum( SSAO_INTENSITY_MAX );
+		_sliderIntensity->setMinimum( Config::SSAO_INTENSITY_MIN );
+		_sliderIntensity->setMaximum( Config::SSAO_INTENSITY_MAX );
 		addWidget( Helper::makeQObject<QLabel>( "Blur size", this ) );
 		_sliderBlurSize = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderBlurSize );
-		_sliderBlurSize->setMinimum( BLUR_SIZE_MIN );
-		_sliderBlurSize->setMaximum( BLUR_SIZE_MAX );
+		_sliderBlurSize->setMinimum( Config::BLUR_SIZE_MIN );
+		_sliderBlurSize->setMaximum( Config::BLUR_SIZE_MAX );
 
 		connect( this,
 				 &HideableGroupBox::toggled,
@@ -57,7 +57,10 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		connect( _comboBoxMethod,
 				 QOverload<int>::of( &QComboBox::currentIndexChanged ),
 				 [ this ]( const int p_index )
-				 { _changeValue<E_GRAPHICS_CONFIG_VALUES::SSAO_METHOD, E_SSAO_METHOD>( E_SSAO_METHOD( p_index ) ); } );
+				 {
+					 _changeValue<E_GRAPHICS_CONFIG_VALUES::SSAO_METHOD, Config::E_SSAO_METHOD>(
+						 Config::E_SSAO_METHOD( p_index ) );
+				 } );
 		connect( _comboBoxScale,
 				 QOverload<int>::of( &QComboBox::currentIndexChanged ),
 				 [ this ]( const int p_index )
@@ -80,7 +83,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		const QSignalBlocker blockerScale( _comboBoxScale );
 		const QSignalBlocker blockerIntensity( _sliderIntensity );
 		const QSignalBlocker blockerBlur( _sliderBlurSize );
-		const auto			 config = p_config.ssao.value_or( VTX::Renderer::SSAOConfig {} );
+		const auto			 config = p_config.ssao.value_or( VTX::Renderer::Config::SSAO {} );
 		setChecked( p_config.ssao.has_value() );
 		_comboBoxMethod->setCurrentIndex( static_cast<int>( config.method ) );
 		_comboBoxScale->setCurrentIndex( _scaleToUi( config.scale ) );

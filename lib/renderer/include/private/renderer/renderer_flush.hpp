@@ -1,6 +1,6 @@
 #pragma once
 
-#include "renderer/renderer.hpp"
+#include "renderer/renderer_impl.hpp"
 #include <span>
 #include <unordered_map>
 #include <unordered_set>
@@ -27,7 +27,8 @@ namespace VTX::Renderer
 		/**
 		 * @brief Renderer.
 		 */
-		Renderer & _renderer;
+		Renderer &		 _renderer;
+		Renderer::Impl & _impl;
 
 		/**
 		 * @brief Dirty data to flush.
