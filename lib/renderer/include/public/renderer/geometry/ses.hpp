@@ -200,8 +200,8 @@ namespace VTX::Renderer::Geometry
 									   RepresentationIndex		 p_representation,
 									   const Surface &			 p_surface,
 									   std::span<const Index>	 p_atomIndices );
-		static void _unregisterCudaInputSourceBuffers( Context::ContextWrapper & );
-		static void _unregisterCudaSurfaceBuffers( Context::ContextWrapper & );
+		static bool _unregisterCudaInputSourceBuffers( Context::ContextWrapper & );
+		static bool _unregisterCudaSurfaceBuffers( Context::ContextWrapper & );
 		void		_constructEmptyRanges( const Surface & );
 		void		_removeSurfaces( Desc::Handle );
 

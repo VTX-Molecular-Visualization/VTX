@@ -138,17 +138,26 @@ namespace VTX::Renderer::Context::ParameterBinding
 		constexpr E_BUFFER_USAGE geometryUsage
 			= E_BUFFER_USAGE::VERTEX | E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::INDIRECT;
 
-		const auto it = std::ranges::find_if(
-			p_resources.buffers,
-			[ & ]( const auto & p_entry )
-			{
-				return p_entry.second.parameter == p_parameter
-					   && not Util::Enum::hasAnyBit( p_entry.second.usage, geometryUsage );
-			}
-		);
-		if ( it != p_resources.buffers.end() )
+		std::optional<Key> bufferKey;
+		for ( const auto & [ key, buffer ] : p_resources.buffers )
 		{
-			return it->first;
+			if ( buffer.parameter != p_parameter || Util::Enum::hasAnyBit( buffer.usage, geometryUsage ) )
+			{
+				continue;
+			}
+
+			if ( bufferKey )
+			{
+				throw GraphicException(
+					"Parameter '{}' matches several buffers: '{}' and '{}'", p_parameter, *bufferKey, key
+				);
+			}
+
+			bufferKey = key;
+		}
+		if ( bufferKey )
+		{
+			return bufferKey;
 		}
 
 		return findVertexAttributeBufferKey( p_resources, p_parameter );

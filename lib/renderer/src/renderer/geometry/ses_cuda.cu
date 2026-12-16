@@ -518,7 +518,12 @@ namespace VTX::Renderer::Geometry::SESDetail
 	}
 
 	std::vector<uint32_t> readSortedAtomIndices( CudaConstruction & p_construction )
-	{ return p_construction.ses->getAtomIndices(); }
+	{
+		const uint32_t atomNb = p_construction.ses->getData().atomNb;
+		return _copyDeviceBuffer(
+			p_construction.ses->getDAtomIndices().get<uint32_t>(), atomNb, "SES sorted atom index read failed"
+		);
+	}
 
 	void readConstructionVisibilityData( CudaConstruction & p_construction, SesdfVisibilityData & p_visibility )
 	{

@@ -6,6 +6,9 @@
 #include <cuda_helper/helper_cuda.h>
 #include <cuda_runtime.h>
 #include <glm/common.hpp>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 
 namespace bcs
 {
@@ -16,6 +19,14 @@ namespace bcs
 
 	namespace
 	{
+		void checkWrite( const std::string_view message, const cudaError_t error )
+		{
+			if ( error != cudaSuccess )
+			{
+				throw std::runtime_error( std::string( message ) + ": " + cudaGetErrorString( error ) );
+			}
+		}
+
 		__global__ void copyUint2Add(
 			uint2 * const		dst,
 			const uint2 * const src,
@@ -108,7 +119,7 @@ namespace bcs
 
 			auto [ blockNb, threadNb ] = KernelConfig::From( count, 256 );
 			kernel<<<blockNb, threadNb>>>( args... );
-			cudaCheck( "SES external buffer write failed" );
+			checkWrite( "SES external buffer write failed", cudaGetLastError() );
 		}
 	} // namespace
 
@@ -491,7 +502,7 @@ namespace bcs
 	{
 		if ( m_atomNb > 0 && output.atoms != nullptr && m_externalAtoms == nullptr )
 		{
-			cudaCheck(
+			checkWrite(
 				"SES atoms external buffer write failed",
 				cudaMemcpy(
 					output.atoms, m_dAtoms.get<float4>(), m_atomNb * sizeof( float4 ), cudaMemcpyDeviceToDevice
@@ -529,7 +540,7 @@ namespace bcs
 		float4 * sectors = reinterpret_cast<float4 *>( m_dFCircleAndSectors.get() + sectorPadding );
 		if ( m_sectorNb > 0 && output.sectors != nullptr )
 		{
-			cudaCheck(
+			checkWrite(
 				"SES sectors external buffer write failed",
 				cudaMemcpy( output.sectors, sectors, m_sectorNb * sizeof( float4 ), cudaMemcpyDeviceToDevice )
 			);
@@ -569,7 +580,7 @@ namespace bcs
 				= reinterpret_cast<float4 *>( m_dIntersections.get() + m_intersectionNb * sizeof( float4 ) );
 			if ( output.concavePatchesPosition != nullptr )
 			{
-				cudaCheck(
+				checkWrite(
 					"SES probes external buffer write failed",
 					cudaMemcpy(
 						output.concavePatchesPosition,
@@ -594,9 +605,10 @@ namespace bcs
 
 			if ( output.concavePatchesNeighbors != nullptr && output.maxConcaveNeighbors < MaxIntersectionNeighbors )
 			{
-				std::cerr << "Error: SES external probe neighbor buffer stride is too small: "
-						  << output.maxConcaveNeighbors << " < " << MaxIntersectionNeighbors << std::endl;
-				return;
+				throw std::runtime_error(
+					"SES external probe neighbor buffer stride is too small: "
+					+ std::to_string( output.maxConcaveNeighbors ) + " < " + std::to_string( MaxIntersectionNeighbors )
+				);
 			}
 
 			float4 * concavePatchNeighbors = reinterpret_cast<float4 *>(

@@ -110,7 +110,7 @@ public float4 toLocalSpaceTransform( const float3 p_normal )
 public float3 orthogonalVector( const float3 p_normal )
 {
 	float3 reference = float3( 1.f, 0.f, 0.f );
-	if ( abs( dot( p_normal, reference ) ) < 1e-4f )
+	if ( abs( p_normal.x ) > 0.9f )
 	{
 		reference = float3( 0.f, 1.f, 0.f );
 	}

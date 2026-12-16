@@ -555,21 +555,6 @@ namespace VTX::Renderer::Builder
 		PostProcess::FXAA::build(
 			g, p_config.shadingMode == E_SHADING::PBR ? Desc::Key { PostProcess::ToneMapping::PASS } : postCRT );
 
-		// Debug
-		/*
-		g.pass( "Debug" )
-			.in( "FXAA" )
-			.out( "Debug" )
-			.program( "Debug" )
-			.shaders( {  "default.vert" ,  "debug.frag"  } )
-			.uniform( "Color", COLOR_YELLOW )
-			.uniform( "Color2", COLOR_BLUE )
-			.uniform( "Test", 5646.0f )
-			.uniform( "Factor", 5.0f, std::pair { 0.0, 10.0 } )
-			.endProgram()
-			.endPass();
-			*/
-
 		return g;
 	}
 

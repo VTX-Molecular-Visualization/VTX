@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <limits>
 #include <numeric>
+#include <util/constants.hpp>
 #include <util/enum.hpp>
 #include <util/exceptions.hpp>
 #include <util/logger.hpp>
@@ -59,12 +59,21 @@ namespace VTX::Renderer::Geometry
 		uint32_t _withMargin( const uint32_t p_count )
 		{
 			const double capacity = std::ceil( double( p_count ) * POOL_MARGIN );
-			return static_cast<uint32_t>(
-				Util::Math::min( capacity, double( std::numeric_limits<uint32_t>::max() ) )
-			);
+			return static_cast<uint32_t>( Util::Math::min( capacity, double( TypeMax<uint32_t> ) ) );
 		}
 
 		constexpr size_t _pool( const SES::E_POOL p_pool ) { return toUnderlying( p_pool ); }
+
+		constexpr uint64_t MAX_POOL_BUFFER_SIZE = TypeMax<int32_t>;
+
+		constexpr auto POOL_ELEMENT_SIZES = std::to_array<uint64_t>( {
+			sizeof( Vec4f ),
+			sizeof( std::array<uint32_t, 2> ),
+			sizeof( std::array<uint32_t, 4> ),
+			sizeof( Vec4f ) * SES::MAX_PROBE_NEIGHBOR_NB,
+			sizeof( Vec4f ),
+		} );
+		static_assert( POOL_ELEMENT_SIZES.size() == toUnderlying( SES::E_POOL::COUNT ) );
 
 		E_SES_COMPUTE_MODE _sesCategoryFlag( const Core::ChemDB::Category::TYPE p_category )
 		{
@@ -117,6 +126,24 @@ namespace VTX::Renderer::Geometry
 				SURFACE_BUFFERS, keys.begin(), []( const std::string_view p_buffer ) { return Desc::Key { p_buffer }; }
 			);
 			return keys;
+		}
+
+		bool _unregisterCudaBuffers( Context::ContextWrapper & p_context, const std::span<const Desc::Key> p_buffers )
+		{
+			bool success = true;
+			for ( const Desc::Key & buffer : p_buffers )
+			{
+				try
+				{
+					p_context.unregisterInteropBuffer( Desc::E_INTEROP_API::CUDA, buffer );
+				}
+				catch ( const std::exception & p_e )
+				{
+					success = false;
+					VTX_WARNING( "Can not release SES CUDA buffer '{}': {}", buffer, p_e.what() );
+				}
+			}
+			return success;
 		}
 
 		SESDetail::CudaBufferView _view(
@@ -521,7 +548,6 @@ namespace VTX::Renderer::Geometry
 
 					p_context.unmapInteropBuffers( Desc::E_INTEROP_API::CUDA, mappings );
 					mappings.clear();
-					_unregisterCudaInputSourceBuffers( p_context );
 
 					if ( result.construction == nullptr )
 					{
@@ -585,13 +611,27 @@ namespace VTX::Renderer::Geometry
 					VTX_WARNING( "Can not build SES for system: unknown error" );
 				}
 
+				bool released = true;
 				if ( not mappings.empty() )
 				{
-					p_context.unmapInteropBuffers( Desc::E_INTEROP_API::CUDA, mappings );
+					try
+					{
+						p_context.unmapInteropBuffers( Desc::E_INTEROP_API::CUDA, mappings );
+					}
+					catch ( const std::exception & p_e )
+					{
+						released = false;
+						VTX_WARNING( "Can not unmap SES CUDA buffers: {}", p_e.what() );
+					}
 				}
-				_unregisterCudaInputSourceBuffers( p_context );
-				_unregisterCudaSurfaceBuffers( p_context );
+				released = _unregisterCudaInputSourceBuffers( p_context ) && released;
+				released = _unregisterCudaSurfaceBuffers( p_context ) && released;
 				SESDetail::releaseCachedCudaMemory();
+
+				if ( not released )
+				{
+					construction->markIncalculable();
+				}
 			}
 #else
 			construction->markIncalculable();
@@ -633,6 +673,7 @@ namespace VTX::Renderer::Geometry
 		}
 		else
 		{
+			_allocations.erase( SurfaceKey { p_surface.system, p_surface.scope, p_surface.index } );
 			_constructEmptyRanges( construction->surface );
 		}
 
@@ -685,15 +726,27 @@ namespace VTX::Renderer::Geometry
 		const auto current = _allocations.find( p_key );
 		assert( current != _allocations.end() );
 
-		PoolSizes capacities {};
-		for ( auto it = _allocations.begin(); it != _allocations.end(); ++it )
+		std::array<uint64_t, toUnderlying( E_POOL::COUNT )> capacities {};
+		for ( const auto & [ key, allocation ] : _allocations )
 		{
-			Allocation & allocation = it->second;
 			for ( size_t pool = 0; pool < capacities.size(); ++pool )
 			{
 				capacities[ pool ] += _withMargin( allocation.counts[ pool ] );
 			}
+		}
 
+		for ( size_t pool = 0; pool < capacities.size(); ++pool )
+		{
+			if ( capacities[ pool ] * POOL_ELEMENT_SIZES[ pool ] > MAX_POOL_BUFFER_SIZE )
+			{
+				_allocations.erase( current );
+				throw GraphicException( "SES shared buffers would exceed {} bytes", MAX_POOL_BUFFER_SIZE );
+			}
+		}
+
+		for ( auto it = _allocations.begin(); it != _allocations.end(); ++it )
+		{
+			Allocation & allocation = it->second;
 			if ( it != current && allocation.written
 				 && std::ranges::find( _lostSystems, it->first.system ) == _lostSystems.end() )
 			{
@@ -708,7 +761,7 @@ namespace VTX::Renderer::Geometry
 		Allocation & allocation = current->second;
 		for ( size_t pool = 0; pool < capacities.size(); ++pool )
 		{
-			_poolCapacities[ pool ]		  = Util::Math::max( 1u, capacities[ pool ] );
+			_poolCapacities[ pool ]		  = Util::Math::max( 1u, static_cast<uint32_t>( capacities[ pool ] ) );
 			allocation.capacities[ pool ] = _withMargin( allocation.counts[ pool ] );
 			_poolEnds[ pool ]			  = allocation.capacities[ pool ];
 		}
@@ -1043,21 +1096,25 @@ namespace VTX::Renderer::Geometry
 		return Surface { it->second, p_key.system, p_key.scope, p_key.index };
 	}
 
-	void SES::_unregisterCudaInputSourceBuffers( Context::ContextWrapper & p_context )
+	bool SES::_unregisterCudaInputSourceBuffers( Context::ContextWrapper & p_context )
 	{
 #ifdef VTX_CUDA_ENABLED
-		p_context.unregisterInteropBuffer( Desc::E_INTEROP_API::CUDA, Desc::Key { Layout::Atoms::ATOMS_POSITIONS } );
-		p_context.unregisterInteropBuffer( Desc::E_INTEROP_API::CUDA, Desc::Key { Layout::Atoms::ATOMS_SYMBOLS } );
+		const auto buffers = std::to_array<Desc::Key>( {
+			Desc::Key { Layout::Atoms::ATOMS_POSITIONS },
+			Desc::Key { Layout::Atoms::ATOMS_SYMBOLS },
+		} );
+		return _unregisterCudaBuffers( p_context, buffers );
+#else
+		return true;
 #endif
 	}
 
-	void SES::_unregisterCudaSurfaceBuffers( Context::ContextWrapper & p_context )
+	bool SES::_unregisterCudaSurfaceBuffers( Context::ContextWrapper & p_context )
 	{
 #ifdef VTX_CUDA_ENABLED
-		for ( const Desc::Key & buffer : _surfaceBufferKeys() )
-		{
-			p_context.unregisterInteropBuffer( Desc::E_INTEROP_API::CUDA, buffer );
-		}
+		return _unregisterCudaBuffers( p_context, _surfaceBufferKeys() );
+#else
+		return true;
 #endif
 	}
 
