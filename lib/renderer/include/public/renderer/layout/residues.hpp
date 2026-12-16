@@ -21,13 +21,13 @@ namespace VTX::Renderer::Layout
 	  public:
 		Residues() :
 			BaseLayout( {
-				{ Desc::Key { RESIDUES_POSITIONS }, Desc::E_TYPE::VEC4F },
-				{ Desc::Key { RESIDUES_DIRECTIONS }, Desc::E_TYPE::VEC3F },
-				{ Desc::Key { RESIDUES_TYPES }, Desc::E_TYPE::UBYTE },
-				{ Desc::Key { RESIDUES_COLORS }, Desc::E_TYPE::USHORT },
-				{ Desc::Key { RESIDUES_IDS }, Desc::E_TYPE::UINT },
-				{ Desc::Key { RESIDUES_FLAGS }, Desc::E_TYPE::UBYTE },
-				{ Desc::Key { RESIDUES_REPRESENTATIONS }, Desc::E_TYPE::UBYTE },
+				{ Desc::Key { RESIDUES_POSITIONS }, Desc::E_TYPE::VEC4F, Desc::Key { "residuePositions" } },
+				{ Desc::Key { RESIDUES_DIRECTIONS }, Desc::E_TYPE::VEC3F, Desc::Key { "residueDirections" } },
+				{ Desc::Key { RESIDUES_TYPES }, Desc::E_TYPE::UBYTE, Desc::Key { "residueTypes" } },
+				{ Desc::Key { RESIDUES_COLORS }, Desc::E_TYPE::USHORT, Desc::Key { "residueColors" } },
+				{ Desc::Key { RESIDUES_IDS }, Desc::E_TYPE::UINT, Desc::Key { "residueIds" } },
+				{ Desc::Key { RESIDUES_FLAGS }, Desc::E_TYPE::UBYTE, Desc::Key { "residueFlags" } },
+				{ Desc::Key { RESIDUES_REPRESENTATIONS }, Desc::E_TYPE::UBYTE, Desc::Key { "residueRepresentations" } },
 			} )
 		{
 		}

@@ -766,7 +766,17 @@ namespace VTX::Renderer::Geometry
 			_poolEnds[ pool ]			  = allocation.capacities[ pool ];
 		}
 
-		_allocatePoolBuffers( p_context );
+		try
+		{
+			_allocatePoolBuffers( p_context );
+		}
+		catch ( ... )
+		{
+			_poolCapacities = {};
+			_poolEnds		= {};
+			_allocations.erase( current );
+			throw;
+		}
 	}
 
 	void SES::_allocatePoolBuffers( Context::ContextWrapper & p_context ) const

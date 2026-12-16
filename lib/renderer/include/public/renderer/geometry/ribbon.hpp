@@ -12,17 +12,19 @@ namespace VTX::Renderer::Geometry
 	class Ribbon : public BaseGeometry
 	{
 	  public:
-		static constexpr std::string_view VERTEX_LAYOUT_RESIDUES   = "Residues";
-		static constexpr std::string_view GEOMETRY_RIBBONS		   = "Ribbons";
-		static constexpr std::string_view INDEX_RIBBONS			   = "Index.Ribbons";
-		static constexpr std::string_view INDIRECT_RIBBONS		   = "Indirect.Ribbons";
-		static constexpr Desc::Binding	  BINDING_INDIRECT_RIBBONS = 10;
+		static constexpr std::string_view VERTEX_LAYOUT_RESIDUES	 = "Residues";
+		static constexpr std::string_view GEOMETRY_RIBBONS			 = "Ribbons";
+		static constexpr std::string_view INDEX_RIBBONS				 = "Index.Ribbons";
+		static constexpr std::string_view INDIRECT_RIBBONS			 = "Indirect.Ribbons";
+		static constexpr Desc::Binding	  BINDING_INDIRECT_RIBBONS	 = 10;
+		static constexpr uint32_t		  VERTICES_PER_CONTROL_POINT = 12;
 
 		Ribbon()
 		{
-			vertexLayout   = Desc::Key { VERTEX_LAYOUT_RESIDUES };
-			indiceBuffer   = INDEX_RIBBONS;
-			indirectBuffer = INDIRECT_RIBBONS;
+			vertexLayout	 = Desc::Key { VERTEX_LAYOUT_RESIDUES };
+			indiceBuffer	 = INDEX_RIBBONS;
+			indirectBuffer	 = INDIRECT_RIBBONS;
+			verticesPerIndex = VERTICES_PER_CONTROL_POINT;
 		}
 
 		void clear() override

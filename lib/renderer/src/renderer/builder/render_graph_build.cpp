@@ -141,7 +141,17 @@ namespace VTX::Renderer::Builder
 				  E_UPDATE_FREQUENCY::DYNAMIC,
 				  E_BUFFER_MUTABILITY::MUTABLE,
 				  E_BUFFER_ACCESS::NONE,
-				  RibbonGeometry::BINDING_INDIRECT_RIBBONS );
+				  RibbonGeometry::BINDING_INDIRECT_RIBBONS,
+				  {},
+				  Desc::Key { "draws" } );
+		g.buffer( Desc::Key { RibbonGeometry::INDEX_RIBBONS },
+				  E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::STORAGE,
+				  E_UPDATE_FREQUENCY::DYNAMIC,
+				  E_BUFFER_MUTABILITY::MUTABLE,
+				  E_BUFFER_ACCESS::NONE,
+				  std::nullopt,
+				  {},
+				  Desc::Key { "indices" } );
 		g.buffer( Desc::Key { GridGeometry::INDIRECT_GRID },
 				  E_BUFFER_USAGE::INDIRECT | E_BUFFER_USAGE::STORAGE,
 				  E_UPDATE_FREQUENCY::DYNAMIC,
@@ -470,8 +480,8 @@ namespace VTX::Renderer::Builder
 			.draw( Desc::Key { CylinderGeometry::GEOMETRY_CYLINDERS }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "Ribbon" )
-			.shadersDir( "ribbon" )
-			.draw( Desc::Key { RibbonGeometry::GEOMETRY_RIBBONS }, E_PRIMITIVE::PATCHES )
+			.shaders( { "ribbon.slang" } )
+			.draw( Desc::Key { RibbonGeometry::GEOMETRY_RIBBONS }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "Voxel" )
 			.shaders( { "voxel.slang" } )

@@ -109,7 +109,7 @@ namespace VTX::Renderer
 			p_context.setBuffer( Desc::Key { Geometry::Cylinder::INDIRECT_CYLINDERS },
 								 _toBuffer( cylinderDraws ).bytes() );
 
-			auto ribbonDraws = ribbons.toDrawIndexedIndirectCommands();
+			auto ribbonDraws = ribbons.toIndexPullingDrawIndirectCommands();
 			_setModelIndices( ribbonDraws, p_systems );
 			_logDrawRanges( Desc::Key { Geometry::Ribbon::INDIRECT_RIBBONS }, ribbonDraws );
 			p_context.setBuffer( Desc::Key { Geometry::Ribbon::INDIRECT_RIBBONS }, _toBuffer( ribbonDraws ).bytes() );

@@ -135,8 +135,7 @@ namespace VTX::Renderer::Context::ParameterBinding
 			return geometryKey;
 		}
 
-		constexpr E_BUFFER_USAGE geometryUsage
-			= E_BUFFER_USAGE::VERTEX | E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::INDIRECT;
+		constexpr E_BUFFER_USAGE geometryUsage = E_BUFFER_USAGE::INDEX | E_BUFFER_USAGE::INDIRECT;
 
 		std::optional<Key> bufferKey;
 		for ( const auto & [ key, buffer ] : p_resources.buffers )

@@ -2,8 +2,6 @@ module atom_attribute;
 
 import vertex_attribute;
 
-public static const uint FLAG_SELECTION = 1u;
-
 public StructuredBuffer<float> atomPositions;
 public ByteAddressBuffer	   atomColors;
 public ByteAddressBuffer	   atomSymbols;
