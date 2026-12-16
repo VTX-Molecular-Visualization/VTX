@@ -13,14 +13,8 @@ namespace VTX::Renderer::Builder::System
 		p_geometryRefreshSystems.clear();
 	}
 
-	void Registry::removeSystemConstruction(
-		Context::ContextWrapper & p_context,
-		Geometries &			  p_geometries,
-		const Desc::Handle		  p_handle
-	)
-	{
-		p_geometries.removeSystemConstruction( p_context, p_handle );
-	}
+	void Registry::removeSystemConstruction( Geometries & p_geometries, const Desc::Handle p_handle )
+	{ p_geometries.removeSystemConstruction( p_handle ); }
 
 	void Registry::registerSystem(
 		const ResourcePool<Cache::System> & p_systems,

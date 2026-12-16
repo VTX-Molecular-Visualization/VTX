@@ -53,6 +53,10 @@ namespace VTX::App::Action::Representation
 						count += rangeList.count();
 					}
 
+					std::erase_if(
+						p_representation.presetAtoms, []( const auto & p_entry ) { return p_entry.second.isEmpty(); }
+					);
+
 					assert( count == topology.getAtomCount() );
 				}
 			);

@@ -27,8 +27,6 @@ namespace VTX::Renderer::Context::Backend::GL
 		int glMaxShaderStorageBufferBindings {};
 		int glMaxVertexShaderStorageBlocks {};
 		int glMaxTextureSize {};
-		int glMaxPatchVertices {};
-		int glMaxTessGenLevel {};
 		int glMaxComputeWorkGroupCount[ 3 ] {};
 		int glMaxComputeWorkGroupSize[ 3 ] {};
 		int glMaxComputeWorkGroupInvocations {};
@@ -53,8 +51,6 @@ namespace VTX::Renderer::Context::Backend::GL
 			VTX_TRACE( "Max shader storage buffer bindings: {}", glMaxShaderStorageBufferBindings );
 			VTX_TRACE( "Max vertex shader storage blocks: {}", glMaxVertexShaderStorageBlocks );
 			VTX_TRACE( "Max texture size: {}", glMaxTextureSize );
-			VTX_TRACE( "Max patch vertices: {}", glMaxPatchVertices );
-			VTX_TRACE( "Max tess gen level: {}", glMaxTessGenLevel );
 			VTX_TRACE(
 				"Max compute work group count: {} {} {}",
 				glMaxComputeWorkGroupCount[ 0 ],

@@ -1,4 +1,5 @@
 import camera;
+import fullscreen;
 
 Sampler2D depth;
 
@@ -8,10 +9,10 @@ struct VertexOutput
 };
 
 [shader( "vertex" )]
-VertexOutput vertexMain( [[vk::location( 0 )]] float3 inPosition : POSITION )
+VertexOutput vertexMain( const uint p_vertexId : SV_VertexID )
 {
 	VertexOutput output;
-	output.position = float4( inPosition, 1.f );
+	output.position = fullscreenPosition( p_vertexId );
 	return output;
 }
 

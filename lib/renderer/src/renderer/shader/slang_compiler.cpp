@@ -1,6 +1,7 @@
 #include "renderer/shader/slang_compiler.hpp"
 #include <algorithm>
 #include <array>
+#include <regex>
 #include <slang-com-ptr.h>
 #include <slang.h>
 #include <string_view>
@@ -28,6 +29,12 @@ namespace VTX::Renderer::Shader
 			}
 
 			return std::string( static_cast<const char *>( p_blob->getBufferPointer() ), p_blob->getBufferSize() );
+		}
+
+		std::string _renameStorageBlocks( const std::string & p_code )
+		{
+			static const std::regex STORAGE_BLOCK( R"(buffer\s+\w+(\s*\{[^}]*\}\s*)(\w+);)" );
+			return std::regex_replace( p_code, STORAGE_BLOCK, "buffer block_$2$1$2;" );
 		}
 
 		E_STAGE _toStage( const SlangStage p_stage )
@@ -70,8 +77,9 @@ namespace VTX::Renderer::Shader
 			case slang::TypeReflection::Kind::ConstantBuffer: return E_PARAMETER_KIND::UNIFORM_BUFFER;
 			case slang::TypeReflection::Kind::Resource:
 			{
-				const SlangResourceShape shape = p_typeLayout->getResourceShape();
-				if ( ( shape & SLANG_RESOURCE_BASE_SHAPE_MASK ) == SLANG_STRUCTURED_BUFFER )
+				const SlangResourceShape		 shape	   = p_typeLayout->getResourceShape();
+				const SlangResourceShapeIntegral baseShape = shape & SLANG_RESOURCE_BASE_SHAPE_MASK;
+				if ( baseShape == SLANG_STRUCTURED_BUFFER || baseShape == SLANG_BYTE_ADDRESS_BUFFER )
 				{
 					return E_PARAMETER_KIND::STORAGE_BUFFER;
 				}
@@ -158,6 +166,8 @@ namespace VTX::Renderer::Shader
 
 	CompiledProgram SlangCompiler::compile( const FilePath & p_path, const E_TARGET p_target ) const
 	{
+		const FilePath path = FilePath( _impl->searchPath ) / p_path;
+
 		slang::TargetDesc target {};
 		target.format  = _toFormat( p_target );
 		target.profile = _impl->globalSession->findProfile( _toProfile( p_target ) );
@@ -169,7 +179,7 @@ namespace VTX::Renderer::Shader
 		sessionDesc.targetCount		= 1;
 		sessionDesc.searchPaths		= searchPaths.data();
 		sessionDesc.searchPathCount = static_cast<SlangInt>( searchPaths.size() );
-		sessionDesc.defaultMatrixLayoutMode = SLANG_MATRIX_LAYOUT_COLUMN_MAJOR;
+		sessionDesc.defaultMatrixLayoutMode = SLANG_MATRIX_LAYOUT_ROW_MAJOR;
 
 		// Create a Slang session.
 		Slang::ComPtr<slang::ISession> session;
@@ -179,14 +189,14 @@ namespace VTX::Renderer::Shader
 		}
 
 		// Load the Slang module from the source string.
-		const std::string			source = Util::Filesystem::readPath( p_path );
+		const std::string			source = Util::Filesystem::readPath( path );
 		Slang::ComPtr<slang::IBlob> diagnostics;
 		slang::IModule * const		slangModule = session->loadModuleFromSourceString(
-			p_path.stem().string().c_str(), p_path.string().c_str(), source.c_str(), diagnostics.writeRef()
+			path.stem().string().c_str(), path.string().c_str(), source.c_str(), diagnostics.writeRef()
 		);
 		if ( slangModule == nullptr )
 		{
-			throw GraphicException( "Slang failed to load {}:\n{}", p_path.string(), _toString( diagnostics ) );
+			throw GraphicException( "Slang failed to load {}:\n{}", path.string(), _toString( diagnostics ) );
 		}
 
 		// Compile the module to the target language.
@@ -198,7 +208,7 @@ namespace VTX::Renderer::Shader
 			Slang::ComPtr<slang::IEntryPoint> & entryPoint = slangEntryPoints[ static_cast<size_t>( i ) ];
 			if ( SLANG_FAILED( slangModule->getDefinedEntryPoint( i, entryPoint.writeRef() ) ) )
 			{
-				throw GraphicException( "Slang failed to get entry point {} of {}", i, p_path.string() );
+				throw GraphicException( "Slang failed to get entry point {} of {}", i, path.string() );
 			}
 			components.push_back( entryPoint.get() );
 		}
@@ -212,14 +222,14 @@ namespace VTX::Renderer::Shader
 				 diagnostics.writeRef()
 			 ) ) )
 		{
-			throw GraphicException( "Slang failed to compose {}:\n{}", p_path.string(), _toString( diagnostics ) );
+			throw GraphicException( "Slang failed to compose {}:\n{}", path.string(), _toString( diagnostics ) );
 		}
 
 		// Link the composite component type.
 		Slang::ComPtr<slang::IComponentType> linked;
 		if ( SLANG_FAILED( composed->link( linked.writeRef(), diagnostics.writeRef() ) ) )
 		{
-			throw GraphicException( "Slang failed to link {}:\n{}", p_path.string(), _toString( diagnostics ) );
+			throw GraphicException( "Slang failed to link {}:\n{}", path.string(), _toString( diagnostics ) );
 		}
 
 		slang::ProgramLayout * const layout = linked->getLayout();
@@ -231,32 +241,21 @@ namespace VTX::Renderer::Shader
 			Slang::ComPtr<slang::IBlob> code;
 			if ( SLANG_FAILED( linked->getEntryPointCode( i, 0, code.writeRef(), diagnostics.writeRef() ) ) )
 			{
-				throw GraphicException( "Slang failed to generate {}:\n{}", p_path.string(), _toString( diagnostics ) );
+				throw GraphicException( "Slang failed to generate {}:\n{}", path.string(), _toString( diagnostics ) );
 			}
 
 			// Get the reflection information for the entry point.
+			const std::string source = p_target == E_TARGET::GLSL ? _renameStorageBlocks( _toString( code ) )
+																  : _toString( code );
+
 			slang::EntryPointReflection * const reflection = layout->getEntryPointByIndex( i );
 			program.entryPoints.emplace_back(
-				CompiledEntryPoint { reflection->getName(), _toStage( reflection->getStage() ), _toString( code ) }
+				CompiledEntryPoint { reflection->getName(), _toStage( reflection->getStage() ), source }
 			);
 		}
 
-		program.parameters = _reflectParameters( layout, p_path );
+		program.parameters = _reflectParameters( layout, path );
 
 		return program;
-	}
-	bool SlangCompiler::isSlang( const std::variant<FilePath, std::vector<FilePath>> & p_shaders )
-	{
-		static constexpr std::string_view SLANG_EXTENSION = ".slang";
-
-		if ( std::holds_alternative<FilePath>( p_shaders ) )
-		{
-			return false;
-		}
-
-		return std::ranges::any_of(
-			std::get<std::vector<FilePath>>( p_shaders ),
-			[]( const FilePath & p_path ) { return p_path.extension() == SLANG_EXTENSION; }
-		);
 	}
 } // namespace VTX::Renderer::Shader

@@ -13,13 +13,13 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		addWidget( Helper::makeQObject<QLabel>( "Sensitivity", this ) );
 		_sliderSensitivity = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderSensitivity );
-		_sliderSensitivity->setMinimum( OUTLINE_SENSITIVITY_MIN );
-		_sliderSensitivity->setMaximum( OUTLINE_SENSITIVITY_MAX );
+		_sliderSensitivity->setMinimum( Config::OUTLINE_SENSITIVITY_MIN );
+		_sliderSensitivity->setMaximum( Config::OUTLINE_SENSITIVITY_MAX );
 		addWidget( Helper::makeQObject<QLabel>( "Thickness", this ) );
 		_sliderThickness = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderThickness );
-		_sliderThickness->setMinimum( OUTLINE_THICKNESS_MIN );
-		_sliderThickness->setMaximum( OUTLINE_THICKNESS_MAX );
+		_sliderThickness->setMinimum( Config::OUTLINE_THICKNESS_MIN );
+		_sliderThickness->setMaximum( Config::OUTLINE_THICKNESS_MAX );
 		_sliderThickness->setStep( 1 );
 		_sliderThickness->setDecimals( 0 );
 
@@ -59,7 +59,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		const QSignalBlocker blockerColor( _colorPicker );
 		const QSignalBlocker blockerSensitivity( _sliderSensitivity );
 		const QSignalBlocker blockerThickness( _sliderThickness );
-		const auto			 config = p_config.outline.value_or( VTX::Renderer::OutlineConfig {} );
+		const auto			 config = p_config.outline.value_or( VTX::Renderer::Config::Outline {} );
 		setChecked( p_config.outline.has_value() );
 		_colorPicker->setColor( Helper::toQColor( config.color ) );
 		_sliderSensitivity->setValue( config.sensitivity );

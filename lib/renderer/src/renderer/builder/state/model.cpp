@@ -20,6 +20,6 @@ namespace VTX::Renderer::Builder::State
 
 		buffer.close();
 
-		p_context.setBuffer( { "Models" }, buffer.bytes() );
+		p_context.setBuffer( Desc::Key { "Models" }, buffer.bytes() );
 	}
 } // namespace VTX::Renderer::Builder::State

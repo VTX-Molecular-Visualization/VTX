@@ -2,80 +2,25 @@
 
 #include "renderer/context/backend/gl/debug.hpp"
 #include "renderer/shader/compiled_program.hpp"
-#include <algorithm>
 #include <array>
-#include <ranges>
-#include <string_view>
+#include <string>
 #include <util/exceptions.hpp>
-#include <util/filesystem.hpp>
 #include <util/types.hpp>
 #include <utility>
-#include <variant>
+#include <vector>
 
 namespace VTX::Renderer::Context::Backend::GL
 {
 	enum struct ENUM_SHADER_TYPE : uint16_t
 	{
-		VERTEX			= GL_VERTEX_SHADER,
-		FRAGMENT		= GL_FRAGMENT_SHADER,
-		GEOMETRY		= GL_GEOMETRY_SHADER,
-		COMPUTE			= GL_COMPUTE_SHADER,
-		TESS_EVALUATION = GL_TESS_EVALUATION_SHADER,
-		TESS_CONTROL	= GL_TESS_CONTROL_SHADER,
-		INVALID			= GL_INVALID_ENUM
+		VERTEX	 = GL_VERTEX_SHADER,
+		FRAGMENT = GL_FRAGMENT_SHADER,
+		COMPUTE	 = GL_COMPUTE_SHADER
 	};
 
 	class Program
 	{
 	  public:
-		Program( const std::string &								   p_name,
-				 const FilePath &									   p_rootPath,
-				 const std::variant<FilePath, std::vector<FilePath>> & p_shaderPaths )
-		{
-			std::vector<FilePath> paths;
-			if ( std::holds_alternative<FilePath>( p_shaderPaths ) )
-			{
-				for ( const auto & file :
-					  std::filesystem::directory_iterator { p_rootPath / std::get<FilePath>( p_shaderPaths ) } )
-				{
-					// Filter only supported extensions.
-					if ( getShaderType( file ) != ENUM_SHADER_TYPE::INVALID )
-					{
-						paths.emplace_back( file.path() );
-					}
-				}
-			}
-			else
-			{
-				paths = std::get<std::vector<FilePath>>( p_shaderPaths );
-			}
-
-			create( p_name );
-
-			try
-			{
-				for ( const FilePath & shader : paths )
-				{
-					const GLuint id = _createShader( p_rootPath / shader );
-					if ( id != GL_INVALID_INDEX )
-					{
-						attachShader( id );
-					}
-				}
-
-				assert( glIsProgram( _id ) );
-
-				link();
-			}
-			catch ( ... )
-			{
-				destroy();
-				throw;
-			}
-
-			VTX_TRACE( "Program {} created: {}", _id, p_name );
-		}
-
 		Program( const std::string & p_name, Shader::CompiledProgram p_compiled ) :
 			_parameters( std::move( p_compiled.parameters ) )
 		{
@@ -86,7 +31,9 @@ namespace VTX::Renderer::Context::Backend::GL
 				for ( const Shader::CompiledEntryPoint & entryPoint : p_compiled.entryPoints )
 				{
 					const std::string shaderName = p_name + ":" + entryPoint.name;
-					attachShader( _compileShader( shaderName, _toShaderType( entryPoint.stage ), entryPoint.code ) );
+					attachShader( _compileShader(
+						shaderName, _toShaderType( entryPoint.stage ), _toOpenGLBuiltins( entryPoint.code )
+					) );
 				}
 
 				assert( glIsProgram( _id ) );
@@ -209,50 +156,10 @@ namespace VTX::Renderer::Context::Backend::GL
 			}
 		}
 
-		static ENUM_SHADER_TYPE getShaderType( const FilePath & p_name )
-		{
-			const std::string extension = p_name.extension().string();
-			for ( const auto & [ suffix, type ] : EXTENSIONS )
-			{
-				if ( extension == suffix )
-				{
-					return type;
-				}
-			}
-
-			return ENUM_SHADER_TYPE::INVALID;
-		}
-
 	  private:
-		static constexpr auto EXTENSIONS = std::to_array<std::pair<std::string_view, ENUM_SHADER_TYPE>>(
-			{ { ".vert", ENUM_SHADER_TYPE::VERTEX },
-			  { ".geom", ENUM_SHADER_TYPE::GEOMETRY },
-			  { ".frag", ENUM_SHADER_TYPE::FRAGMENT },
-			  { ".comp", ENUM_SHADER_TYPE::COMPUTE },
-			  { ".tesc", ENUM_SHADER_TYPE::TESS_CONTROL },
-			  { ".tese", ENUM_SHADER_TYPE::TESS_EVALUATION } } );
-
 		GLuint						   _id = GL_INVALID_INDEX;
 		std::string					   _name;
 		std::vector<Shader::Parameter> _parameters;
-
-		static GLuint _createShader( const FilePath & p_path )
-		{
-			const std::string name = p_path.filename().string();
-
-			const ENUM_SHADER_TYPE type = getShaderType( p_path );
-
-			std::string src = Util::Filesystem::readPath( p_path );
-			if ( src.empty() )
-			{
-				return GL_INVALID_INDEX;
-			}
-
-			// Handle #include.
-			_handleInclude( src, p_path.parent_path() );
-
-			return _compileShader( name, type, src );
-		}
 
 		static GLuint _compileShader(
 			const std::string &	   p_name,
@@ -287,6 +194,28 @@ namespace VTX::Renderer::Context::Backend::GL
 			return shaderId;
 		}
 
+		static std::string _toOpenGLBuiltins( std::string p_code )
+		{
+			const size_t version = p_code.find( "#version" );
+			if ( version == std::string::npos )
+			{
+				return p_code;
+			}
+
+			const size_t lineEnd = p_code.find( '\n', version );
+			if ( lineEnd == std::string::npos )
+			{
+				return p_code;
+			}
+
+			p_code.insert(
+				lineEnd + 1,
+				"#define gl_VertexIndex gl_VertexID\n"
+				"#define gl_InstanceIndex ( gl_InstanceID + gl_BaseInstance )\n"
+			);
+			return p_code;
+		}
+
 		static ENUM_SHADER_TYPE _toShaderType( const Shader::E_STAGE p_stage )
 		{
 			switch ( p_stage )
@@ -295,36 +224,6 @@ namespace VTX::Renderer::Context::Backend::GL
 			case Shader::E_STAGE::FRAGMENT: return ENUM_SHADER_TYPE::FRAGMENT;
 			case Shader::E_STAGE::COMPUTE: return ENUM_SHADER_TYPE::COMPUTE;
 			default: throw GraphicException( "Unsupported shader stage" );
-			}
-		}
-
-		static void _handleInclude( std::string & p_src, const FilePath & p_path )
-		{
-			std::vector<std::string> included;
-			while ( true )
-			{
-				const size_t startPosInclude = p_src.find( "#include" );
-				if ( startPosInclude == std::string::npos )
-				{
-					break;
-				}
-
-				const size_t endPosInclude		 = p_src.find( '\n', startPosInclude );
-				std::string	 includeRelativePath = p_src.substr( startPosInclude, endPosInclude - startPosInclude );
-				const size_t startPosPath		 = includeRelativePath.find( '"' );
-				const size_t endPosPath			 = includeRelativePath.find( '"', startPosPath + 1 );
-				includeRelativePath = includeRelativePath.substr( startPosPath + 1, endPosPath - startPosPath - 1 );
-
-				// Check if already included.
-				if ( std::ranges::find( included, includeRelativePath ) != included.end() )
-				{
-					p_src.erase( startPosInclude, endPosInclude - startPosInclude );
-					continue;
-				}
-
-				const std::string srcInclude = Util::Filesystem::readPath( p_path / includeRelativePath );
-				p_src.replace( startPosInclude, endPosInclude - startPosInclude, srcInclude );
-				included.push_back( includeRelativePath );
 			}
 		}
 	};

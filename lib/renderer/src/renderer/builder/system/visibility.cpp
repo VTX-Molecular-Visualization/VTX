@@ -96,7 +96,7 @@ namespace VTX::Renderer::Builder::System
 		}
 		if ( not requestedSes )
 		{
-			p_geometries.ses.remove( p_context, p_handle );
+			p_geometries.ses.remove( p_handle );
 		}
 		else if (
 			p_geometries.ses.built( p_handle )
@@ -104,7 +104,7 @@ namespace VTX::Renderer::Builder::System
 				 || p_geometries.ses.computeMode( p_handle ) != sesComputeMode )
 		)
 		{
-			p_geometries.ses.invalidateForRecompute( p_context, p_handle );
+			p_geometries.ses.invalidateForRecompute( p_handle );
 			_constructSES(
 				p_context,
 				p_systems,

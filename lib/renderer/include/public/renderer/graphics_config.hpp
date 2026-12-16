@@ -1,13 +1,14 @@
 #pragma once
 
-#include "renderer/builder/post_process/chromatic_aberration.hpp"
-#include "renderer/builder/post_process/crt.hpp"
-#include "renderer/builder/post_process/outline.hpp"
-#include "renderer/builder/post_process/pixelize.hpp"
-#include "renderer/builder/post_process/selection.hpp"
-#include "renderer/builder/post_process/shading.hpp"
-#include "renderer/builder/post_process/ssao.hpp"
-#include "renderer/builder/post_process/tone_mapping.hpp"
+#include "renderer/config/chromatic_aberration.hpp"
+#include "renderer/config/crt.hpp"
+#include "renderer/config/fog.hpp"
+#include "renderer/config/outline.hpp"
+#include "renderer/config/pixelize.hpp"
+#include "renderer/config/selection.hpp"
+#include "renderer/config/shading.hpp"
+#include "renderer/config/ssao.hpp"
+#include "renderer/config/tone_mapping.hpp"
 #include <optional>
 
 namespace VTX::Renderer
@@ -72,20 +73,26 @@ namespace VTX::Renderer
 
 	struct GraphicsConfig
 	{
-		ShadingConfig			  shading;
-		std::optional<SSAOConfig> ssao = ACTIVE_SSAO_DEFAULT ? std::optional<SSAOConfig> { SSAOConfig {} } : std::nullopt;
-		std::optional<OutlineConfig> outline
-			= ACTIVE_OUTLINE_DEFAULT ? std::optional<OutlineConfig> { OutlineConfig {} } : std::nullopt;
-		std::optional<FogConfig> fog = ACTIVE_FOG_DEFAULT ? std::optional<FogConfig> { FogConfig {} } : std::nullopt;
-		std::optional<ChromaticAberrationConfig> chromaticAberration
-			= ACTIVE_CHROMAB_DEFAULT ? std::optional<ChromaticAberrationConfig> { ChromaticAberrationConfig {} }
-									 : std::nullopt;
-		std::optional<PixelizeConfig> pixelize
-			= ACTIVE_PIXELIZE_DEFAULT ? std::optional<PixelizeConfig> { PixelizeConfig {} } : std::nullopt;
-		std::optional<CRTConfig> crt = ACTIVE_CRT_DEFAULT ? std::optional<CRTConfig> { CRTConfig {} } : std::nullopt;
-		std::optional<SelectionConfig> selection
-			= ACTIVE_SELECTION_DEFAULT ? std::optional<SelectionConfig> { SelectionConfig {} } : std::nullopt;
-		ToneMappingConfig toneMapping;
+		Config::Shading shading;
+		std::optional<Config::SSAO> ssao
+			= Config::ACTIVE_SSAO_DEFAULT ? std::optional<Config::SSAO> { Config::SSAO {} } : std::nullopt;
+		std::optional<Config::Outline> outline
+			= Config::ACTIVE_OUTLINE_DEFAULT ? std::optional<Config::Outline> { Config::Outline {} } : std::nullopt;
+		std::optional<Config::Fog> fog
+			= Config::ACTIVE_FOG_DEFAULT ? std::optional<Config::Fog> { Config::Fog {} } : std::nullopt;
+		std::optional<Config::ChromaticAberration> chromaticAberration
+			= Config::ACTIVE_CHROMAB_DEFAULT
+				? std::optional<Config::ChromaticAberration> { Config::ChromaticAberration {} }
+				: std::nullopt;
+		std::optional<Config::Pixelize> pixelize
+			= Config::ACTIVE_PIXELIZE_DEFAULT ? std::optional<Config::Pixelize> { Config::Pixelize {} } : std::nullopt;
+		std::optional<Config::CRT> crt
+			= Config::ACTIVE_CRT_DEFAULT ? std::optional<Config::CRT> { Config::CRT {} } : std::nullopt;
+		std::optional<Config::Selection> selection
+			= Config::ACTIVE_SELECTION_DEFAULT
+				? std::optional<Config::Selection> { Config::Selection {} }
+				: std::nullopt;
+		Config::ToneMapping toneMapping;
 
 		void clamp()
 		{

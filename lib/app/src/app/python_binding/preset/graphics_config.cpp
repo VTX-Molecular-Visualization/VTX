@@ -31,46 +31,46 @@ namespace VTX::App::PythonBinding::Preset
 			);
 		}
 
-		Renderer::SSAOConfig _getSsao( const GraphicsConfigHandle & p_preset )
+		Renderer::Config::SSAO _getSsao( const GraphicsConfigHandle & p_preset )
 		{
 			const auto config = getData( p_preset ).ssao;
-			return config ? *config : Renderer::SSAOConfig {};
+			return config ? *config : Renderer::Config::SSAO {};
 		}
 
-		Renderer::FogConfig _getFog( const GraphicsConfigHandle & p_preset )
+		Renderer::Config::Fog _getFog( const GraphicsConfigHandle & p_preset )
 		{
 			const auto config = getData( p_preset ).fog;
-			return config ? *config : Renderer::FogConfig {};
+			return config ? *config : Renderer::Config::Fog {};
 		}
 
-		Renderer::OutlineConfig _getOutline( const GraphicsConfigHandle & p_preset )
+		Renderer::Config::Outline _getOutline( const GraphicsConfigHandle & p_preset )
 		{
 			const auto config = getData( p_preset ).outline;
-			return config ? *config : Renderer::OutlineConfig {};
+			return config ? *config : Renderer::Config::Outline {};
 		}
 
-		Renderer::ChromaticAberrationConfig _getChromaticAberration( const GraphicsConfigHandle & p_preset )
+		Renderer::Config::ChromaticAberration _getChromaticAberration( const GraphicsConfigHandle & p_preset )
 		{
 			const auto config = getData( p_preset ).chromaticAberration;
-			return config ? *config : Renderer::ChromaticAberrationConfig {};
+			return config ? *config : Renderer::Config::ChromaticAberration {};
 		}
 
-		Renderer::PixelizeConfig _getPixelize( const GraphicsConfigHandle & p_preset )
+		Renderer::Config::Pixelize _getPixelize( const GraphicsConfigHandle & p_preset )
 		{
 			const auto config = getData( p_preset ).pixelize;
-			return config ? *config : Renderer::PixelizeConfig {};
+			return config ? *config : Renderer::Config::Pixelize {};
 		}
 
-		Renderer::CRTConfig _getCrt( const GraphicsConfigHandle & p_preset )
+		Renderer::Config::CRT _getCrt( const GraphicsConfigHandle & p_preset )
 		{
 			const auto config = getData( p_preset ).crt;
-			return config ? *config : Renderer::CRTConfig {};
+			return config ? *config : Renderer::Config::CRT {};
 		}
 
-		Renderer::SelectionConfig _getSelection( const GraphicsConfigHandle & p_preset )
+		Renderer::Config::Selection _getSelection( const GraphicsConfigHandle & p_preset )
 		{
 			const auto config = getData( p_preset ).selection;
-			return config ? *config : Renderer::SelectionConfig {};
+			return config ? *config : Renderer::Config::Selection {};
 		}
 
 	} // namespace
@@ -79,20 +79,20 @@ namespace VTX::App::PythonBinding::Preset
 	{
 		using Value = Renderer::E_GRAPHICS_CONFIG_VALUES;
 
-		VTX::PythonBinding::Helper::declareEnum<Renderer::E_SHADING>(
+		VTX::PythonBinding::Helper::declareEnum<Renderer::Config::E_SHADING>(
 			p_vtxModule.pyModule(), "SHADING_MODE", "Shading mode."
 		);
-		VTX::PythonBinding::Helper::declareEnum<Renderer::E_BACKGROUND_MODE>(
+		VTX::PythonBinding::Helper::declareEnum<Renderer::Config::E_BACKGROUND_MODE>(
 			p_vtxModule.pyModule(), "BACKGROUND_MODE", "Background mode."
 		);
-		VTX::PythonBinding::Helper::declareEnum<Renderer::E_SSAO_METHOD>(
+		VTX::PythonBinding::Helper::declareEnum<Renderer::Config::E_SSAO_METHOD>(
 			p_vtxModule.pyModule(), "SSAO_METHOD", "Ambient occlusion method."
 		);
-		VTX::PythonBinding::Helper::declareEnum<Renderer::E_TONE_MAPPING>(
+		VTX::PythonBinding::Helper::declareEnum<Renderer::Config::E_TONE_MAPPING>(
 			p_vtxModule.pyModule(), "TONE_MAPPING", "Tone mapping operator."
 		);
 
-		_bindProperty<Value::SHADING_MODE, Renderer::E_SHADING>(
+		_bindProperty<Value::SHADING_MODE, Renderer::Config::E_SHADING>(
 			p_binding,
 			"shadingMode",
 			[]( const GraphicsConfigHandle & p ) { return getData( p ).shading.mode; },
@@ -116,7 +116,7 @@ namespace VTX::App::PythonBinding::Preset
 			[]( const GraphicsConfigHandle & p ) { return getData( p ).shading.ambientIntensity; },
 			"Ambient light intensity."
 		);
-		_bindProperty<Value::BACKGROUND_MODE, Renderer::E_BACKGROUND_MODE>(
+		_bindProperty<Value::BACKGROUND_MODE, Renderer::Config::E_BACKGROUND_MODE>(
 			p_binding,
 			"backgroundMode",
 			[]( const GraphicsConfigHandle & p ) { return getData( p ).shading.backgroundMode; },
@@ -174,7 +174,7 @@ namespace VTX::App::PythonBinding::Preset
 			[]( const GraphicsConfigHandle & p ) { return getData( p ).shading.environmentRotation; },
 			"Environment map rotation in radians."
 		);
-		_bindProperty<Value::TONE_MAPPING_MODE, Renderer::E_TONE_MAPPING>(
+		_bindProperty<Value::TONE_MAPPING_MODE, Renderer::Config::E_TONE_MAPPING>(
 			p_binding,
 			"toneMappingMode",
 			[]( const GraphicsConfigHandle & p ) { return getData( p ).toneMapping.mode; },
@@ -193,7 +193,7 @@ namespace VTX::App::PythonBinding::Preset
 			[]( const GraphicsConfigHandle & p ) { return getData( p ).ssao.has_value(); },
 			"Whether ambient occlusion is enabled. Enabling it resets its settings; setting one of them enables it."
 		);
-		_bindProperty<Value::SSAO_METHOD, Renderer::E_SSAO_METHOD>(
+		_bindProperty<Value::SSAO_METHOD, Renderer::Config::E_SSAO_METHOD>(
 			p_binding,
 			"ssaoMethod",
 			[]( const GraphicsConfigHandle & p ) { return _getSsao( p ).method; },

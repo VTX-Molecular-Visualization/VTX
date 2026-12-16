@@ -3,28 +3,29 @@
 #include "renderer/descriptors.hpp"
 #include "renderer/shader/compiled_program.hpp"
 #include <optional>
-#include <string>
 #include <vector>
 
 namespace VTX::Renderer::Context::ParameterBinding
 {
 	/**
-	 * @brief Find a resource binding in a pass by type and parameter name.
+	 * @brief Resource bound to a shader parameter.
 	 */
-	const Desc::ResourceBinding * findBinding(
-		const std::vector<Desc::ResourceBinding> & p_bindings,
-		const Desc::E_RESOURCE_TYPE				   p_type,
-		const std::string &						   p_parameter
-	);
+	struct ResolvedParameter
+	{
+		Shader::E_PARAMETER_KIND kind;
+		Desc::Key				 resource;
+		std::optional<Desc::Key> sampler;
+		Desc::Binding			 binding;
+	};
 
 	/**
-	 * @brief Find a buffer key in a pass by parameter name.
+	 * @brief Resolve the resource bound to each shader parameter of a program.
 	 */
-	std::optional<Desc::Key> findBufferKey(
-		const Desc::Pass &		p_pass,
-		const Desc::Program &	p_program,
-		const Desc::Resources & p_resources,
-		const std::string &		p_parameter
+	std::vector<ResolvedParameter> resolveProgramParameters(
+		const Desc::Pass &					   p_pass,
+		const Desc::Program &				   p_program,
+		const Desc::Resources &				   p_resources,
+		const std::vector<Shader::Parameter> & p_parameters
 	);
 
 	/**

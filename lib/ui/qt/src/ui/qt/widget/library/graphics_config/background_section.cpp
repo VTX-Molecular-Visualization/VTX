@@ -24,7 +24,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 
 		float _exposureEvFromMultiplier( const float p_value )
 		{
-			const float minimumExposure = Util::Math::exp2( VTX::Renderer::TONE_MAPPING_EXPOSURE_EV_MIN );
+			const float minimumExposure = Util::Math::exp2( VTX::Renderer::Config::TONE_MAPPING_EXPOSURE_EV_MIN );
 			return Util::Math::log2( Util::Math::max( p_value, minimumExposure ) );
 		}
 	} // namespace
@@ -85,8 +85,8 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		addWidget( _labelEnvironmentRotation );
 		_sliderEnvironmentRotation = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderEnvironmentRotation );
-		_sliderEnvironmentRotation->setMinimum( Util::Math::degrees( ENVIRONMENT_ROTATION_MIN ) );
-		_sliderEnvironmentRotation->setMaximum( Util::Math::degrees( ENVIRONMENT_ROTATION_MAX ) );
+		_sliderEnvironmentRotation->setMinimum( Util::Math::degrees( Config::ENVIRONMENT_ROTATION_MIN ) );
+		_sliderEnvironmentRotation->setMaximum( Util::Math::degrees( Config::ENVIRONMENT_ROTATION_MAX ) );
 		_sliderEnvironmentRotation->setStep( 1.f );
 		_sliderEnvironmentRotation->setDecimals( 1 );
 		_sliderEnvironmentRotation->setSuffix( "°" );
@@ -95,8 +95,8 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		addWidget( _labelSkyboxIntensity );
 		_sliderSkyboxIntensity = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderSkyboxIntensity );
-		_sliderSkyboxIntensity->setMinimum( SKYBOX_INTENSITY_EV_MIN );
-		_sliderSkyboxIntensity->setMaximum( SKYBOX_INTENSITY_EV_MAX );
+		_sliderSkyboxIntensity->setMinimum( Config::SKYBOX_INTENSITY_EV_MIN );
+		_sliderSkyboxIntensity->setMaximum( Config::SKYBOX_INTENSITY_EV_MAX );
 		_sliderSkyboxIntensity->setStep( 0.1f );
 		_sliderSkyboxIntensity->setDecimals( 2 );
 		_sliderSkyboxIntensity->setSuffix( "EV" );
@@ -105,8 +105,8 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		addWidget( _labelIblIntensity );
 		_sliderIblIntensity = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderIblIntensity );
-		_sliderIblIntensity->setMinimum( IBL_INTENSITY_EV_MIN );
-		_sliderIblIntensity->setMaximum( IBL_INTENSITY_EV_MAX );
+		_sliderIblIntensity->setMinimum( Config::IBL_INTENSITY_EV_MIN );
+		_sliderIblIntensity->setMaximum( Config::IBL_INTENSITY_EV_MAX );
 		_sliderIblIntensity->setStep( 0.1f );
 		_sliderIblIntensity->setDecimals( 2 );
 		_sliderIblIntensity->setSuffix( "EV" );
@@ -129,8 +129,8 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 			{
 				if ( p_checked )
 				{
-					_changeValue<E_GRAPHICS_CONFIG_VALUES::BACKGROUND_MODE, E_BACKGROUND_MODE>(
-						E_BACKGROUND_MODE::COLOR
+					_changeValue<E_GRAPHICS_CONFIG_VALUES::BACKGROUND_MODE, Config::E_BACKGROUND_MODE>(
+						Config::E_BACKGROUND_MODE::COLOR
 					);
 				}
 			}
@@ -142,8 +142,8 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 			{
 				if ( p_checked )
 				{
-					_changeValue<E_GRAPHICS_CONFIG_VALUES::BACKGROUND_MODE, E_BACKGROUND_MODE>(
-						E_BACKGROUND_MODE::ENVIRONMENT
+					_changeValue<E_GRAPHICS_CONFIG_VALUES::BACKGROUND_MODE, Config::E_BACKGROUND_MODE>(
+						Config::E_BACKGROUND_MODE::ENVIRONMENT
 					);
 				}
 			}
@@ -252,9 +252,11 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		const QSignalBlocker blockerSkyboxIntensity( _sliderSkyboxIntensity );
 		const QSignalBlocker blockerIblIntensity( _sliderIblIntensity );
 
-		_radioBackgroundColor->setChecked( p_config.shading.backgroundMode == VTX::Renderer::E_BACKGROUND_MODE::COLOR );
+		_radioBackgroundColor->setChecked(
+			p_config.shading.backgroundMode == VTX::Renderer::Config::E_BACKGROUND_MODE::COLOR
+		);
 		_radioBackgroundEnvironment->setChecked(
-			p_config.shading.backgroundMode == VTX::Renderer::E_BACKGROUND_MODE::ENVIRONMENT
+			p_config.shading.backgroundMode == VTX::Renderer::Config::E_BACKGROUND_MODE::ENVIRONMENT
 		);
 		_colorPicker->setColor( Helper::toQColor( p_config.shading.colorBackground ) );
 		const QString environmentPath = p_config.shading.environmentPath
@@ -280,10 +282,11 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		_sliderSkyboxIntensity->setValue( _exposureEvFromMultiplier( p_config.shading.skyboxIntensity ) );
 		_sliderIblIntensity->setValue( _exposureEvFromMultiplier( p_config.shading.iblIntensity ) );
 		_sliderEnvironmentRotation->setValue( Util::Math::degrees( p_config.shading.environmentRotation ) );
-		const bool environmentMode = p_config.shading.backgroundMode == VTX::Renderer::E_BACKGROUND_MODE::ENVIRONMENT;
-		const bool hasEnvironment  = environmentMode && p_config.shading.environmentPath.has_value();
-		const bool pbr			   = p_config.shading.mode == VTX::Renderer::E_SHADING::PBR;
-		_colorPicker->setVisible( p_config.shading.backgroundMode == VTX::Renderer::E_BACKGROUND_MODE::COLOR );
+		const bool environmentMode
+			= p_config.shading.backgroundMode == VTX::Renderer::Config::E_BACKGROUND_MODE::ENVIRONMENT;
+		const bool hasEnvironment = environmentMode && p_config.shading.environmentPath.has_value();
+		const bool pbr			   = p_config.shading.mode == VTX::Renderer::Config::E_SHADING::PBR;
+		_colorPicker->setVisible( p_config.shading.backgroundMode == VTX::Renderer::Config::E_BACKGROUND_MODE::COLOR );
 		_listEnvironmentMaps->setVisible( false );
 		_labelExperimental->setVisible( environmentMode );
 		_lineEnvironmentPath->parentWidget()->setVisible( environmentMode );

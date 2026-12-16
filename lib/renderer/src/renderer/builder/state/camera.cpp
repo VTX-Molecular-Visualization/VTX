@@ -19,6 +19,6 @@ namespace VTX::Renderer::Builder::State
 		buffer.write( p_data.tanHalfFov );
 		buffer.close();
 
-		p_context.setBuffer( { "Camera" }, buffer.bytes() );
+		p_context.setBuffer( Desc::Key { "Camera" }, buffer.bytes() );
 	}
 } // namespace VTX::Renderer::Builder::State

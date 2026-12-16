@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <memory>
 #include <util/filesystem.hpp>
-#include <variant>
 #include <vector>
 
 namespace VTX::Renderer::Shader
@@ -36,8 +35,6 @@ namespace VTX::Renderer::Shader
 		 * @brief Compile a .slang file to the given target language.
 		 */
 		CompiledProgram compile( const FilePath & p_path, const E_TARGET p_target ) const;
-
-		static bool isSlang( const std::variant<FilePath, std::vector<FilePath>> & p_shaders );
 
 	  private:
 		/**

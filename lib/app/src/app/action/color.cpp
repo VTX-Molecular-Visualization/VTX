@@ -10,13 +10,22 @@ namespace VTX::App::Action::Color
 {
 	namespace
 	{
+		template<typename M>
+		void _eraseEmptyRangeLists( M & p_map )
+		{
+			std::erase_if( p_map, []( const auto & p_entry ) { return p_entry.second.isEmpty(); } );
+		}
+
 		void _removeAtoms( App::System::Color & p_color, const Core::Struct::IndexRangeList & p_atoms )
 		{
 			App::System::forEachAtomRangeList(
 				p_color,
 				[ &p_atoms ]( Core::Struct::IndexRangeList & p_rangeList ) { p_rangeList.substractInPlace( p_atoms ); }
 			);
-			std::erase_if( p_color.propertyColorAtoms, []( const auto & p_entry ) { return p_entry.second.isEmpty(); } );
+			_eraseEmptyRangeLists( p_color.colorSchemeAtoms );
+			_eraseEmptyRangeLists( p_color.customColorAtoms );
+			_eraseEmptyRangeLists( p_color.carbonCustomColorAtoms );
+			_eraseEmptyRangeLists( p_color.propertyColorAtoms );
 		}
 
 		void _add(
@@ -141,6 +150,9 @@ namespace VTX::App::Action::Color
 							}
 						}
 
+						_eraseEmptyRangeLists( p_color.colorSchemeSecondaryStructureResidues );
+						_eraseEmptyRangeLists( p_color.customSecondaryStructureColorResidues );
+
 						assert(
 							Helper::System::countAssignedSecondaryStructureResidues( p_color )
 							== system.getResidueCount()
@@ -174,6 +186,9 @@ namespace VTX::App::Action::Color
 						rangeList.substractInPlace( residues );
 						count += rangeList.count();
 					}
+
+					_eraseEmptyRangeLists( p_color.colorSchemeSecondaryStructureResidues );
+					_eraseEmptyRangeLists( p_color.customSecondaryStructureColorResidues );
 
 					assert( count == system.getResidueCount() );
 				}

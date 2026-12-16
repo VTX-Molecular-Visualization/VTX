@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <functional>
@@ -94,7 +95,7 @@ namespace VTX::Renderer::Desc
 		POINTS,
 		LINES,
 		TRIANGLES,
-		PATCHES,
+		TRIANGLE_STRIP,
 	};
 
 	/**
@@ -134,22 +135,12 @@ namespace VTX::Renderer::Desc
 	{
 		VTX_ENUM_ENABLE_BITMASK,
 		NONE	   = 0u,
-		VERTEX	   = 1u << 0,
-		INDEX	   = 1u << 1,
-		INDIRECT   = 1u << 2,
-		UNIFORM	   = 1u << 3,
-		STORAGE	   = 1u << 4,
-		CUDA_READ  = 1u << 5,
-		CUDA_WRITE = 1u << 6,
-	};
-
-	/**
-	 * @brief Physical allocation strategy for a logical render graph buffer.
-	 */
-	enum struct E_BUFFER_ALLOCATION : uint8_t
-	{
-		SINGLE,
-		CHUNKED
+		INDEX	   = 1u << 0,
+		INDIRECT   = 1u << 1,
+		UNIFORM	   = 1u << 2,
+		STORAGE	   = 1u << 3,
+		CUDA_READ  = 1u << 4,
+		CUDA_WRITE = 1u << 5,
 	};
 
 	/**
@@ -231,20 +222,7 @@ namespace VTX::Renderer::Desc
 		// Produces render commands for the graphics pipeline.
 		GRAPHICS,
 		// Produces dispatch commands for compute pipelines.
-		COMPUTE,
-		// Others: CUDA, etc...
-		EXTERNAL
-	};
-
-	/**
-	 * @brief All pass execution types.
-	 */
-	enum struct E_PASS_EXECUTION : uint8_t
-	{
-		// Execute every frame.
-		EVERY_FRAME,
-		// Execute only when explicitly marked dirty by the renderer.
-		ON_DIRTY
+		COMPUTE
 	};
 
 	/**
@@ -261,7 +239,8 @@ namespace VTX::Renderer::Desc
 	 */
 	enum struct E_OPTION : uint8_t
 	{
-		VSYNC
+		VSYNC,
+		GPU_TIMING
 	};
 
 	/**
@@ -273,12 +252,6 @@ namespace VTX::Renderer::Desc
 	 * @brief Binding slot.
 	 */
 	using Binding = uint32_t;
-
-	/**
-	 * @brief Files.
-	 */
-	using Files		 = std::vector<FilePath>;
-	using DirOrFiles = std::variant<FilePath, Files>;
 
 	/**
 	 * @brief 2D size absolute.
@@ -303,6 +276,25 @@ namespace VTX::Renderer::Desc
 	 * monostate == auto
 	 */
 	using Size2D = std::variant<std::monostate, Size2DAbsolute, Size2DRelative>;
+
+	/**
+	 * @brief Resolve a 2D size against the output size.
+	 */
+	inline Size2DAbsolute resolveSize( const Size2D & p_size, const uint32_t p_width, const uint32_t p_height )
+	{
+		if ( const auto * const size = std::get_if<Size2DAbsolute>( &p_size ) )
+		{
+			return *size;
+		}
+
+		if ( const auto * const size = std::get_if<Size2DRelative>( &p_size ) )
+		{
+			return { std::max( 1u, static_cast<uint32_t>( static_cast<float>( p_width ) * size->width ) ),
+					 std::max( 1u, static_cast<uint32_t>( static_cast<float>( p_height ) * size->height ) ) };
+		}
+
+		return { p_width, p_height };
+	}
 
 	/**
 	 * @brief Texture descriptor.
@@ -354,27 +346,11 @@ namespace VTX::Renderer::Desc
 	{
 		Key						  name;
 		E_BUFFER_USAGE			  usage		 = E_BUFFER_USAGE::NONE;
-		E_BUFFER_ALLOCATION		  allocation = E_BUFFER_ALLOCATION::SINGLE;
 		E_BUFFER_MUTABILITY		  mutability = E_BUFFER_MUTABILITY::MUTABLE;
 		E_BUFFER_ACCESS			  access	 = E_BUFFER_ACCESS::NONE;
 		E_UPDATE_FREQUENCY		  frequency	 = E_UPDATE_FREQUENCY::STATIC;
-		std::optional<Binding>	  binding	 = std::nullopt; // TODO: remove and use backend reflection?
 		std::vector<UniformValue> values;
 		std::optional<Key>		  parameter	 = std::nullopt;
-	};
-
-	/**
-	 * @brief Physical chunk of a buffer, used when allocation strategy is chunked.
-	 */
-	using BufferChunk = uint32_t;
-
-	/**
-	 * @brief Reference to a logical buffer, optionally targeting a physical chunk.
-	 */
-	struct BufferRef
-	{
-		Key						   key;
-		std::optional<BufferChunk> chunk = std::nullopt;
 	};
 
 	/**
@@ -389,29 +365,13 @@ namespace VTX::Renderer::Desc
 	};
 
 	/**
-	 * @brief Vertex attribute descriptor.
-	 */
-	struct VertexAttribute
-	{
-		Key	   name;
-		E_TYPE type;
-	};
-
-	/**
-	 * @brief Vertex layout descriptor.
-	 */
-	struct VertexLayout
-	{ std::vector<VertexAttribute> attributes; };
-
-	/**
 	 * @brief Geometry descriptor.
 	 */
 	struct Geometry
 	{
-		Key						 vertexLayout;
-		std::optional<Key>		 indiceBuffer;
-		std::optional<Key>		 indirectBuffer;
-		std::vector<BufferChunk> chunks;
+		std::optional<Key> indiceBuffer;
+		std::optional<Key> indirectBuffer;
+		uint32_t		   verticesPerIndex = 0;
 	};
 
 	/**
@@ -431,10 +391,10 @@ namespace VTX::Renderer::Desc
 	struct DrawIndirectRecord
 	{
 		DrawIndirectCommand command {};
-		uint32_t			idModel	 = 0;
-		uint32_t			padding0 = 0;
-		uint32_t			padding1 = 0;
-		uint32_t			padding2 = 0;
+		uint32_t			idModel		 = 0;
+		uint32_t			vertexOffset = 0;
+		uint32_t			padding1	 = 0;
+		uint32_t			padding2	 = 0;
 	};
 
 	/**
@@ -484,17 +444,11 @@ namespace VTX::Renderer::Desc
 
 		struct Range
 		{
-			uint32_t				   first = 0;
-			uint32_t				   count = 0;
-			std::optional<BufferChunk> chunk = std::nullopt;
+			uint32_t first = 0;
+			uint32_t count = 0;
 		};
 
-		struct Indirect
-		{ std::optional<BufferChunk> chunk = std::nullopt; };
-
-		// Could be a direct range, or an indirect draw buffer whose draw count lives on the GPU.
-		using RangesVariant	 = std::variant<Range, Indirect>;
-		RangesVariant ranges = Range { 0, 0 };
+		Range range;
 	};
 
 	/**
@@ -529,7 +483,7 @@ namespace VTX::Renderer::Desc
 	struct Program
 	{
 		Key								name;
-		DirOrFiles						shaders;
+		FilePath						shader;
 		std::vector<UniformValue>		uniforms;
 		std::optional<DrawCall>			drawCall;
 		std::optional<Dispatch>			dispatch;
@@ -542,8 +496,7 @@ namespace VTX::Renderer::Desc
 	struct Pass
 	{
 		Key							 name;
-		E_PASS_TYPE					 type	   = E_PASS_TYPE::GRAPHICS;
-		E_PASS_EXECUTION			 execution = E_PASS_EXECUTION::EVERY_FRAME;
+		E_PASS_TYPE					 type = E_PASS_TYPE::GRAPHICS;
 		std::vector<ResourceBinding> inputs;
 		std::vector<ResourceBinding> outputs;
 		std::vector<Program>		 programs;
@@ -558,11 +511,10 @@ namespace VTX::Renderer::Desc
 
 	struct Resources
 	{
-		ResourceMap<Texture>	  textures;
-		ResourceMap<Sampler>	  samplers;
-		ResourceMap<VertexLayout> vertexStreams;
-		ResourceMap<Buffer>		  buffers;
-		ResourceMap<Geometry>	  geometries;
+		ResourceMap<Texture>  textures;
+		ResourceMap<Sampler>  samplers;
+		ResourceMap<Buffer>	  buffers;
+		ResourceMap<Geometry> geometries;
 	};
 
 	/**

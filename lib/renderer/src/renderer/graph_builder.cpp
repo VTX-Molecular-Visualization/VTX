@@ -67,54 +67,20 @@ namespace VTX::Renderer
 		return *this;
 	}
 
-	GraphBuilder & GraphBuilder::vertexLayout( const Desc::Key &								  p_name,
-											   const std::initializer_list<Desc::VertexAttribute> p_attributes )
-	{
-		Desc::VertexLayout layout;
-		layout.attributes.assign( p_attributes.begin(), p_attributes.end() );
-		resources.vertexStreams[ p_name ] = std::move( layout );
-		return *this;
-	}
-
-	GraphBuilder & GraphBuilder::vertexLayout( const Desc::Key & p_name, const Desc::VertexLayout & p_layout )
-	{
-		for ( const auto & attr : p_layout.attributes )
-		{
-			if ( not resources.buffers.contains( attr.name ) )
-			{
-				buffer( attr.name, Desc::E_BUFFER_USAGE::VERTEX, Desc::E_UPDATE_FREQUENCY::STATIC );
-			}
-		}
-
-		resources.vertexStreams[ p_name ] = p_layout;
-		return *this;
-	}
-
 	GraphBuilder & GraphBuilder::buffer( const Desc::Key &								 p_name,
 										 const Desc::E_BUFFER_USAGE						 p_usage,
 										 const Desc::E_UPDATE_FREQUENCY					 p_frequency,
-										 const Desc::E_BUFFER_ALLOCATION				 p_allocation,
 										 const Desc::E_BUFFER_MUTABILITY				 p_mutability,
 										 const Desc::E_BUFFER_ACCESS					 p_access,
-										 const std::optional<uint32_t>					 p_binding,
 										 const std::initializer_list<Desc::UniformValue> p_values,
 										 const std::optional<Desc::Key> &				 p_parameter )
 	{
 		Desc::Buffer & desc = resources.buffers[ p_name ];
 		desc.name			= p_name;
 		desc.usage |= p_usage;
-		if ( p_allocation == Desc::E_BUFFER_ALLOCATION::CHUNKED )
-		{
-			desc.allocation = Desc::E_BUFFER_ALLOCATION::CHUNKED;
-		}
 		desc.frequency	= p_frequency;
 		desc.mutability = p_mutability;
 		desc.access		= p_access;
-
-		if ( p_binding )
-		{
-			desc.binding = p_binding;
-		}
 
 		if ( not std::empty( p_values ) )
 		{
@@ -126,30 +92,6 @@ namespace VTX::Renderer
 			desc.parameter = p_parameter;
 		}
 
-		return *this;
-	}
-
-	GraphBuilder & GraphBuilder::geometry( const Desc::Key &				p_name,
-										   const Desc::Key &				p_vertexLayout,
-										   const std::optional<Desc::Key> & p_indiceBuffer,
-										   const std::optional<Desc::Key> & p_indirectBuffer )
-	{
-		if ( p_indiceBuffer && not resources.buffers.contains( *p_indiceBuffer ) )
-		{
-			buffer( *p_indiceBuffer, Desc::E_BUFFER_USAGE::INDEX, Desc::E_UPDATE_FREQUENCY::DYNAMIC );
-		}
-		if ( p_indirectBuffer && not resources.buffers.contains( *p_indirectBuffer ) )
-		{
-			buffer( *p_indirectBuffer,
-					Desc::E_BUFFER_USAGE::INDIRECT | Desc::E_BUFFER_USAGE::STORAGE,
-					Desc::E_UPDATE_FREQUENCY::DYNAMIC );
-		}
-
-		Desc::Geometry geom;
-		geom.vertexLayout			   = p_vertexLayout;
-		geom.indiceBuffer			   = p_indiceBuffer;
-		geom.indirectBuffer			   = p_indirectBuffer;
-		resources.geometries[ p_name ] = std::move( geom );
 		return *this;
 	}
 
@@ -170,28 +112,17 @@ namespace VTX::Renderer
 		return *this;
 	}
 
-	PassBuilder GraphBuilder::pass( const Desc::Key &			 p_name,
-									const Desc::E_PASS_TYPE		 p_type,
-									const Desc::E_PASS_EXECUTION p_execution )
-	{ return PassBuilder( *this, p_name, p_type, p_execution ); }
+	PassBuilder GraphBuilder::pass( const Desc::Key & p_name, const Desc::E_PASS_TYPE p_type )
+	{ return PassBuilder( *this, p_name, p_type ); }
 
-	PassBuilder GraphBuilder::computePass( const Desc::Key & p_name, const Desc::E_PASS_EXECUTION p_execution )
-	{ return pass( p_name, Desc::E_PASS_TYPE::COMPUTE, p_execution ); }
-
-	PassBuilder GraphBuilder::externalPass( const Desc::Key & p_name, const Desc::E_PASS_EXECUTION p_execution )
-	{ return pass( p_name, Desc::E_PASS_TYPE::EXTERNAL, p_execution ); }
+	PassBuilder GraphBuilder::computePass( const Desc::Key & p_name )
+	{ return pass( p_name, Desc::E_PASS_TYPE::COMPUTE ); }
 
 	ProgramBuilder::ProgramBuilder( PassBuilder & p_p, Desc::Program & p_prog ) : parent( p_p ), program( p_prog ) {}
 
-	ProgramBuilder & ProgramBuilder::shaders( std::initializer_list<FilePath> p_files )
+	ProgramBuilder & ProgramBuilder::shader( const FilePath & p_file )
 	{
-		program.shaders.emplace<std::vector<FilePath>>( p_files.begin(), p_files.end() );
-		return *this;
-	}
-
-	ProgramBuilder & ProgramBuilder::shadersDir( const FilePath & p_dir )
-	{
-		program.shaders.emplace<FilePath>( p_dir );
+		program.shader = p_file;
 		return *this;
 	}
 
@@ -201,12 +132,9 @@ namespace VTX::Renderer
 		return *this;
 	}
 
-	ProgramBuilder & ProgramBuilder::draw( const Desc::Key & p_geometry, const Desc::E_PRIMITIVE p_primitive )
-	{ return draw( p_geometry, p_primitive, Desc::DrawCall::Indirect {} ); }
-
-	ProgramBuilder & ProgramBuilder::draw( const Desc::Key &					 p_geometry,
-										   const Desc::E_PRIMITIVE				 p_primitive,
-										   const Desc::DrawCall::RangesVariant & p_ranges )
+	ProgramBuilder & ProgramBuilder::draw( const Desc::Key &			 p_geometry,
+										   const Desc::E_PRIMITIVE		 p_primitive,
+										   const Desc::DrawCall::Range & p_range )
 	{
 		_requirePassType( parent.pass, Desc::E_PASS_TYPE::GRAPHICS, "draw" );
 		_ensureNoProgramExecution( program, "draw" );
@@ -214,7 +142,7 @@ namespace VTX::Renderer
 		Desc::DrawCall dc;
 		dc.geometry		 = p_geometry;
 		dc.primitive	 = p_primitive;
-		dc.ranges		 = p_ranges;
+		dc.range		 = p_range;
 		program.drawCall = dc;
 		return *this;
 	}
@@ -256,25 +184,16 @@ namespace VTX::Renderer
 
 	PassBuilder & ProgramBuilder::endProgram() { return parent; }
 
-	PassBuilder::PassBuilder( GraphBuilder &			   p_g,
-							  const Desc::Key &			   p_name,
-							  const Desc::E_PASS_TYPE	   p_type,
-							  const Desc::E_PASS_EXECUTION p_execution ) : graph( p_g )
+	PassBuilder::PassBuilder( GraphBuilder & p_g, const Desc::Key & p_name, const Desc::E_PASS_TYPE p_type ) :
+		graph( p_g )
 	{
-		pass.name	   = p_name;
-		pass.type	   = p_type;
-		pass.execution = p_execution;
+		pass.name = p_name;
+		pass.type = p_type;
 	}
 
 	PassBuilder & PassBuilder::type( const Desc::E_PASS_TYPE p_type )
 	{
 		pass.type = p_type;
-		return *this;
-	}
-
-	PassBuilder & PassBuilder::execution( const Desc::E_PASS_EXECUTION p_execution )
-	{
-		pass.execution = p_execution;
 		return *this;
 	}
 
@@ -324,11 +243,6 @@ namespace VTX::Renderer
 
 	ProgramBuilder PassBuilder::program( const Desc::Key & p_name )
 	{
-		if ( pass.type == Desc::E_PASS_TYPE::EXTERNAL )
-		{
-			throw GraphicException( "Cannot add program '{}' to external pass '{}'", p_name, pass.name );
-		}
-
 		pass.programs.emplace_back();
 		Desc::Program & prog = pass.programs.back();
 		prog.name			 = p_name;

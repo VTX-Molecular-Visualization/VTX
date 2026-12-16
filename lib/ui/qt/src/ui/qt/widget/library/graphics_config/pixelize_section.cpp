@@ -11,8 +11,8 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		addWidget( Helper::makeQObject<QLabel>( "Size", this ) );
 		_sliderSize = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderSize );
-		_sliderSize->setMinimum( PIXELIZE_SIZE_MIN );
-		_sliderSize->setMaximum( PIXELIZE_SIZE_MAX );
+		_sliderSize->setMinimum( Config::PIXELIZE_SIZE_MIN );
+		_sliderSize->setMaximum( Config::PIXELIZE_SIZE_MAX );
 		_sliderSize->setStep( 1 );
 		_sliderSize->setDecimals( 0 );
 		_checkBoxBackground = Helper::makeQObject<QCheckBox>( "Background", this );
@@ -38,7 +38,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		const QSignalBlocker blockerGroup( this );
 		const QSignalBlocker blockerSize( _sliderSize );
 		const QSignalBlocker blockerBackground( _checkBoxBackground );
-		const auto			 config = p_config.pixelize.value_or( VTX::Renderer::PixelizeConfig {} );
+		const auto			 config = p_config.pixelize.value_or( VTX::Renderer::Config::Pixelize {} );
 		setChecked( p_config.pixelize.has_value() );
 		_sliderSize->setValue( config.size );
 		_checkBoxBackground->setChecked( config.background );

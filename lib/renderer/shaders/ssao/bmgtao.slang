@@ -1,4 +1,5 @@
 import constant;
+import fullscreen;
 import packed_data;
 import ssao.common;
 
@@ -31,9 +32,9 @@ static float4		localIllumination;
 static uint globalOccludedBitfield;
 
 [shader( "vertex" )]
-float4 vertexMain( [[vk::location( 0 )]] float3 inPosition : POSITION ) : SV_Position
+float4 vertexMain( const uint p_vertexId : SV_VertexID ) : SV_Position
 {
-	return float4( inPosition, 1.f );
+	return fullscreenPosition( p_vertexId );
 }
 
 [shader( "fragment" )]

@@ -343,8 +343,10 @@ namespace VTX::UI::QT::DockWidget
 		auto * groupBoxGraphics = new QGroupBox( "Graphics" );
 		auto * layoutGraphics	= Helper::makeQObject<QVBoxLayout>( groupBoxGraphics );
 		_checkBoxVSync			= Helper::makeQObject<QCheckBox>( "Vertical synchronization", this );
-		_checkBoxVSync->setToolTip( "Synchronize the frame rate with the screen refresh rate" );
-		_checkBoxVSync->setWhatsThis( "Synchronize the frame rate with the screen refresh rate" );
+		_checkBoxVSync->setToolTip( "Synchronize the frame rate with the screen refresh rate, applied on next start" );
+		_checkBoxVSync->setWhatsThis(
+			"Synchronize the frame rate with the screen refresh rate, applied on next start"
+		);
 
 		connect(
 			_checkBoxVSync,
@@ -367,6 +369,19 @@ namespace VTX::UI::QT::DockWidget
 		);
 
 		layoutGraphics->addWidget( _checkBoxSavePower );
+
+		_checkBoxGPUTiming = Helper::makeQObject<QCheckBox>( "Log GPU time per pass", this );
+		_checkBoxGPUTiming->setToolTip( "Log the average GPU time of each render pass" );
+		_checkBoxGPUTiming->setWhatsThis( "Log the average GPU time of each render pass" );
+
+		connect(
+			_checkBoxGPUTiming,
+			&QCheckBox::checkStateChanged,
+			[]( const int p_state )
+			{ App::ACTION().execute<App::Action::Application::SetGPUTiming>( p_state == Qt::Checked ); }
+		);
+
+		layoutGraphics->addWidget( _checkBoxGPUTiming );
 
 		auto * groupBoxDiskUsage = _createDiskUsageGroupBox();
 
