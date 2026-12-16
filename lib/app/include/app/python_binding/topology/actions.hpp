@@ -1,10 +1,12 @@
 #pragma once
 
 #include "app/action/color.hpp"
+#include "app/action/property.hpp"
 #include "app/action/representation.hpp"
 #include "app/action/selection.hpp"
 #include "app/action/visibility.hpp"
 #include "app/helper/preset.hpp"
+#include "app/helper/property.hpp"
 #include "app/python_binding/module.hpp"
 #include "app/python_binding/preset/helpers.hpp"
 #include "app/python_binding/preset/types.hpp"
@@ -40,25 +42,17 @@ namespace VTX::App::PythonBinding::Topology
 	/**
 	 * @brief Set the visibility from App::Action.
 	 */
-	template<SystemItem ITEM>
-	void setVisible( const Entity p_entity, const RangeList & p_ranges, const bool p_visible )
-	{ executeSystemAction<App::Action::Visibility::SetVisible<ITEM>>( p_entity, p_ranges, p_visible ); }
-
 	inline void setVisible(
 		const Entity	  p_entity,
 		const SystemItem  p_item,
 		const RangeList & p_ranges,
 		const bool		  p_visible
 	)
-	{ executeSystemAction<App::Action::Visibility::SetVisibleItem>( p_entity, p_item, p_ranges, p_visible ); }
+	{ executeSystemAction<App::Action::Visibility::SetVisible>( p_entity, p_item, p_ranges, p_visible ); }
 
 	/**
 	 * @brief Set selected from App::Action.
 	 */
-	template<SystemItem ITEM>
-	void setSelected( const Entity p_entity, const RangeList & p_ranges, const bool p_selected, const bool p_append )
-	{ executeSystemAction<App::Action::Selection::SetSelected<ITEM>>( p_entity, p_ranges, p_selected, p_append ); }
-
 	inline void setSelected(
 		const Entity	  p_entity,
 		const SystemItem  p_item,
@@ -66,11 +60,7 @@ namespace VTX::App::PythonBinding::Topology
 		const bool		  p_selected,
 		const bool		  p_append
 	)
-	{
-		executeSystemAction<App::Action::Selection::SetSelectedItem>(
-			p_entity, p_item, p_ranges, p_selected, p_append
-		);
-	}
+	{ executeSystemAction<App::Action::Selection::SetSelected>( p_entity, p_item, p_ranges, p_selected, p_append ); }
 
 	using ColorIndex = Renderer::ColorIndex;
 	using Target	 = std::tuple<Entity, SystemItem, RangeList>;
@@ -100,6 +90,10 @@ namespace VTX::App::PythonBinding::Topology
 		const std::optional<ColorIndex> p_colorIndex
 	)
 	{
+		if ( p_scheme == Renderer::E_COLOR_SCHEME::PROPERTY )
+		{
+			throw pybind11::value_error( "Use setPropertyColorScheme for the property color scheme." );
+		}
 		validateColorIndex(
 			p_scheme == Renderer::E_COLOR_SCHEME::CUSTOM || p_scheme == Renderer::E_COLOR_SCHEME::CARBON_CUSTOM,
 			p_colorIndex
@@ -117,7 +111,50 @@ namespace VTX::App::PythonBinding::Topology
 	{
 		const auto & [ entity, item, ranges ] = p_target;
 		validateColorScheme( p_scheme, p_colorIndex );
-		executeSystemAction<App::Action::Color::AddItem>( entity, item, p_scheme, ranges, p_colorIndex );
+		if ( p_colorIndex )
+		{
+			executeSystemAction<App::Action::Color::Add>( entity, item, p_scheme, ranges, *p_colorIndex );
+		}
+		else
+		{
+			executeSystemAction<App::Action::Color::Add>( entity, item, p_scheme, ranges );
+		}
+	}
+
+	inline void validatePropertyScope( const SystemItem p_scope )
+	{
+		if ( p_scope != SystemItem::ATOM && p_scope != SystemItem::RESIDUE )
+		{
+			throw pybind11::value_error( "A property scope must be ATOM or RESIDUE." );
+		}
+	}
+
+	inline void setPropertyColorScheme(
+		const Target &			   p_target,
+		const std::string &		   p_property,
+		const Renderer::E_GRADIENT		 p_gradient,
+		const SystemItem				 p_scope,
+		const Renderer::E_GRADIENT_SCALE p_scale
+	)
+	{
+		validatePropertyScope( p_scope );
+
+		THREAD().synchronize(
+			[ & ]()
+			{
+				const auto & [ entity, item, ranges ] = p_target;
+
+				getTopology( entity );
+				if ( not App::Helper::Property::isNumericProperty( entity, p_scope, p_property ) )
+				{
+					throw pybind11::value_error( "Unknown numeric property: " + p_property );
+				}
+
+				executeSystemAction<App::Action::Color::Add>(
+					entity, item, Renderer::Color::PropertyColor { p_property, p_scope, p_gradient, p_scale }, ranges
+				);
+			}
+		);
 	}
 
 	/**
@@ -131,9 +168,16 @@ namespace VTX::App::PythonBinding::Topology
 	{
 		const auto & [ entity, item, ranges ] = p_target;
 		validateColorIndex( p_scheme == Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE::CUSTOM, p_colorIndex );
-		executeSystemAction<App::Action::Color::AddSecondaryStructureItem>(
-			entity, item, p_scheme, ranges, p_colorIndex
-		);
+		if ( p_colorIndex )
+		{
+			executeSystemAction<App::Action::Color::AddSecondaryStructure>(
+				entity, item, p_scheme, ranges, *p_colorIndex
+			);
+		}
+		else
+		{
+			executeSystemAction<App::Action::Color::AddSecondaryStructure>( entity, item, p_scheme, ranges );
+		}
 	}
 
 	/**
@@ -161,7 +205,7 @@ namespace VTX::App::PythonBinding::Topology
 			{
 				const auto & [ entity, item, ranges ] = p_target;
 				Preset::validate( p_preset );
-				executeSystemAction<App::Action::Representation::AddItem>(
+				executeSystemAction<App::Action::Representation::Add>(
 					entity, item, Entity( p_preset.entity ), ranges
 				);
 			}
@@ -203,14 +247,14 @@ namespace VTX::App::PythonBinding::Topology
 			.def(
 				"setVisible",
 				[ getRanges ]( const T & p_object, const bool p_visible )
-				{ setVisible<ITEM>( p_object.entity, getRanges( p_object ), p_visible ); },
+				{ setVisible( p_object.entity, ITEM, getRanges( p_object ), p_visible ); },
 				"Show or hide.",
 				py::arg( "visible" ) = true
 			)
 			.def(
 				"setSelected",
 				[ getRanges ]( const T & p_object, const bool p_selected, const bool p_append )
-				{ setSelected<ITEM>( p_object.entity, getRanges( p_object ), p_selected, p_append ); },
+				{ setSelected( p_object.entity, ITEM, getRanges( p_object ), p_selected, p_append ); },
 				"Select or deselect. Selecting without append clears the rest of the system selection.",
 				py::arg( "selected" ) = true,
 				py::arg( "append" )	  = false
@@ -275,6 +319,22 @@ namespace VTX::App::PythonBinding::Topology
 				py::arg( "colorIndex" ) = py::none()
 			)
 			.def(
+				"setPropertyColorScheme",
+				[ p_getTarget ](
+					const T &						 p_object,
+					const std::string &				 p_property,
+					const Renderer::E_GRADIENT		 p_gradient,
+					const SystemItem				 p_scope,
+					const Renderer::E_GRADIENT_SCALE p_scale
+				) { setPropertyColorScheme( p_getTarget( p_object ), p_property, p_gradient, p_scope, p_scale ); },
+				"Color by a numeric property with a gradient. With a logarithmic scale, non-positive values are "
+				"treated as missing.",
+				py::arg( "property" ),
+				py::arg( "gradient" ),
+				py::arg( "scope" ) = SystemItem::ATOM,
+				py::arg( "scale" ) = Renderer::E_GRADIENT_SCALE::LINEAR
+			)
+			.def(
 				"setSecondaryStructureColorScheme",
 				[ p_getTarget ](
 					const T &										   p_object,
@@ -298,6 +358,44 @@ namespace VTX::App::PythonBinding::Topology
 				{ setRepresentation( p_getTarget( p_object ), p_preset ); },
 				"Apply a representation preset.",
 				py::arg( "preset" )
+			);
+
+		return p_class;
+	}
+
+	/**
+	 * @brief Bind custom properties of atoms and residues.
+	 */
+	template<SystemItem ITEM, typename T>
+	pybind11::class_<T> bindProperties( pybind11::class_<T> p_class )
+	{
+		namespace py = pybind11;
+
+		p_class
+			.def_property_readonly(
+				"properties",
+				synchronized( []( const T & p_object )
+							  { return getProperties( p_object.entity, ITEM, p_object.index ); } ),
+				"Custom properties, by name."
+			)
+			.def(
+				"getProperty",
+				synchronized( []( const T & p_object, const std::string & p_name )
+							  { return getProperty( p_object.entity, ITEM, p_object.index, p_name ); } ),
+				"Return a custom property value. Raises KeyError if it does not exist.",
+				py::arg( "name" )
+			)
+			.def(
+				"setProperty",
+				[]( const T & p_object, const std::string & p_name, const Core::Struct::PropertyValue & p_value )
+				{
+					executeSystemAction<App::Action::Property::SetValue>(
+						p_object.entity, ITEM, p_object.index, p_name, p_value
+					);
+				},
+				"Set a custom property value. The value is converted to the property type.",
+				py::arg( "name" ),
+				py::arg( "value" )
 			);
 
 		return p_class;

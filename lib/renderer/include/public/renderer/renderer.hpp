@@ -1,22 +1,17 @@
 #pragma once
 
-#include "renderer/builder/render_graph_build.hpp"
 #include "renderer/caches.hpp"
 #include "renderer/camera.hpp"
 #include "renderer/color.hpp"
-#include "renderer/context/context_wrapper.hpp"
-#include "renderer/geometry/geometries.hpp"
+#include "renderer/context/context_info.hpp"
 #include "renderer/graphics_config.hpp"
-#include "renderer/layout/layouts.hpp"
-#include "renderer/material.hpp"
-#include "renderer/render_graph.hpp"
 #include "renderer/representation.hpp"
 #include "renderer/struct_infos.hpp"
 #include <functional>
+#include <memory>
 #include <optional>
-#include <unordered_set>
+#include <span>
 #include <util/atomic_callback.hpp>
-#include <util/math/bitset.hpp>
 #include <util/resolution.hpp>
 #include <vector>
 
@@ -36,23 +31,19 @@ namespace VTX::Renderer
 		Renderer & operator=( const Renderer & ) = delete;
 		Renderer( Renderer && )					 = delete;
 		Renderer & operator=( Renderer && )		 = delete;
-		~Renderer()								 = default;
+		~Renderer();
 
 		/**
 		 * @brief Accessors.
 		 */
-		size_t width() const noexcept { return _width; }
-
-		size_t height() const noexcept { return _height; }
-
-		RenderGraph & graph() noexcept { return _graph; }
+		size_t width() const noexcept;
+		size_t height() const noexcept;
 
 		/**
 		 * @brief Set graphic context.
 		 */
-		void setDefault();
-		void setOpenGL( const Desc::HeadlessContextInfo &, const FilePath & p_applicationDir );
-		void setOpenGL( const Desc::ExternalContextInfo &, const FilePath & p_applicationDir );
+		void setBackend( const Context::HeadlessContextInfo &, const FilePath & p_applicationDir );
+		void setBackend( const Context::ExternalContextInfo &, const FilePath & p_applicationDir );
 
 		/**
 		 * @brief Resize the renderer.
@@ -81,6 +72,7 @@ namespace VTX::Renderer
 		void setCamera( const Camera &, const Vec3f &, const Mat4f &, const Mat4f & );
 		void setGraphicsConfig( const GraphicsConfig & );
 		void setColorLayout( const Color::Layout & );
+		void setGradientLayouts( const Color::GradientLayoutArray & );
 		void setVoxels( std::span<const Vec3f>, std::span<const Vec3f> );
 
 		/**
@@ -106,14 +98,6 @@ namespace VTX::Renderer
 		void		 removeRepresentation( Desc::Handle );
 
 		void setRepresentationDirty( Desc::Handle, Cache::E_REPRESENTATION_DIRTY );
-
-		/**
-		 * @brief Ensure a physical chunk exists for a chunked render graph buffer.
-		 * @return true
-		 * if a command buffer rebuild was required.
-		 */
-		bool ensureBufferChunk( const Desc::BufferRef & );
-		bool releaseBufferChunk( const Desc::BufferRef & );
 
 		/**
 		 * @brief Push system data.
@@ -148,24 +132,22 @@ namespace VTX::Renderer
 		/**
 		 * @brief Ask for a render update.
 		 */
-		void setNeedUpdate() noexcept { _markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE ); }
+		void setNeedUpdate() noexcept;
 
 		/**
 		 * @brief Force update each frame.
 		 */
-		void setForceUpdate( const bool p_value ) noexcept
-		{
-			_forceUpdate = p_value;
-			if ( _forceUpdate )
-			{
-				_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
-			}
-		}
+		void setForceUpdate( bool ) noexcept;
 
 		/**
 		 * @brief Force update each frame.
 		 */
-		void setVSync( const bool p_value ) { _context.setOption( Desc::E_OPTION::VSYNC, p_value ); }
+		void setVSync( bool );
+
+		/**
+		 * @brief Active GPU timing for performance profiling.
+		 */
+		void setGPUTiming( bool );
 
 		/**
 		 * @brief Get the current renderer infos.
@@ -175,8 +157,7 @@ namespace VTX::Renderer
 		/**
 		 * @brief Set pending callback.
 		 */
-		void setOnPending( const Util::AtomicCallback::Function p_function, void * const p_context ) noexcept
-		{ _onPending.set( p_function, p_context ); }
+		void setOnPending( Util::AtomicCallback::Function, void * ) noexcept;
 
 		/**
 		 * @brief Callback when ready.
@@ -190,93 +171,18 @@ namespace VTX::Renderer
 
 	  private:
 		/**
-		 * @brief Render _graph to handle the rendering pipeline.
+		 * @brief pImpl.
 		 */
-		RenderGraph _graph;
+		struct Impl;
+		std::unique_ptr<Impl> _impl;
 
 		/**
-		 * @brief Current pipeline configuration.
+		 * @brief Manage pending renderer refreshes.
 		 */
-		std::optional<Builder::PipelineConfig> _config;
-		Cache::GraphicsConfig				   _graphicsConfig;
-		Cache::ColorLayout					   _colorLayout;
-
-		/**
-		 * @brief Render queue built from the _graph.
-		 */
-		Desc::RenderQueue _queue;
-
-		/**
-		 * @brief Vertex layouts.
-		 */
-		Layouts _layouts;
-
-		/**
-		 * @brief Geometries.
-		 */
-		Geometries _geometries;
-
-		/**
-		 * @brief Wrapper to handle the graphic APIs.
-		 */
-		Context::ContextWrapper _context;
-
-		/**
-		 * @brief Size.
-		 */
-		size_t _width;
-		size_t _height;
-
-		/**
-		 * @brief Force update each frame.
-		 */
-		bool _forceUpdate = false;
-
-		/**
-		 * @brief Dirty entries.
-		 */
-		template<typename T>
-			requires std::is_enum_v<T>
-		struct DirtyEntry
-		{
-			Desc::Handle handle;
-			T			 flags;
-		};
-
-		using DirtySystem		  = DirtyEntry<Cache::E_SYSTEM_DIRTY>;
-		using DirtyRepresentation = DirtyEntry<Cache::E_REPRESENTATION_DIRTY>;
-
-		/**
-		 * @brief Pending renderer refreshes flushed at frame start.
-		 */
-		Cache::E_RENDERER_DIRTY			 _dirtyRenderer = Cache::E_RENDERER_DIRTY::NONE;
-		std::vector<DirtySystem>		 _dirtySystems;
-		std::vector<DirtyRepresentation> _dirtyRepresentations;
-		bool							 _flushRetried = false;
-
-		/**
-		 * @brief Renderer infos.
-		 */
-		StructInfos _infos;
-
-		/**
-		 * @brief Cached data to update.
-		 */
-		Cache::Camera						_camera;
-		Cache::Voxels						_voxels;
-		ResourcePool<Cache::System>			_systems;
-		ResourcePool<Cache::Mesh>			_meshes;
-		ResourcePool<Cache::Representation> _representations;
-
-		/**
-		 * @brief Pending callback.
-		 */
-		Util::AtomicCallback _onPending;
-
-		/**
-		 * @brief Flush pending renderer refreshes.
-		 */
+		class Flush;
+		void _rebuildCommandBuffer();
 		void _flushDirty();
+		void _clearDirty() noexcept;
 
 		/**
 		 * @brief Check if pending refreshes.
@@ -291,17 +197,16 @@ namespace VTX::Renderer
 		/**
 		 * @brief Rebuild command buffer and fire event.
 		 */
-		void _onOpenGLSet();
+		void _onBackendSet();
+
+		/**
+		 * @brief Set the renderer to a null backend (no rendering).
+		 */
+		void _setNullBackend();
 
 		/**
 		 * @brief The main render loop that call each generated instruction.
 		 */
-		void _render( const float, const float ) const noexcept { _context.execute(); }
-
-		/**
-		 * @brief Execute external pass.
-		 * TODO: better abstraction.
-		 */
-		static void _executeSESExternalPass( uintptr_t );
+		void _render( float, float ) const noexcept;
 	};
 } // namespace VTX::Renderer

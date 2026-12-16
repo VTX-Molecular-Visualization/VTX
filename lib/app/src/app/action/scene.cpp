@@ -7,8 +7,8 @@
 #include "app/scene/tag_root.hpp"
 #include "app/services.hpp"
 #include "app/system/selection.hpp"
+#include <core/struct/mesh.hpp>
 #include <core/struct/topology.hpp>
-#include <io/metadata.hpp>
 #include <util/event_hub.hpp>
 #include <vector>
 
@@ -49,16 +49,14 @@ namespace VTX::App::Action::Scene
 
 	void Clear::execute()
 	{
-		std::vector<Entity> systems;
-		std::vector<Entity> others;
-		REG().view<IO::Metadata>().each(
-			[ & ]( auto p_e, auto & )
-			{ ( REG().all_of<Core::Struct::Topology>( p_e ) ? systems : others ).push_back( p_e ); }
-		);
+		const auto				  systemView = REG().view<Core::Struct::Topology>();
+		const std::vector<Entity> systems( systemView.begin(), systemView.end() );
+		const auto				  meshView = REG().view<Core::Struct::Mesh>();
+		const std::vector<Entity> meshes( meshView.begin(), meshView.end() );
 
-		for ( const Entity entity : others )
+		for ( const Entity mesh : meshes )
 		{
-			REG().destroy( entity );
+			REG().destroy( mesh );
 		}
 		destroySystems( systems );
 	}

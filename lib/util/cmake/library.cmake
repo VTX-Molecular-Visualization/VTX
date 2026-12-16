@@ -20,7 +20,6 @@ target_link_libraries(vtx_util PUBLIC spdlog::spdlog)
 target_link_libraries(vtx_util PUBLIC magic_enum::magic_enum)
 target_link_libraries(vtx_util PUBLIC EnTT::EnTT)
 target_link_libraries(vtx_util PUBLIC assimp::assimp)
-target_link_libraries(vtx_util PUBLIC nlohmann_json::nlohmann_json)
 target_link_libraries(vtx_util PRIVATE cpr::cpr)
 target_link_libraries(vtx_util PRIVATE stb::stb)
 target_link_libraries(vtx_util PRIVATE tinyexr::tinyexr)
@@ -32,13 +31,15 @@ endif()
 
 # Tests.
 if(VTX_BUILD_TESTS)
-	file(GLOB_RECURSE TESTS "${CMAKE_CURRENT_LIST_DIR}/../test/*")
+	file(GLOB_RECURSE TESTS "${CMAKE_CURRENT_LIST_DIR}/../test/*.cpp")
 	add_executable(vtx_util_test ${TESTS})
 	set_property(TARGET vtx_util_test PROPERTY FOLDER "test")
 	vtx_configure_target(vtx_util_test NO_LINTER)
 
 	target_link_libraries(vtx_util_test PRIVATE vtx_util::vtx_util)
 	target_link_libraries(vtx_util_test PRIVATE Catch2::Catch2WithMain)
+
+	vtx_copy_directory(vtx_util_test "${CMAKE_CURRENT_LIST_DIR}/../test/data" "$<TARGET_FILE_DIR:vtx_util_test>/data")
 
 	include(CTest)
 	include(Catch)

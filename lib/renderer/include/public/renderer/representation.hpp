@@ -63,7 +63,7 @@ namespace VTX::Renderer
 		= E_SES_COMPUTE_MODE::POLYMER | E_SES_COMPUTE_MODE::CARBOHYDRATE;
 	constexpr float SES_PROBE_RADIUS_DEFAULT = 1.4f;
 	constexpr float SES_PROBE_RADIUS_MIN	 = 0.f;
-	constexpr float SES_PROBE_RADIUS_MAX	 = 2.5f;
+	constexpr float SES_PROBE_RADIUS_MAX	 = 2.f;
 
 	using RepresentationIndex = uint8_t;
 

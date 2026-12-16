@@ -31,99 +31,15 @@ namespace VTX::App::Action::Selection
 	/**
 	 * @brief Set item selection.
 	 */
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
 	struct SetSelected
 	{
 		void execute(
-			const Entity						 p_ent,
+			Entity								 p_ent,
+			Core::Struct::E_SYSTEM_ITEM			 p_item,
 			const Core::Struct::IndexRangeList & p_ranges	= {},
-			const bool							 p_selected = true,
-			const bool							 p_append	= false
-		)
-		{
-			const Util::ScopedChrono timer( "App::Action::SetSelected" );
-
-			const auto &					   selection = REG().get<App::System::Selection>( p_ent );
-			const Core::Struct::IndexRangeList atoms	 = Helper::System::getAtomRangeList<ITEM>( p_ent, p_ranges );
-			Util::Math::BitSet				   current	 = selection.atoms;
-
-			if ( p_selected && not p_append )
-			{
-				current.clear();
-			}
-			if ( p_selected )
-			{
-				current.mergeInPlace( atoms );
-			}
-			else
-			{
-				current.subtractInPlace( atoms );
-			}
-
-			patchSelection( p_ent, std::move( current ) );
-		}
-
-		void execute(
-			const Entity					 p_ent,
-			const Core::Struct::IndexRange & p_range,
-			const bool						 p_selected = true,
-			const bool						 p_append	= false
-		)
-		{ execute( p_ent, Core::Struct::IndexRangeList( p_range ), p_selected, p_append ); }
-
-		void execute(
-			const Entity			   p_ent,
-			const std::vector<Index> & p_values,
-			const bool				   p_selected = true,
-			const bool				   p_append	  = false
-		)
-		{ execute( p_ent, Core::Struct::IndexRangeList( p_values ), p_selected, p_append ); }
-
-		void execute(
-			const Entity p_ent,
-			const Index	 p_value,
-			const bool	 p_selected = true,
-			const bool	 p_append	= false
-		)
-		{ execute( p_ent, Core::Struct::IndexRangeList( p_value ), p_selected, p_append ); }
-	};
-
-	struct SetSelectedItem
-	{
-		void execute(
-			Entity,
-			Core::Struct::E_SYSTEM_ITEM,
-			const Core::Struct::IndexRangeList & = {},
-			bool								 = true,
-			bool								 = false
+			bool								 p_selected = true,
+			bool								 p_append	= false
 		);
-
-		void execute(
-			const Entity					  p_ent,
-			const Core::Struct::E_SYSTEM_ITEM p_item,
-			const std::vector<Index> &		  p_values,
-			const bool						  p_selected = true,
-			const bool						  p_append	 = false
-		)
-		{ execute( p_ent, p_item, Core::Struct::IndexRangeList( p_values ), p_selected, p_append ); }
-
-		void execute(
-			const Entity					  p_ent,
-			const Core::Struct::E_SYSTEM_ITEM p_item,
-			const Core::Struct::IndexRange &  p_range,
-			const bool						  p_selected = true,
-			const bool						  p_append	 = false
-		)
-		{ execute( p_ent, p_item, Core::Struct::IndexRangeList( p_range ), p_selected, p_append ); }
-
-		void execute(
-			const Entity					  p_ent,
-			const Core::Struct::E_SYSTEM_ITEM p_item,
-			const Index						  p_value,
-			const bool						  p_selected = true,
-			const bool						  p_append	 = false
-		)
-		{ execute( p_ent, p_item, Core::Struct::IndexRangeList( p_value ), p_selected, p_append ); }
 	};
 
 	struct SelectAll

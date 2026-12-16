@@ -23,8 +23,11 @@
 #include <app/services.hpp>
 #include <app/session.hpp>
 #include <app/setting/accessibility.hpp>
+#include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <ui/qt/widget/sequence.hpp>
 #include <util/action_manager.hpp>
 #include <util/enum.hpp>
@@ -340,8 +343,10 @@ namespace VTX::UI::QT::DockWidget
 		auto * groupBoxGraphics = new QGroupBox( "Graphics" );
 		auto * layoutGraphics	= Helper::makeQObject<QVBoxLayout>( groupBoxGraphics );
 		_checkBoxVSync			= Helper::makeQObject<QCheckBox>( "Vertical synchronization", this );
-		_checkBoxVSync->setToolTip( "Synchronize the frame rate with the screen refresh rate" );
-		_checkBoxVSync->setWhatsThis( "Synchronize the frame rate with the screen refresh rate" );
+		_checkBoxVSync->setToolTip( "Synchronize the frame rate with the screen refresh rate, applied on next start" );
+		_checkBoxVSync->setWhatsThis(
+			"Synchronize the frame rate with the screen refresh rate, applied on next start"
+		);
 
 		connect(
 			_checkBoxVSync,
@@ -364,6 +369,19 @@ namespace VTX::UI::QT::DockWidget
 		);
 
 		layoutGraphics->addWidget( _checkBoxSavePower );
+
+		_checkBoxGPUTiming = Helper::makeQObject<QCheckBox>( "Log GPU time per pass", this );
+		_checkBoxGPUTiming->setToolTip( "Log the average GPU time of each render pass" );
+		_checkBoxGPUTiming->setWhatsThis( "Log the average GPU time of each render pass" );
+
+		connect(
+			_checkBoxGPUTiming,
+			&QCheckBox::checkStateChanged,
+			[]( const int p_state )
+			{ App::ACTION().execute<App::Action::Application::SetGPUTiming>( p_state == Qt::Checked ); }
+		);
+
+		layoutGraphics->addWidget( _checkBoxGPUTiming );
 
 		auto * groupBoxDiskUsage = _createDiskUsageGroupBox();
 
@@ -401,11 +419,11 @@ namespace VTX::UI::QT::DockWidget
 
 		connect(
 			qApp,
-			&QApplication::focusChanged,
+			&QApplication::applicationStateChanged,
 			this,
-			[ this ]( QWidget *, QWidget * const p_now )
+			[ this ]( const Qt::ApplicationState p_state )
 			{
-				if ( isVisible() && p_now != nullptr && ( p_now == this || isAncestorOf( p_now ) ) )
+				if ( isVisible() && p_state == Qt::ApplicationActive )
 				{
 					_refreshFoldersInfos();
 				}
@@ -483,12 +501,25 @@ namespace VTX::UI::QT::DockWidget
 		const QString &	 p_title
 	) const
 	{
-		const QDir			dir( p_path );
-		const QFileInfoList list = dir.entryInfoList();
-		size_t				size = 0;
-		for ( const auto & info : list )
+		size_t			size = 0;
+		std::error_code error;
+		for ( auto it_entry = std::filesystem::recursive_directory_iterator(
+				  p_path, std::filesystem::directory_options::skip_permission_denied, error
+			  );
+			  not error && it_entry != std::filesystem::recursive_directory_iterator();
+			  it_entry.increment( error ) )
 		{
-			size += info.size();
+			std::error_code entryError;
+			if ( not it_entry->is_regular_file( entryError ) )
+			{
+				continue;
+			}
+
+			const std::uintmax_t fileSize = it_entry->file_size( entryError );
+			if ( not entryError )
+			{
+				size += fileSize;
+			}
 		}
 
 		p_labelSize->setText(

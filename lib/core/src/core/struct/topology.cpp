@@ -1,6 +1,7 @@
 #include "core/struct/topology.hpp"
 #include "core/chemdb/secondary_structure.hpp"
 #include <util/constants.hpp>
+#include <util/memory.hpp>
 
 namespace VTX::Core::Struct
 {
@@ -31,16 +32,26 @@ namespace VTX::Core::Struct
 		residueAtomCounts.resize( p_count, 0 );
 		residueOriginalIds.resize( p_count, INVALID_INDEX );
 		residueSecondaryStructureTypes.resize( p_count, ChemDB::SecondaryStructure::TYPE::UNKNOWN );
-		residueNames.resize( p_count );
+		if ( residueNameDictionary.empty() )
+		{
+			residueNameDictionary.emplace_back();
+		}
+		residueNameIds.resize( p_count, 0 );
 		residueCategories.resize( p_count, ChemDB::Category::TYPE::UNKNOWN );
+		residueIndexesFromOriginal.reset();
 	}
 
 	void Topology::initAtoms( const Index p_count )
 	{
 		atomSymbols.resize( p_count, ChemDB::Atom::SYMBOL::UNKNOWN );
 		atomResidueIndexes.resize( p_count, INVALID_INDEX );
-		atomNames.resize( p_count );
+		if ( atomNameDictionary.empty() )
+		{
+			atomNameDictionary.emplace_back();
+		}
+		atomNameIds.resize( p_count, 0 );
 		atomOriginalIndexes.reset();
+		atomIndexesFromOriginal.reset();
 	}
 
 	void Topology::initBonds( const Index p_count )
@@ -51,37 +62,45 @@ namespace VTX::Core::Struct
 
 	size_t dynamicMemoryUsage( const Topology & p_sys ) noexcept
 	{
+		using Util::Memory::dynamicMemoryUsage;
+
 		size_t out = 0;
 		// Mat4f should have dynamic allocation, right ?
 		// out += dynamicMemoryUsage( p_sys.trajectory );
-		for ( const auto & it_str : p_sys.chainNames )
-		{
-			out += it_str.capacity();
-		}
-		out += p_sys.chainNames.size() * sizeof( std::string );
-		out += sizeof( size_t ) * p_sys.chainFirstResidues.size();
-		out += sizeof( size_t ) * p_sys.chainResidueCounts.size();
+		out += dynamicMemoryUsage( p_sys.chainNames );
+		out += dynamicMemoryUsage( p_sys.chainFirstResidues );
+		out += dynamicMemoryUsage( p_sys.chainResidueCounts );
 		for ( const auto & residues : p_sys.categoryResidues )
 		{
-			out += sizeof( Index ) * residues.size();
+			out += dynamicMemoryUsage( residues );
 		}
-		out += sizeof( ChemDB::Category::TYPE ) * p_sys.residueCategories.size();
-		out += sizeof( ChemDB::Residue::SYMBOL ) * p_sys.residueSymbols.size();
-		out += sizeof( size_t ) * p_sys.residueChainIndexes.size();
-		out += sizeof( Index ) * p_sys.residueFirstAtomIndexes.size();
-		out += sizeof( Index ) * p_sys.residueAtomCounts.size();
-		out += sizeof( size_t ) * p_sys.residueOriginalIds.size();
-		out += sizeof( ChemDB::SecondaryStructure::TYPE ) * p_sys.residueSecondaryStructureTypes.size();
-		out += sizeof( std::string ) * p_sys.residueNames.size();
-		out += sizeof( ChemDB::Atom::SYMBOL ) * p_sys.atomSymbols.size();
-		out += sizeof( size_t ) * p_sys.atomResidueIndexes.size();
-		out += sizeof( std::string ) * p_sys.atomNames.size();
+		out += dynamicMemoryUsage( p_sys.residueCategories );
+		out += dynamicMemoryUsage( p_sys.residueSymbols );
+		out += dynamicMemoryUsage( p_sys.residueNameDictionary );
+		out += dynamicMemoryUsage( p_sys.residueNameIds );
+		out += dynamicMemoryUsage( p_sys.residueChainIndexes );
+		out += dynamicMemoryUsage( p_sys.residueOriginalIds );
+		out += dynamicMemoryUsage( p_sys.residueFirstAtomIndexes );
+		out += dynamicMemoryUsage( p_sys.residueAtomCounts );
+		out += dynamicMemoryUsage( p_sys.residueSecondaryStructureTypes );
+		out += dynamicMemoryUsage( p_sys.atomSymbols );
+		out += dynamicMemoryUsage( p_sys.atomResidueIndexes );
+		out += dynamicMemoryUsage( p_sys.atomNameDictionary );
+		out += dynamicMemoryUsage( p_sys.atomNameIds );
+		out += dynamicMemoryUsage( p_sys.bondPairAtomIndexes );
+		out += dynamicMemoryUsage( p_sys.bondOrders );
 		if ( p_sys.atomOriginalIndexes )
 		{
-			out += sizeof( Index ) * p_sys.atomOriginalIndexes->size();
+			out += dynamicMemoryUsage( *p_sys.atomOriginalIndexes );
 		}
-		out += sizeof( ChemDB::Bond::ORDER ) * p_sys.bondOrders.size();
-		out += sizeof( Index ) * p_sys.bondPairAtomIndexes.size();
+		if ( p_sys.atomIndexesFromOriginal )
+		{
+			out += dynamicMemoryUsage( *p_sys.atomIndexesFromOriginal );
+		}
+		if ( p_sys.residueIndexesFromOriginal )
+		{
+			out += dynamicMemoryUsage( *p_sys.residueIndexesFromOriginal );
+		}
 
 		return out;
 	}

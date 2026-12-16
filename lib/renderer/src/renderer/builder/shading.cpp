@@ -8,7 +8,7 @@ namespace VTX::Renderer::Builder::PostProcess
 {
 	namespace
 	{
-		std::vector<Baker::EnvironmentTexel> _buildCubemap( const ShadingConfig & p_config )
+		std::vector<Baker::EnvironmentTexel> _buildCubemap( const Config::Shading & p_config )
 		{
 			if ( not p_config.environmentPath )
 			{
@@ -66,7 +66,7 @@ namespace VTX::Renderer::Builder::PostProcess
 		}
 	} // namespace
 
-	void Shading::loadEnvironment( Context::ContextWrapper & p_context, const ShadingConfig & p_config )
+	void Shading::loadEnvironment( Context::ContextWrapper & p_context, const Config::Shading & p_config )
 	{
 		const std::vector<Baker::EnvironmentTexel> pixels = _buildCubemap( p_config );
 		if ( not pixels.empty() )
@@ -77,7 +77,7 @@ namespace VTX::Renderer::Builder::PostProcess
 		}
 	}
 
-	void Shading::loadMaterialTextures( Context::ContextWrapper & p_context, const ShadingConfig & p_config )
+	void Shading::loadMaterialTextures( Context::ContextWrapper & p_context, const Config::Shading & p_config )
 	{
 		for ( uint8_t index = 0; index < static_cast<uint8_t>( Material::E_TEXTURE::COUNT ); ++index )
 		{

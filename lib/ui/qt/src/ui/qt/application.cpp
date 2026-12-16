@@ -6,6 +6,7 @@
 #include "ui/qt/style/style_manager.hpp"
 #include "ui/qt/widget/main_window.hpp"
 #include "ui/qt/widget/opengl_renderer.hpp"
+#include "ui/qt/widget/renderer.hpp"
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
@@ -30,7 +31,7 @@ namespace VTX::UI::QT
 		using namespace Resources;
 		using namespace App;
 
-		QSurfaceFormat::setDefaultFormat( Widget::OpenGLRenderer::surfaceFormat() );
+		QSurfaceFormat::setDefaultFormat( Widget::OpenGLRenderer::surfaceFormat( Widget::Renderer::VSYNC_DEFAULT ) );
 
 		_splashScreen = std::make_unique<QSplashScreen>( QPixmap( QString::fromUtf8( Resources::SPRITE_SPLASH ) ) );
 		_splashScreen->show();
@@ -171,6 +172,10 @@ namespace VTX::UI::QT
 				VTX_ERROR( "Failed to restore settings: {}", p_e.what() );
 			}
 
+			QSurfaceFormat::setDefaultFormat(
+				Widget::OpenGLRenderer::surfaceFormat( Widget::OpenGLRenderer::isVSyncEnabled() )
+			);
+
 			App::ECS::setCtx<Style::StyleManager>();
 			App::ECS::setCtx<ActionRegistry>();
 			App::ECS::setCtx<SelectionManager>( this );
@@ -204,11 +209,9 @@ namespace VTX::UI::QT
 			if ( App::ARGS().noGraphics )
 			{
 				VTX_WARNING( "No graphics backend initialization" );
-				App::RENDERER().setDefault();
 			}
 			else if ( not _setQtOpenGL() )
 			{
-				App::RENDERER().setDefault();
 				if ( Widget::OpenGLRenderer * const openGLRenderer = MAIN_WINDOW().getOpenGLRenderer() )
 				{
 					openGLRenderer->deleteLater();
@@ -247,12 +250,12 @@ namespace VTX::UI::QT
 
 		Widget::OpenGLRenderer & glRenderer = *openGLRenderer;
 
-		Renderer::Desc::ExternalContextInfo contextInfo;
-		contextInfo.getProcAddress
+		Renderer::Context::OpenGLSurface surface;
+		surface.getProcAddress
 			= [ &glRenderer ]( const char * const p_name ) { return glRenderer.getGLProcAddress( p_name ); };
-		contextInfo.swapBuffers		   = [ &glRenderer ]() { glRenderer.swapGLBuffers(); };
-		contextInfo.defaultFramebuffer = glRenderer.getGLDefaultFramebuffer();
-		contextInfo.setSwapInterval	   = [ &glRenderer ]( const int p_interval )
+		surface.swapBuffers		   = [ &glRenderer ]() { glRenderer.swapGLBuffers(); };
+		surface.defaultFramebuffer = glRenderer.getGLDefaultFramebuffer();
+		surface.setSwapInterval	   = [ &glRenderer ]( const int p_interval )
 		{
 			if ( not glRenderer.setGLSwapInterval( p_interval ) )
 			{
@@ -262,7 +265,9 @@ namespace VTX::UI::QT
 
 		try
 		{
-			App::RENDERER().setOpenGL( contextInfo, App::SESSION().getApplicationDir() );
+			App::RENDERER().setBackend(
+				Renderer::Context::ExternalContextInfo { surface }, App::SESSION().getApplicationDir()
+			);
 			return true;
 		}
 		catch ( const std::exception & p_e )

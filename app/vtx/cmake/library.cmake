@@ -50,6 +50,7 @@ target_compile_definitions(vtx PRIVATE VTX_TOOL_TOPOLOGY_EDITOR=${VTX_TOOL_TOPOL
 target_compile_definitions(vtx PRIVATE VTX_UI_QT=${VTX_UI_QT})
 
 if (VTX_RENDERER)
+	vtx_renderer_copy_runtime(vtx)
 	vtx_renderer_copy_shaders(vtx)
 endif()
 if (VTX_PYTHON_BINDING)

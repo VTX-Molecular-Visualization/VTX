@@ -1,8 +1,7 @@
 #include "ui/qt/dialog/open.hpp"
+#include "ui/qt/helper.hpp"
 #include "ui/qt/settings.hpp"
-#include <app/action/io.hpp>
 #include <app/services.hpp>
-#include <util/action_manager.hpp>
 
 namespace VTX::UI::QT::Dialog
 {
@@ -26,7 +25,7 @@ namespace VTX::UI::QT::Dialog
 					 // Open files.
 					 for ( const auto & path : p_paths )
 					 {
-						 App::ACTION().execute<App::Action::IO::Open>( path.toStdString() );
+						 Helper::openFile( path.toStdString() );
 					 }
 				 } );
 	}

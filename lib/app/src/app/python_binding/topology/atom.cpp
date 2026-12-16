@@ -27,13 +27,17 @@ namespace VTX::App::PythonBinding::Topology
 
 	void bindAtom( pybind11::module_ & p_module )
 	{
-		bindIdentity(
-			bindState<SystemItem::ATOM>( bindStyle(
-				py::class_<Atom>( p_module, "Atom", "Handle to an atom of a system.", py::module_local() ),
-				[]( const Atom & p_atom )
-				{ return Target { p_atom.entity, SystemItem::ATOM, RangeList( p_atom.index ) }; }
-			) )
-		)
+		py::class_<Atom> binding( p_module, "Atom", "Handle to an atom of a system.", py::module_local() );
+		bindStyle(
+			binding,
+			[]( const Atom & p_atom )
+			{ return Target { p_atom.entity, SystemItem::ATOM, RangeList( p_atom.index ) }; }
+		);
+		bindState<SystemItem::ATOM>( binding );
+		bindIdentity( binding );
+		bindProperties<SystemItem::ATOM>( binding );
+
+		binding
 			.def_property_readonly(
 				"index", []( const Atom & p_atom ) { return p_atom.index; }, "Index in the system."
 			)

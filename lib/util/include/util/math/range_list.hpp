@@ -1,6 +1,7 @@
 #pragma once
 
 #include "util/math/range.hpp"
+#include "util/memory.hpp"
 #include <algorithm>
 #include <concepts>
 #include <span>
@@ -86,11 +87,9 @@ namespace VTX::Util::Math
 			}
 
 			RangeType r	 = p_r;
-			auto	  it = _ranges.begin();
-			while ( it != _ranges.end() && it->last < r.first )
-			{
-				++it;
-			}
+			auto	  it = std::partition_point(
+				 _ranges.begin(), _ranges.end(), [ &r ]( const RangeType & p_range ) { return p_range.last < r.first; }
+			 );
 
 			while ( it != _ranges.end() && not( it->getFirst() > r.last || it->getLast() < r.first ) )
 			{
@@ -478,10 +477,7 @@ namespace VTX::Util::Math
 		 */
 		constexpr size_t currentSize() const noexcept
 		{
-			size_t totalSize = sizeof( RangeList<T> );
-			totalSize += _ranges.size() * sizeof( Range<T> );
-
-			return totalSize;
+			return sizeof( RangeList<T> ) + Memory::dynamicMemoryUsage( _ranges );
 		}
 
 		/**

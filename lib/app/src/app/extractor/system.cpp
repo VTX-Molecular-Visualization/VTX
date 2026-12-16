@@ -64,16 +64,12 @@ namespace VTX::App::Extractor
 		 * @brief Event triggered with the end of the deliver free function.
 		 */
 		struct EntityDelivered
-		{
-			Entity entity;
-		};
+		{ Entity entity; };
 
 	} // namespace
 
 	struct System::Data
-	{
-		Pending data;
-	};
+	{ Pending data; };
 
 	System::System( FilePath p_path, IO::READER_OPTION p_options, const TrajectoryBufferSettings p_bufferSettings ) :
 		_attributesPtr( std::make_shared<Data>() )
@@ -140,6 +136,29 @@ namespace VTX::App::Extractor
 				pendingData.aabb,
 				pendingData.atomGrid
 			);
+		}
+		else if ( pendingData.entity )
+		{
+			if ( p_stopToken.stop_requested() )
+			{
+				return 0;
+			}
+
+			std::optional<std::vector<Index>> atomOriginalIndexes;
+			THREAD().synchronize(
+				[ entity = *pendingData.entity, &atomOriginalIndexes ]()
+				{
+					if ( const auto * const topology = REG().try_get<Core::Struct::Topology>( entity ) )
+					{
+						atomOriginalIndexes = topology->atomOriginalIndexes;
+					}
+				}
+			);
+
+			if ( atomOriginalIndexes )
+			{
+				pendingData.reader->setAtomOriginalIndexes( std::move( *atomOriginalIndexes ) );
+			}
 		}
 
 		if ( p_stopToken.stop_requested() )
@@ -248,8 +267,7 @@ namespace VTX::App::Extractor
 
 			// Representation: set default representation.
 			// TODO: configure default representation in settings?
-			representation.presetAtoms
-				[ *Helper::Preset::getDefault<Renderer::Representation>() ]
+			representation.presetAtoms[ *Helper::Preset::getDefault<Renderer::Representation>() ]
 				= Core::Struct::IndexRangeList( data.getAtomRange() );
 
 			// Trigger system load.

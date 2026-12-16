@@ -1,4 +1,7 @@
 #include "ui/qt/widget/opengl_renderer.hpp"
+#include "ui/qt/services.hpp"
+#include "ui/qt/settings.hpp"
+#include "ui/qt/widget/renderer.hpp"
 #include <QEvent>
 #include <QOffscreenSurface>
 #include <QOpenGLContext>
@@ -13,7 +16,7 @@ namespace VTX::UI::QT::Widget
 {
 	OpenGLRenderer::OpenGLRenderer( QWidget * const p_parent ) : QOpenGLWidget( p_parent )
 	{
-		setFormat( surfaceFormat() );
+		setFormat( surfaceFormat( isVSyncEnabled() ) );
 		setUpdateBehavior( QOpenGLWidget::PartialUpdate );
 
 		connect(
@@ -32,13 +35,13 @@ namespace VTX::UI::QT::Widget
 
 	OpenGLRenderer::~OpenGLRenderer() { destroyGLContext(); }
 
-	QSurfaceFormat OpenGLRenderer::surfaceFormat()
+	QSurfaceFormat OpenGLRenderer::surfaceFormat( const bool p_vsync )
 	{
 		QSurfaceFormat format;
 		format.setRenderableType( QSurfaceFormat::OpenGL );
 		format.setVersion(
-			static_cast<int>( VTX::Renderer::Desc::OPENGL_MAJOR_VERSION ),
-			static_cast<int>( VTX::Renderer::Desc::OPENGL_MINOR_VERSION )
+			static_cast<int>( VTX::Renderer::Context::OPENGL_MAJOR_VERSION ),
+			static_cast<int>( VTX::Renderer::Context::OPENGL_MINOR_VERSION )
 		);
 		format.setProfile( QSurfaceFormat::CoreProfile );
 		format.setRedBufferSize( 8 );
@@ -48,7 +51,7 @@ namespace VTX::UI::QT::Widget
 		format.setDepthBufferSize( 0 );
 		format.setStencilBufferSize( 0 );
 		format.setSwapBehavior( QSurfaceFormat::DoubleBuffer );
-		format.setSwapInterval( 1 );
+		format.setSwapInterval( p_vsync ? 1 : 0 );
 #ifdef _DEBUG
 		format.setOption( QSurfaceFormat::DebugContext );
 #endif
@@ -56,10 +59,13 @@ namespace VTX::UI::QT::Widget
 		return format;
 	}
 
+	bool OpenGLRenderer::isVSyncEnabled()
+	{ return SETTINGS().value( SETTING_KEY_VSYNC, Renderer::VSYNC_DEFAULT ).toBool(); }
+
 	bool OpenGLRenderer::isOpenGLSupported()
 	{
 		QOpenGLContext context;
-		context.setFormat( surfaceFormat() );
+		context.setFormat( surfaceFormat( false ) );
 		if ( not context.create() )
 		{
 			VTX_WARNING( "[Qt] Failed to create OpenGL context" );
@@ -78,8 +84,8 @@ namespace VTX::UI::QT::Widget
 		const QSurfaceFormat obtained = context.format();
 		context.doneCurrent();
 
-		const std::pair required { static_cast<int>( VTX::Renderer::Desc::OPENGL_MAJOR_VERSION ),
-								   static_cast<int>( VTX::Renderer::Desc::OPENGL_MINOR_VERSION ) };
+		const std::pair required { static_cast<int>( VTX::Renderer::Context::OPENGL_MAJOR_VERSION ),
+								   static_cast<int>( VTX::Renderer::Context::OPENGL_MINOR_VERSION ) };
 		const std::pair available { obtained.majorVersion(), obtained.minorVersion() };
 		if ( available < required )
 		{

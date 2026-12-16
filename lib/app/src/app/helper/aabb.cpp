@@ -1,5 +1,6 @@
 #include "app/helper/aabb.hpp"
 #include "app/generic/stale.hpp"
+#include "app/helper/system.hpp"
 #include "app/helper/trajectory.hpp"
 #include "app/scene/tag_root.hpp"
 #include <core/chemdb/atom.hpp>
@@ -20,18 +21,6 @@ namespace VTX::App::Helper::AABB
 			}
 
 			p_aabb.extend( p_positions[ p_atom ], Core::ChemDB::Atom::VDW_RADIUS_MIN );
-		}
-
-		void _extend(
-			Util::Math::AABB &				 p_aabb,
-			const Core::Struct::FrameView	 p_positions,
-			const Core::Struct::IndexRange & p_atoms
-		)
-		{
-			for ( const Index atom : p_atoms )
-			{
-				_extend( p_aabb, p_positions, atom );
-			}
 		}
 
 		void _extend(
@@ -145,39 +134,11 @@ namespace VTX::App::Helper::AABB
 		const Core::Struct::IndexRangeList & p_ranges
 	)
 	{
-		const Core::Struct::Topology & topology = REG().get<Core::Struct::Topology>( p_entity );
-		Util::Math::AABB			   aabb;
+		Util::Math::AABB aabb;
 		if ( not App::Helper::Trajectory::visitCurrentFrame(
 				 p_entity,
 				 [ & ]( const Core::Struct::FrameView p_positions )
-				 {
-					 switch ( p_item )
-					 {
-					 case Core::Struct::E_SYSTEM_ITEM::SYSTEM:
-						 _extend( aabb, p_positions, topology.getAtomRange() );
-						 break;
-					 case Core::Struct::E_SYSTEM_ITEM::CATEGORY:
-						 for ( const Index category : p_ranges )
-						 {
-							 _extend( aabb, p_positions, topology.getCategoryAtomRangeList( category ) );
-						 }
-						 break;
-					 case Core::Struct::E_SYSTEM_ITEM::CHAIN:
-						 for ( const Index chain : p_ranges )
-						 {
-							 _extend( aabb, p_positions, topology.getChainAtomRange( chain ) );
-						 }
-						 break;
-					 case Core::Struct::E_SYSTEM_ITEM::RESIDUE:
-						 for ( const Index residue : p_ranges )
-						 {
-							 _extend( aabb, p_positions, topology.getResidueAtomRange( residue ) );
-						 }
-						 break;
-					 case Core::Struct::E_SYSTEM_ITEM::ATOM: _extend( aabb, p_positions, p_ranges ); break;
-					 default: throw std::invalid_argument( "Unsupported system item." );
-					 }
-				 }
+				 { _extend( aabb, p_positions, Helper::System::getAtomRangeList( p_entity, p_item, p_ranges ) ); }
 			 ) )
 		{
 			throw std::out_of_range( "Trajectory frame is unavailable." );

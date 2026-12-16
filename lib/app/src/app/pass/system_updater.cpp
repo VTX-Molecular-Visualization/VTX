@@ -10,6 +10,7 @@
 #include "app/system/selection.hpp"
 #include "app/system/uid.hpp"
 #include "app/system/visibility.hpp"
+#include <core/struct/property.hpp>
 #include <renderer/renderer.hpp>
 #include <util/exceptions.hpp>
 #include <util/math/transform.hpp>
@@ -39,6 +40,10 @@ namespace VTX::App::Pass
 		_representationUpdatedConnection
 			= reg.on_update<System::Representation>().connect<&SystemUpdater::_onUpdateRepresentation>( this );
 		_colorUpdatedConnection = reg.on_update<System::Color>().connect<&SystemUpdater::_onUpdateColor>( this );
+		_propertyConstructedConnection
+			= reg.on_construct<Core::Struct::Property>().connect<&SystemUpdater::_onConstructProperty>( this );
+		_propertyUpdatedConnection
+			= reg.on_update<Core::Struct::Property>().connect<&SystemUpdater::_onUpdateProperty>( this );
 		_systemDestroyedConnection
 			= reg.on_destroy<Core::Struct::Topology>().connect<&SystemUpdater::_onDestroySystem>( this );
 
@@ -81,14 +86,17 @@ namespace VTX::App::Pass
 				 &_representations,
 				 &representation.presetAtoms,
 				 &visibility.atoms,
-				 &selection.atoms };
+				 &selection.atoms,
+				 &color.propertyColorAtoms,
+				 REG().try_get<Core::Struct::Property>( p_entity ) };
 	}
 
 	void SystemUpdater::update( const float, const float )
 	{
 		auto & reg = REG();
 
-		const bool systemChanged		 = not _systemAdded.empty() || not _systemRemoved.empty();
+		const bool systemChanged
+			= not _systemAdded.empty() || not _systemRemoved.empty() || not _propertyAdded.empty();
 		const bool representationChanged = not _representationAdded.empty() || not _representationRemoved.empty();
 
 		Util::ExceptionCollector errors;
@@ -172,6 +180,13 @@ namespace VTX::App::Pass
 						);
 					}
 				}
+				for ( const Entity entity : _propertyAdded )
+				{
+					if ( _systems.contains( entity ) && not reg.get<System::Color>( entity ).propertyColorAtoms.empty() )
+					{
+						RENDERER().setSystemDirty( _systems[ entity ], Renderer::Cache::E_SYSTEM_DIRTY::COLOR );
+					}
+				}
 				if ( representationChanged )
 				{
 					for ( const auto & pair : _representations )
@@ -188,6 +203,7 @@ namespace VTX::App::Pass
 		_systemRemoved.clear();
 		_representationAdded.clear();
 		_representationRemoved.clear();
+		_propertyAdded.clear();
 
 		errors.rethrow();
 	}
@@ -295,6 +311,25 @@ namespace VTX::App::Pass
 		else
 		{
 			assert( std::ranges::find( _systemAdded, p_e ) != _systemAdded.end() );
+		}
+	}
+
+	void SystemUpdater::_onConstructProperty( Registry &, Entity p_e )
+	{
+		_propertyAdded.emplace_back( p_e );
+		PENDING_UPDATES().mark( E_PENDING_UPDATE::PASSES );
+	}
+
+	void SystemUpdater::_onUpdateProperty( Registry & p_r, Entity p_e )
+	{
+		if ( not _systems.contains( p_e ) )
+		{
+			return;
+		}
+
+		if ( not p_r.get<System::Color>( p_e ).propertyColorAtoms.empty() )
+		{
+			RENDERER().setSystemDirty( _systems[ p_e ], Renderer::Cache::E_SYSTEM_DIRTY::COLOR );
 		}
 	}
 

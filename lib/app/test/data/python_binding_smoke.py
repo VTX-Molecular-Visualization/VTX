@@ -1,6 +1,9 @@
 import enum
 import inspect
+import json
+import os
 import re
+import tempfile
 
 
 def require(condition, message):
@@ -544,6 +547,75 @@ require(len(topology_atoms[0:1]) == 1, "Unexpected atom collection slice")
 require(len(topology_bonds[0:1]) == 1, "Unexpected bond collection slice")
 require(len(topology_categories[0:1]) == 1, "Unexpected category collection slice")
 
+properties_path = os.path.join(tempfile.gettempdir(), "vtx_python_smoke_properties.json")
+with open(properties_path, "w") as properties_file:
+    json.dump(
+        {
+            "scores": [index * 0.5 for index in range(topology_system.atomCount)],
+            "atoms": [{"label": f"a{index}", "count": index} for index in range(topology_system.atomCount)],
+            "wrongSize": [1, 2, 3],
+            "a": {"x": list(range(topology_system.atomCount))},
+            "b": {"x": [-index for index in range(topology_system.atomCount)]},
+        },
+        properties_file,
+    )
+topology_system.importProperties(properties_path, ["/scores", "/atoms/*/label", "/atoms/*/count"])
+
+property_atom = topology_atoms[1]
+property_original_index = (
+    property_atom.originalIndex if property_atom.originalIndex is not None else property_atom.index
+)
+require(
+    set(property_atom.properties) == {"scores", "label", "count"}
+    and property_atom.getProperty("scores") == property_original_index * 0.5
+    and property_atom.getProperty("label") == f"a{property_original_index}"
+    and property_atom.getProperty("count") == property_original_index,
+    "Unexpected imported atom properties",
+)
+require(topology_residues[0].properties == {}, "Unexpected residue properties")
+
+topology_system.importProperties(properties_path, ["/a/x", "/b/x"])
+require(
+    property_atom.getProperty("x") == property_original_index
+    and property_atom.getProperty("x_2") == -property_original_index,
+    "Conflicting property names should be suffixed",
+)
+
+property_atom.setProperty("scores", 2)
+property_atom.setProperty("count", 3)
+property_atom.setProperty("label", "edited")
+require(
+    property_atom.getProperty("scores") == 2.0
+    and property_atom.getProperty("count") == 3
+    and property_atom.getProperty("label") == "edited",
+    "Unexpected edited atom properties",
+)
+
+try:
+    property_atom.getProperty("missing")
+except KeyError:
+    pass
+else:
+    raise AssertionError("An unknown property should raise KeyError")
+
+for name, value in (("count", 3.0), ("count", "text"), ("label", 1), ("missing", 1)):
+    try:
+        property_atom.setProperty(name, value)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError(f"Setting {name} to {value!r} should fail")
+
+for fields in (["/missing"], ["/wrongSize"], ["/atoms/*/a/b"]):
+    try:
+        topology_system.importProperties(properties_path, fields)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError(f"Importing {fields} should fail")
+
+os.remove(properties_path)
+
 topology_chain = topology_system.getChain(0)
 require(topology_chain.name != "", "Unexpected chain name")
 require(topology_chain.getSystem() == system, "Unexpected chain system")
@@ -803,6 +875,25 @@ except ValueError:
 else:
     raise AssertionError("A custom color scheme without color index should raise ValueError")
 vtx.selection.setColorScheme(vtx.COLOR_SCHEME.CUSTOM, 228)
+vtx.selection.setColorScheme(vtx.COLOR_SCHEME.RESIDUE)
+topology_system.setPropertyColorScheme("scores", vtx.GRADIENT.BATLOW)
+topology_residue.setPropertyColorScheme("count", vtx.GRADIENT.VIK, vtx.SYSTEM_ITEM.ATOM)
+vtx.selection.setPropertyColorScheme("scores", vtx.GRADIENT.ROMA)
+topology_system.setPropertyColorScheme(
+    "scores", vtx.GRADIENT.BATLOW, vtx.SYSTEM_ITEM.ATOM, vtx.GRADIENT_SCALE.LOG
+)
+vtx.selection.setPropertyColorScheme("count", vtx.GRADIENT.VIK, scale=vtx.GRADIENT_SCALE.LOG)
+for invalid_property_call in (
+    lambda: topology_system.setPropertyColorScheme("label", vtx.GRADIENT.BATLOW),
+    lambda: topology_system.setPropertyColorScheme("scores", vtx.GRADIENT.BATLOW, vtx.SYSTEM_ITEM.CHAIN),
+    lambda: topology_system.setColorScheme(vtx.COLOR_SCHEME.PROPERTY),
+):
+    try:
+        invalid_property_call()
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("An invalid property color scheme should raise ValueError")
 vtx.selection.setColorScheme(vtx.COLOR_SCHEME.RESIDUE)
 topology_system.setSecondaryStructureColorScheme(
     vtx.SECONDARY_STRUCTURE_COLOR_SCHEME.STRUCTURE

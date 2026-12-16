@@ -3,10 +3,12 @@
 #include "ui/qt/actions.hpp"
 #include "ui/qt/helper.hpp"
 #include "ui/qt/services.hpp"
+#include <app/helper/property.hpp>
 #include <app/helper/system.hpp>
 #include <app/system/selection.hpp>
 #include <core/struct/topology.hpp>
 #include <io/metadata.hpp>
+#include <optional>
 #include <string>
 #include <util/types.hpp>
 
@@ -23,6 +25,17 @@ namespace VTX::UI::QT::Menu
 			{
 				params.emplace( std::string( Action::Selection::PARAM_COLOR_INDEX ),
 								static_cast<int>( *p_selected.index ) );
+			}
+
+			if ( p_selected.property )
+			{
+				params.emplace( std::string( Action::Selection::PARAM_PROPERTY ), p_selected.property->property );
+				params.emplace( std::string( Action::Selection::PARAM_PROPERTY_SCOPE ),
+								static_cast<int>( toUnderlying( p_selected.property->scope ) ) );
+				params.emplace( std::string( Action::Selection::PARAM_GRADIENT ),
+								static_cast<int>( toUnderlying( p_selected.property->gradient ) ) );
+				params.emplace( std::string( Action::Selection::PARAM_GRADIENT_SCALE ),
+								static_cast<int>( toUnderlying( p_selected.property->scale ) ) );
 			}
 
 			return params;
@@ -59,7 +72,9 @@ namespace VTX::UI::QT::Menu
 		// UI_ACTIONS().addTo( *this, Action::Selection::SOLO );
 		addSeparator();
 
-		_colorSchemeMenu = Helper::makeQObject<ColorScheme>( this );
+		_colorSchemeMenu = Helper::makeQObject<ColorScheme>(
+			this, std::nullopt, std::nullopt, App::Helper::Property::getSelectedNumericProperties(), std::nullopt
+		);
 		connect( _colorSchemeMenu,
 				 &ColorScheme::selected,
 				 this,
