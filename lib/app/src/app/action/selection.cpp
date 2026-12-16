@@ -624,6 +624,51 @@ namespace VTX::App::Action::Selection
 		}
 	}
 
+	void ExtendSelectionToMolecule::execute()
+	{
+		unselectMaskedItems();
+		// systems loop
+		for ( const Entity system : REG().view<Core::Struct::Topology>() )
+		{
+			auto &						 topology		  = REG().get<Core::Struct::Topology>( system );
+			auto &						 currentSelection = REG().get<App::System::Selection>( system );
+			auto &						 visibility		  = REG().get<App::System::Visibility>( system );
+			auto &						 molecules		  = REG().get<Core::Struct::Molecules>( system );
+			Core::Struct::IndexRangeList toSelect;
+			if ( molecules.noBonds )
+			{
+				continue;
+			}
+
+			// selected atoms loop
+			for ( const size_t selectedAtom : currentSelection.atoms )
+			{
+				for ( const auto & it_molecule : molecules.molecules )
+				{
+					if ( it_molecule.contains( static_cast<Index>( selectedAtom ) ) )
+					{
+						for ( const auto & it_atomRange : it_molecule )
+						{
+							toSelect.addRange( it_atomRange );
+						}
+					}
+				}
+				const Index resIndex = topology.getAtomResidueIndex( static_cast<Index>( selectedAtom ) );
+				const Core::Struct::IndexRange range = topology.getResidueAtomRange( resIndex );
+				for ( const Index residueAtom : range )
+				{
+					if ( visibility.atoms.test( residueAtom ) )
+					{
+						toSelect.addRange( residueAtom );
+					}
+				}
+			}
+			ACTION().execute<SetSelected>( system, Core::Struct::E_SYSTEM_ITEM::ATOM, toSelect, true, true );
+		}
+		unselectMaskedItems(); // This avoid another loop over every single molecule atoms to check if they are visible.
+							   // We select every atoms from molecule then we deselect hidden ones.
+	}
+
 	void InvertSelection::execute()
 	{
 		// system loop

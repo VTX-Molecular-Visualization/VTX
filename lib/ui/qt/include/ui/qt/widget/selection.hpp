@@ -73,8 +73,18 @@ namespace VTX::UI::QT::Widget
 		 */
 		static constexpr int MOLECULES_PER_PAGE = 6;
 
-		Entity							   _moleculeSystem	  = InvalidEntity;
-		int								   _moleculePage	  = 0; // 0-based, displayed as 1-based.
+		/**
+		 * @brief A molecule touched by the selection, by index in its system's molecule list.
+		 * Resolved again at use time, so a stale entry can't dangle.
+		 */
+		struct MoleculeEntry
+		{
+			Entity system;
+			size_t index;
+		};
+		std::vector<MoleculeEntry>		   _moleculeEntries;
+		bool							   _moleculeMultiSystem = false; // Prefix labels with the system name.
+		int								   _moleculePage		= 0;	 // 0-based, displayed as 1-based.
 		int								   _moleculePageCount = 0;
 		struct MoleculeSlot
 		{
@@ -88,10 +98,10 @@ namespace VTX::UI::QT::Widget
 		QPointer<QPushButton>			   _moleculeNextButton;
 
 		/**
-		 * @brief Display the system molecules as clickable buttons.
-		 * Only shown when the system has bond-based molecule information (Molecules::noBonds == false).
+		 * @brief Display, as clickable buttons, every molecule with at least one selected atom, in all selected
+		 * systems. Systems without bond-based molecule information (Molecules::noBonds == true) are skipped.
 		 */
-		void _addMoleculeGroup( Entity );
+		void _addMoleculeGroup();
 
 		/**
 		 * @brief Fill the molecule button slots with the given (0-based) page and update the navigation.
@@ -101,7 +111,7 @@ namespace VTX::UI::QT::Widget
 		/**
 		 * @brief Get the molecule displayed in the given slot of the current page, or nullptr.
 		 */
-		const Core::Struct::IndexRangeList * _slotMolecule( int ) const;
+		const Core::Struct::IndexRangeList * _slotMolecule( int, Entity & ) const;
 		void _propertyUpdated( Registry &, Entity );
 
 		/**

@@ -33,6 +33,7 @@
 #include <io/metadata.hpp>
 #include <io/reader.hpp>
 #include <iterator>
+#include <list>
 #include <map>
 #include <optional>
 #include <string>
@@ -48,7 +49,6 @@ namespace VTX::UI::QT::Widget
 
 		/**
 		 * @brief Get the molecule at the given index, or nullptr if the system or molecule no longer exists.
-		 * Molecules are stored in a std::list: O(n) lookup, only used on click.
 		 */
 		const Core::Struct::IndexRangeList * _findMolecule( const Entity p_system, const size_t p_index )
 		{
@@ -139,16 +139,50 @@ namespace VTX::UI::QT::Widget
 		_layout->addWidget( groupBox );
 	}
 
-	void Selection::_addMoleculeGroup( const Entity p_system )
+	void Selection::_addMoleculeGroup()
 	{
-		const auto * const molecules = App::REG().try_get<Core::Struct::Molecules>( p_system );
-		if ( molecules == nullptr || molecules->noBonds || molecules->molecules.empty() )
+		// Collect every molecule with at least one selected atom, system by system (_entities is in display order).
+		Entity firstSystem = InvalidEntity;
+		for ( const Entity entity : _entities )
+		{
+			const auto * const molecules = App::REG().try_get<Core::Struct::Molecules>( entity );
+			const auto * const selection = App::REG().try_get<App::System::Selection>( entity );
+			if ( molecules == nullptr || selection == nullptr || molecules->noBonds )
+			{
+				continue;
+			}
+
+			const size_t entryCountBefore = _moleculeEntries.size();
+			size_t		 index			  = 0;
+			for ( const Core::Struct::IndexRangeList & it_molecule : molecules->molecules )
+			{
+				// Word-level bit test: cheap even for large water boxes.
+				if ( selection->atoms.any( it_molecule ) )
+				{
+					_moleculeEntries.push_back( MoleculeEntry { entity, index } );
+				}
+				++index;
+			}
+
+			if ( _moleculeEntries.size() > entryCountBefore )
+			{
+				if ( firstSystem == InvalidEntity )
+				{
+					firstSystem = entity;
+				}
+				else
+				{
+					_moleculeMultiSystem = true;
+				}
+			}
+		}
+
+		if ( _moleculeEntries.empty() )
 		{
 			return;
 		}
 
-		const size_t moleculeCount = molecules->molecules.size();
-		_moleculeSystem			   = p_system;
+		const size_t moleculeCount = _moleculeEntries.size();
 		_moleculePageCount = static_cast<int>( ( moleculeCount + MOLECULES_PER_PAGE - 1 ) / MOLECULES_PER_PAGE );
 
 		auto * const groupBox = Helper::makeQObject<QGroupBox>(
@@ -158,13 +192,13 @@ namespace VTX::UI::QT::Widget
 
 		// Fixed slots (one row each), reused by every page. Hidden rows keep their space so the panel never shrinks.
 		const int slotCount = static_cast<int>( std::min<size_t>( moleculeCount, MOLECULES_PER_PAGE ) );
-		for ( int slot = 0; slot < slotCount; ++slot )
+		for ( int it_slot = 0; it_slot < slotCount; ++it_slot )
 		{
 			MoleculeSlot moleculeSlot;
 
-			moleculeSlot.row		= Helper::makeQObject<QWidget>( groupBox );
-			auto * const rowLayout	= Helper::makeQObject<QHBoxLayout>( moleculeSlot.row.data() );
-			QSizePolicy	 rowPolicy	= moleculeSlot.row->sizePolicy();
+			moleculeSlot.row	   = Helper::makeQObject<QWidget>( groupBox );
+			auto * const rowLayout = Helper::makeQObject<QHBoxLayout>( moleculeSlot.row.data() );
+			QSizePolicy	 rowPolicy = moleculeSlot.row->sizePolicy();
 			rowLayout->setContentsMargins( 0, 0, 0, 0 );
 			rowPolicy.setRetainSizeWhenHidden( true );
 			moleculeSlot.row->setSizePolicy( rowPolicy );
@@ -187,19 +221,20 @@ namespace VTX::UI::QT::Widget
 				moleculeSlot.selectButton,
 				&QPushButton::clicked,
 				this,
-				[ this, slot ]()
+				[ this, it_slot ]()
 				{
 					if ( UI_ACTIONS().isChecked( Action::Selection::LOCK ) )
 					{
 						return;
 					}
-					const Core::Struct::IndexRangeList * const molecule = _slotMolecule( slot );
+					Entity								 system	  = InvalidEntity;
+					const Core::Struct::IndexRangeList * molecule = _slotMolecule( it_slot, system );
 					if ( molecule == nullptr )
 					{
 						return;
 					}
 					App::ACTION().execute<App::Action::Selection::SetSelected>(
-						_moleculeSystem, Core::Struct::E_SYSTEM_ITEM::ATOM, *molecule
+						system, Core::Struct::E_SYSTEM_ITEM::ATOM, *molecule
 					);
 				}
 			);
@@ -208,9 +243,10 @@ namespace VTX::UI::QT::Widget
 				moleculeSlot.orientButton,
 				&QPushButton::clicked,
 				this,
-				[ this, slot ]()
+				[ this, it_slot ]()
 				{
-					const Core::Struct::IndexRangeList * const molecule = _slotMolecule( slot );
+					Entity								 system	  = InvalidEntity;
+					const Core::Struct::IndexRangeList * molecule = _slotMolecule( it_slot, system );
 					if ( molecule == nullptr )
 					{
 						return;
@@ -220,12 +256,12 @@ namespace VTX::UI::QT::Widget
 					{
 						// AABB is computed in system local space: bring it to world space, as Orient on selection does.
 						const Util::Math::AABB localAABB
-							= App::Helper::AABB::get( _moleculeSystem, Core::Struct::E_SYSTEM_ITEM::ATOM, *molecule );
+							= App::Helper::AABB::get( system, Core::Struct::E_SYSTEM_ITEM::ATOM, *molecule );
 						if ( not localAABB.isValid() )
 						{
 							return;
 						}
-						const auto & transform = App::REG().get<Util::Math::Transform>( _moleculeSystem );
+						const auto & transform = App::REG().get<Util::Math::Transform>( system );
 						App::ACTION().execute<App::Action::Camera::Orient>( localAABB.transformed( transform ) );
 					}
 					catch ( const std::exception & p_e )
@@ -262,12 +298,11 @@ namespace VTX::UI::QT::Widget
 		layout->addWidget( navigation );
 
 		connect(
-			_moleculePreviousButton,
-			&QPushButton::clicked,
-			this,
-			[ this ]() { _setMoleculePage( _moleculePage - 1 ); }
+			_moleculePreviousButton, &QPushButton::clicked, this, [ this ]() { _setMoleculePage( _moleculePage - 1 ); }
 		);
-		connect( _moleculeNextButton, &QPushButton::clicked, this, [ this ]() { _setMoleculePage( _moleculePage + 1 ); } );
+		connect(
+			_moleculeNextButton, &QPushButton::clicked, this, [ this ]() { _setMoleculePage( _moleculePage + 1 ); }
+		);
 
 		_layout->addWidget( groupBox );
 		_setMoleculePage( 0 );
@@ -275,23 +310,18 @@ namespace VTX::UI::QT::Widget
 
 	void Selection::_setMoleculePage( const int p_page )
 	{
-		if ( _moleculePageCount == 0 || not App::REG().valid( _moleculeSystem ) )
+		if ( _moleculePageCount == 0 )
 		{
 			return;
 		}
 
-		const auto * const molecules = App::REG().try_get<Core::Struct::Molecules>( _moleculeSystem );
-		if ( molecules == nullptr )
-		{
-			return;
-		}
-		const auto & topology = App::REG().get<Core::Struct::Topology>( _moleculeSystem );
+		_moleculePage			= std::clamp( p_page, 0, _moleculePageCount - 1 );
+		const size_t firstEntry = static_cast<size_t>( _moleculePage ) * MOLECULES_PER_PAGE;
 
-		_moleculePage			 = std::clamp( p_page, 0, _moleculePageCount - 1 );
-		const size_t firstIndex	 = static_cast<size_t>( _moleculePage ) * MOLECULES_PER_PAGE;
-		auto		 itMolecule	 = molecules->molecules.cbegin();
-		const auto	 endMolecule = molecules->molecules.cend();
-		std::advance( itMolecule, std::min( firstIndex, molecules->molecules.size() ) );
+		// Entries of one system are sorted by index: keep a list iterator per run instead of walking from begin().
+		Entity													currentSystem = InvalidEntity;
+		std::list<Core::Struct::IndexRangeList>::const_iterator itMolecule;
+		size_t													itIndex = 0;
 
 		for ( size_t slot = 0; slot < _moleculeSlots.size(); ++slot )
 		{
@@ -301,17 +331,43 @@ namespace VTX::UI::QT::Widget
 				continue;
 			}
 
-			if ( itMolecule != endMolecule )
-			{
-				moleculeSlot.selectButton->setText( Helper::moleculeLabel( topology, *itMolecule ) );
-				moleculeSlot.selectButton->setToolTip( QString( "Select molecule %1" ).arg( firstIndex + slot + 1 ) );
-				moleculeSlot.row->setVisible( true );
-				++itMolecule;
-			}
-			else
+			const size_t entryIndex = firstEntry + slot;
+			if ( entryIndex >= _moleculeEntries.size()
+				 || not App::REG().valid( _moleculeEntries[ entryIndex ].system ) )
 			{
 				moleculeSlot.row->setVisible( false );
+				continue;
 			}
+
+			const MoleculeEntry & entry		= _moleculeEntries[ entryIndex ];
+			const auto * const	  molecules = App::REG().try_get<Core::Struct::Molecules>( entry.system );
+			if ( molecules == nullptr || entry.index >= molecules->molecules.size() )
+			{
+				moleculeSlot.row->setVisible( false );
+				continue;
+			}
+
+			if ( entry.system != currentSystem || entry.index < itIndex )
+			{
+				currentSystem = entry.system;
+				itMolecule	  = molecules->molecules.cbegin();
+				itIndex		  = 0;
+			}
+			std::advance( itMolecule, static_cast<std::ptrdiff_t>( entry.index - itIndex ) );
+			itIndex = entry.index;
+
+			const auto & topology = App::REG().get<Core::Struct::Topology>( entry.system );
+			QString		 label	  = Helper::moleculeLabel( topology, *itMolecule );
+			if ( _moleculeMultiSystem )
+			{
+				const auto & metadata = App::REG().get<IO::Metadata>( entry.system );
+				label = QString( "%1 - %2" )
+							.arg( QString::fromStdString( App::Helper::Scene::getSystemName( metadata ) ), label );
+			}
+
+			moleculeSlot.selectButton->setText( label );
+			moleculeSlot.selectButton->setToolTip( QString( "Select molecule %1" ).arg( entry.index + 1 ) );
+			moleculeSlot.row->setVisible( true );
 		}
 
 		_moleculePageLabel->setText( QString( "%1/%2" ).arg( _moleculePage + 1 ).arg( _moleculePageCount ) );
@@ -319,10 +375,16 @@ namespace VTX::UI::QT::Widget
 		_moleculeNextButton->setEnabled( _moleculePage < _moleculePageCount - 1 );
 	}
 
-	const Core::Struct::IndexRangeList * Selection::_slotMolecule( const int p_slot ) const
+	const Core::Struct::IndexRangeList * Selection::_slotMolecule( const int p_slot, Entity & p_system ) const
 	{
-		const size_t moleculeIndex = static_cast<size_t>( _moleculePage ) * MOLECULES_PER_PAGE + p_slot;
-		return _findMolecule( _moleculeSystem, moleculeIndex );
+		const size_t entryIndex = static_cast<size_t>( _moleculePage ) * MOLECULES_PER_PAGE + p_slot;
+		if ( entryIndex >= _moleculeEntries.size() )
+		{
+			return nullptr;
+		}
+		const MoleculeEntry & entry = _moleculeEntries[ entryIndex ];
+		p_system					= entry.system;
+		return _findMolecule( entry.system, entry.index );
 	}
 
 	Selection::Selection( QWidget * const p_parent ) : QWidget( p_parent )
@@ -453,9 +515,6 @@ namespace VTX::UI::QT::Widget
 
 			layout->addWidget( _transform );
 			_layout->addWidget( groupBoxTransform );
-
-			// Molecules.
-			_addMoleculeGroup( editableSystemEntity );
 		}
 
 		Index countSystem  = 0;
@@ -583,6 +642,9 @@ namespace VTX::UI::QT::Widget
 				QString( "Atoms: %1" ).arg( VTX::UI::QT::Helper::formatNumber( countAtom ) ), this
 			)
 		);
+
+		// Molecules touched by the selection, in every selected system.
+		_addMoleculeGroup();
 
 		// Properties.
 		if ( selectedSystemCount == 1 && reg.all_of<Core::Struct::Property>( selectedSystemEntity ) )

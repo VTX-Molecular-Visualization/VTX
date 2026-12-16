@@ -366,6 +366,7 @@ namespace VTX::UI::QT
 			inline constexpr std::string_view INVERT				   = "selection.invert";
 			inline constexpr std::string_view EXTEND				   = "selection.extend";
 			inline constexpr std::string_view EXTEND_TO_RESIDUE		   = "selection.extendToResidue";
+			inline constexpr std::string_view EXTEND_TO_MOLECULE	   = "selection.extendToMolecule";
 			inline constexpr std::string_view SET_GRANULARITY_SYSTEM   = "selection.setGranularitySystem";
 			inline constexpr std::string_view SET_GRANULARITY_CHAIN	   = "selection.setGranularityChain";
 			inline constexpr std::string_view SET_GRANULARITY_RESIDUE  = "selection.setGranularityResidue";
@@ -451,6 +452,15 @@ namespace VTX::UI::QT
 				action.key	= EXTEND_TO_RESIDUE;
 				action.name = "To residue";
 				action.tip	= "Extend selection to whole residues";
+				return action;
+			}
+
+			inline App::UI::DescAction extendToMoleculeAction()
+			{
+				App::UI::DescAction action;
+				action.key	= EXTEND_TO_MOLECULE;
+				action.name = "To molecule";
+				action.tip	= "Extend selection to whole molecules";
 				return action;
 			}
 

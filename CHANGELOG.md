@@ -2,9 +2,14 @@
 
 ## Merged but undeployed
 
+### Features
+
 - Added selection mode by molecule
 - Added tree view mode by molecule
 - Added molecule list in inspector.
+- Added Extend selection to molecules.
+- Added molecular features in python API.
+
 
 ## 2026.11.0
 

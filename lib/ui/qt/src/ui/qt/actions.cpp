@@ -164,7 +164,8 @@ namespace VTX::UI::QT::Action
 													 Selection::SELECT_ALL,
 													 Selection::INVERT,
 													 Selection::EXTEND,
-													 Selection::EXTEND_TO_RESIDUE } )
+													 Selection::EXTEND_TO_RESIDUE,
+													 Selection::EXTEND_TO_MOLECULE } )
 				{
 					if ( QAction * const action = UI_ACTIONS().getAction( key ) )
 					{
@@ -247,6 +248,20 @@ namespace VTX::UI::QT::Action
 					}
 
 					App::ACTION().execute<App::Action::Selection::ExtendSelectionToResidue>();
+				}
+			)
+		);
+		p_registry.registerAction(
+			Selection::extendToMoleculeAction(),
+			handler(
+				[]()
+				{
+					if ( UI_ACTIONS().isChecked( Selection::LOCK ) )
+					{
+						return;
+					}
+
+					App::ACTION().execute<App::Action::Selection::ExtendSelectionToMolecule>();
 				}
 			)
 		);
