@@ -174,10 +174,11 @@ namespace VTX::Renderer::Desc
 	enum struct E_SETTING : uint8_t
 	{
 		VTX_ENUM_ENABLE_BITMASK,
-		CLEAR_COLOR	 = 1u << 0,
-		CLEAR_DEPTH	 = 1u << 1,
-		ENABLE_DEPTH = 1u << 2,
-		SRGB		 = 1u << 3
+		CLEAR_COLOR	   = 1u << 0,
+		CLEAR_DEPTH	   = 1u << 1,
+		ENABLE_DEPTH   = 1u << 2,
+		SRGB		   = 1u << 3,
+		BLEND_ADDITIVE = 1u << 4
 	};
 
 	/**
@@ -501,6 +502,7 @@ namespace VTX::Renderer::Desc
 		std::vector<ResourceBinding> outputs;
 		std::vector<Program>		 programs;
 		std::vector<E_SETTING>		 settings;
+		Vec4f						 clearColor = Vec4f( 0.f, 0.f, 0.f, 1.f );
 	};
 
 	/**

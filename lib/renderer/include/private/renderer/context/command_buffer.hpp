@@ -49,6 +49,7 @@ namespace VTX::Renderer::Context
 		uint32_t flags	= 0;
 		uint32_t width	= 0;
 		uint32_t height = 0;
+		Vec4f	 clearColor {};
 	};
 
 	struct PayloadBindResources

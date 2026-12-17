@@ -79,11 +79,18 @@ namespace VTX::Renderer::Context::Executor
 			{
 				glEnable( GL_FRAMEBUFFER_SRGB );
 			}
+			if ( flags & toUnderlying( E_SETTING::BLEND_ADDITIVE ) )
+			{
+				glEnable( GL_BLEND );
+				glBlendFunc( GL_ONE, GL_ONE );
+			}
 
 			// Clear buffers.
 			GLbitfield clearMask = 0;
 			if ( flags & toUnderlying( E_SETTING::CLEAR_COLOR ) )
 			{
+				const Vec4f & color = p_payload.clearColor;
+				glClearColor( color.x, color.y, color.z, color.w );
 				clearMask |= GL_COLOR_BUFFER_BIT;
 			}
 			if ( flags & toUnderlying( E_SETTING::CLEAR_DEPTH ) )
@@ -242,6 +249,10 @@ namespace VTX::Renderer::Context::Executor
 			if ( p_payload.flags & toUnderlying( E_SETTING::SRGB ) )
 			{
 				glDisable( GL_FRAMEBUFFER_SRGB );
+			}
+			if ( p_payload.flags & toUnderlying( E_SETTING::BLEND_ADDITIVE ) )
+			{
+				glDisable( GL_BLEND );
 			}
 
 			_dumpGLError();

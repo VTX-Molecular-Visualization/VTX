@@ -193,6 +193,9 @@ namespace VTX::Renderer
 		 */
 		PassBuilder pass( const Desc::Key &, Desc::E_PASS_TYPE = Desc::E_PASS_TYPE::GRAPHICS );
 
+		/**
+		 * @brief computePass().
+		 */
 		PassBuilder computePass( const Desc::Key & );
 	};
 
@@ -316,6 +319,11 @@ namespace VTX::Renderer
 		 * @brief settings().
 		 */
 		PassBuilder & settings( std::initializer_list<Desc::E_SETTING> );
+
+		/**
+		 * @brief clearColor().
+		 */
+		PassBuilder & clearColor( const Vec4f & );
 
 		/**
 		 * @brief program().

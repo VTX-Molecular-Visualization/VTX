@@ -122,7 +122,9 @@ namespace VTX::Renderer::Context
 			const uint32_t		 flags	= _settingFlags( p_pass.settings );
 			const Handle		 target = p_isLast ? _backend.targetFramebuffer() : framebuffer;
 
-			p_commands.push<E_COMMAND::BEGIN_PASS>( PayloadBeginPass { target, flags, size.width, size.height } );
+			p_commands.push<E_COMMAND::BEGIN_PASS>(
+				PayloadBeginPass { target, flags, size.width, size.height, p_pass.clearColor }
+			);
 
 			for ( const Program & program : p_pass.programs )
 			{

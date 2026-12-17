@@ -241,6 +241,12 @@ namespace VTX::Renderer
 		return *this;
 	}
 
+	PassBuilder & PassBuilder::clearColor( const Vec4f & p_color )
+	{
+		pass.clearColor = p_color;
+		return *this;
+	}
+
 	ProgramBuilder PassBuilder::program( const Desc::Key & p_name )
 	{
 		pass.programs.emplace_back();

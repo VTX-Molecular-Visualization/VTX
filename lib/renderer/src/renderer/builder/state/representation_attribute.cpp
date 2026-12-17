@@ -9,6 +9,7 @@ namespace VTX::Renderer::Builder::State
 			bool		isSphereRadiusFixed = p_representation.isRadiusSphereFixed;
 			const float cylinderRadius		= p_representation.radiusCylinder;
 			float		sphereRadiusFixed	= p_representation.radiusSphereFixed;
+			float		sphereOpacity		= p_representation.sphereOpacity;
 
 			if ( p_representation.hasSphere && p_representation.hasCylinder )
 			{
@@ -21,6 +22,7 @@ namespace VTX::Renderer::Builder::State
 			{
 				isSphereRadiusFixed = true;
 				sphereRadiusFixed	= cylinderRadius;
+				sphereOpacity		= p_representation.cylinderOpacity;
 			}
 
 			return RepresentationAttribute::Data {
@@ -31,7 +33,7 @@ namespace VTX::Renderer::Builder::State
 				p_representation.cylinderColorBlending,
 				p_representation.ribbonColorBlending,
 				p_representation.sesProbeRadius,
-				p_representation.sphereOpacity,
+				sphereOpacity,
 				p_representation.cylinderOpacity,
 				p_representation.ribbonOpacity,
 				p_representation.sesOpacity,
