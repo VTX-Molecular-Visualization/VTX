@@ -1,11 +1,13 @@
 #pragma once
 
-#include "renderer/caches.hpp"
 #include "renderer/color.hpp"
 #include "renderer/context/context_wrapper.hpp"
+#include "renderer/layout/flag.hpp"
 #include "renderer/layout/layouts.hpp"
 #include "renderer/representation.hpp"
+#include <core/chemdb/atom.hpp>
 #include <span>
+#include <util/uid.hpp>
 
 namespace VTX::Renderer::Builder::System
 {
@@ -28,10 +30,10 @@ namespace VTX::Renderer::Builder::System
 		);
 
 		static void uploadSymbols(
-			Context::ContextWrapper & p_context,
-			Layouts &				  p_layouts,
-			const Desc::Handle		  p_handle,
-			std::span<const Symbol>	  p_symbols
+			Context::ContextWrapper &					p_context,
+			Layouts &									p_layouts,
+			const Desc::Handle							p_handle,
+			std::span<const Core::ChemDB::Atom::SYMBOL>	p_symbols
 		);
 
 		static void uploadIds(
@@ -42,10 +44,10 @@ namespace VTX::Renderer::Builder::System
 		);
 
 		static void uploadSelection(
-			Context::ContextWrapper & p_context,
-			Layouts &				  p_layouts,
-			const Desc::Handle		  p_handle,
-			std::span<const Flag>	  p_flags
+			Context::ContextWrapper &	  p_context,
+			Layouts &					  p_layouts,
+			const Desc::Handle			  p_handle,
+			std::span<const Layout::Flag> p_flags
 		);
 
 		static void uploadRepresentations(

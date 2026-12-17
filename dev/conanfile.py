@@ -19,10 +19,10 @@ def import_module_from_file(file_path):
     return module
     
 python_binding_module = import_module_from_file( Path("..") / "lib" / "python_binding" / "conanfile.py" )
+io_module = import_module_from_file( Path("..") / "lib" / "io" / "conanfile.py" )
 qt_module = import_module_from_file( Path("..") / "lib" / "ui"/ "qt" / "conanfile.py" )
 mdprep_module = import_module_from_file( Path("..") / "tool" / "mdprep"/ "conanfile.py" )
 renderer_module = import_module_from_file( Path("..") / "lib" / "renderer" / "conanfile.py" )
-app_module = import_module_from_file( Path("..") / "lib" / "app" / "conanfile.py" )
 
 class VTXRecipe(ConanFile):
     name = "vtx"
@@ -79,6 +79,7 @@ class VTXRecipe(ConanFile):
         self.requires("catch2/3.16.1")
         self.requires("chemfiles/2026.02.5")
         self.requires("argparse/3.2")
+        self.requires("velopack/1.2.0")
         if self.options.renderer:
             self.requires("ktx/4.4.2")
             self.requires("slang/2026.24")
@@ -113,6 +114,7 @@ class VTXRecipe(ConanFile):
             qt_module.install_system_dependencies(self)
 
     def config_options(self):
+        io_module.config_options_assimp(self)
         if self.options.renderer:
             renderer_module.config_options_ktx(self)
         if self.options.ui_qt:
@@ -136,9 +138,6 @@ class VTXRecipe(ConanFile):
         tc.cache_variables["VTX_UI_QT"] = "1" if self.options.ui_qt else "0"
         tc.cache_variables["VTX_RENDERER"] = "1" if self.options.renderer else "0"
         tc.cache_variables["VTX_PYTHON_BINDING"] = "1" if self.options.python_binding else "0"
-        tc.cache_variables["VTX_VELOPACK_LIB"] = app_module.velopack_lib_name(
-            str(self.settings.os), str(self.settings.arch)
-        )
         if self.options.renderer:
             tc.cache_variables["VTX_CUDA_ARCH"] = self.options.cuda_arch
         tc.cache_variables["LOCAL_PDB100"] = "1" if self.options.local_pdb100 else "0"

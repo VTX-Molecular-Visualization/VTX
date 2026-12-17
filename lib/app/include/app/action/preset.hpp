@@ -7,7 +7,12 @@
 #include "app/generic/name.hpp"
 #include "app/generic/readonly.hpp"
 #include "app/helper/preset.hpp"
+#include "app/preset/color_layout.hpp"
+#include "app/preset/graphics_config.hpp"
+#include "app/preset/material.hpp"
+#include "app/preset/representation.hpp"
 #include "app/scene/tag_root.hpp"
+#include "app/serialization/preset.hpp"
 #include "app/serialization/renderer.hpp"
 #include "app/services.hpp"
 #include <algorithm>
@@ -16,11 +21,7 @@
 #include <io/file_format.hpp>
 #include <io/json.hpp>
 #include <optional>
-#include <renderer/color.hpp>
-#include <renderer/graphics_config.hpp>
-#include <renderer/material.hpp>
 #include <renderer/renderer.hpp>
-#include <renderer/representation.hpp>
 #include <util/action_manager.hpp>
 #include <util/event_hub.hpp>
 #include <util/exceptions.hpp>
@@ -157,19 +158,19 @@ namespace VTX::App::Action::Preset
 	{
 		void execute( const Entity p_e )
 		{
-			if constexpr ( std::is_same_v<T, Renderer::Color::Layout> )
+			if constexpr ( std::is_same_v<T, App::Preset::ColorLayout> )
 			{
 				ACTION().execute<Scene::SetColorLayout>( p_e );
 			}
-			else if constexpr ( std::is_same_v<T, Renderer::GraphicsConfig> )
+			else if constexpr ( std::is_same_v<T, App::Preset::GraphicsConfig> )
 			{
 				ACTION().execute<Scene::SetGraphicsConfig>( p_e );
 			}
-			else if constexpr ( std::is_same_v<T, Renderer::Material> )
+			else if constexpr ( std::is_same_v<T, App::Preset::Material> )
 			{
 				ACTION().execute<Scene::SetMaterial>( p_e );
 			}
-			else if constexpr ( std::is_same_v<T, Renderer::Representation> )
+			else if constexpr ( std::is_same_v<T, App::Preset::Representation> )
 			{
 				// Loop over all systems and apply the representation preset to each of them.
 				auto view = REG().view<App::System::Representation>();

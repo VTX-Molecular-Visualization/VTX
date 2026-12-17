@@ -1,11 +1,12 @@
 #pragma once
 
-#include "renderer/caches.hpp"
 #include "renderer/camera.hpp"
 #include "renderer/color.hpp"
 #include "renderer/context/context_info.hpp"
 #include "renderer/graphics_config.hpp"
 #include "renderer/representation.hpp"
+#include "renderer/source/mesh.hpp"
+#include "renderer/source/system.hpp"
 #include "renderer/struct_infos.hpp"
 #include <functional>
 #include <memory>
@@ -17,6 +18,8 @@
 
 namespace VTX::Renderer
 {
+	enum struct E_RENDERER_DIRTY : uint16_t;
+
 	/**
 	 * @brief The renderer, only accessed from the facade.
 	 */
@@ -71,48 +74,45 @@ namespace VTX::Renderer
 		 */
 		void setCamera( const Camera &, const Vec3f &, const Mat4f &, const Mat4f & );
 		void setGraphicsConfig( const GraphicsConfig & );
-		void setColorLayout( const Color::Layout & );
-		void setGradientLayouts( const Color::GradientLayoutArray & );
+		void setPalette( std::span<const Color::Page>, size_t = 0 );
 		void setVoxels( std::span<const Vec3f>, std::span<const Vec3f> );
+
+		/**
+		 * @brief Set data sources.
+		 */
+		void setSystemSource( const Source::System & );
+		void unsetSystemSource() noexcept;
+		void setMeshSource( const Source::Mesh & );
+		void unsetMeshSource() noexcept;
 
 		/**
 		 * @brief Add/remove systems.
 		 */
-		Desc::Handle addSystem( const Cache::System & );
-		void		 patchSystem( Desc::Handle, const Cache::System::Data & );
-		void		 removeSystem( Desc::Handle );
+		void addSystem( Source::Key, const Mat4f & );
+		void removeSystem( Source::Key );
 
 		/**
 		 * @brief Add/remove triangle meshes.
 		 */
-		Desc::Handle addMesh( const Cache::Mesh & );
-		void		 patchMesh( Desc::Handle, const Core::Struct::Mesh & );
-		void		 removeMesh( Desc::Handle );
-		void		 setMeshTransform( Desc::Handle, const Mat4f & );
+		void addMesh( Source::Key, const Mat4f & );
+		void removeMesh( Source::Key );
+		void setMeshTransform( Source::Key, const Mat4f & );
 
 		/**
 		 * @brief Add/remove representation presets.
 		 */
-		Desc::Handle addRepresentation( const Representation & );
-		void		 patchRepresentation( Desc::Handle, const Cache::Representation::Data & );
-		void		 removeRepresentation( Desc::Handle );
-
-		void setRepresentationDirty( Desc::Handle, Cache::E_REPRESENTATION_DIRTY );
+		void setRepresentation( Source::Key, const Representation & );
+		void removeRepresentation( Source::Key );
 
 		/**
 		 * @brief Push system data.
 		 */
-		void setSystemTransform( Desc::Handle, const Mat4f & );
-
-		/**
-		 * @brief Push frame.
-		 */
-		void setSystemPositions( Desc::Handle, std::span<const Vec3f> );
+		void setSystemTransform( Source::Key, const Mat4f & );
 
 		/**
 		 * @brief Update system data.
 		 */
-		void setSystemDirty( Desc::Handle, Cache::E_SYSTEM_DIRTY );
+		void setSystemDirty( Source::Key, Source::E_SYSTEM_DIRTY );
 
 		/**
 		 * @brief Exports the renderer to an array of pixels.
@@ -192,7 +192,7 @@ namespace VTX::Renderer
 		/**
 		 * @brief Mark something as dirty.
 		 */
-		void _markDirty( Cache::E_RENDERER_DIRTY ) noexcept;
+		void _markDirty( E_RENDERER_DIRTY ) noexcept;
 
 		/**
 		 * @brief Rebuild command buffer and fire event.

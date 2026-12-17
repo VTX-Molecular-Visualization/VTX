@@ -2,12 +2,12 @@
 
 #include "app/ecs.hpp"
 #include "app/helper/preset.hpp"
+#include "app/preset/graphics_config.hpp"
 #include "app/services.hpp"
 #include "app/session.hpp"
 #include <filesystem>
 #include <optional>
 #include <renderer/baker.hpp>
-#include <renderer/graphics_config.hpp>
 #include <util/string.hpp>
 #include <util/types.hpp>
 
@@ -65,9 +65,9 @@ namespace VTX::App::Action::GraphicsConfig
 		void execute( const Entity p_e, const T & p_value )
 		{
 			Helper::Preset::checkEditable( p_e );
-			REG().patch<Renderer::GraphicsConfig>(
+			REG().patch<App::Preset::GraphicsConfig>(
 				p_e,
-				[ p_value ]( Renderer::GraphicsConfig & p_config )
+				[ p_value ]( App::Preset::GraphicsConfig & p_config )
 				{
 					if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::SHADING_MODE )
 					{

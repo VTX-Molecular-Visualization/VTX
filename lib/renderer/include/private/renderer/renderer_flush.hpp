@@ -33,9 +33,8 @@ namespace VTX::Renderer
 		/**
 		 * @brief Dirty data to flush.
 		 */
-		std::unordered_map<Desc::Handle, Cache::E_SYSTEM_DIRTY>			_dirtySystems;
-		std::unordered_map<Desc::Handle, Cache::E_REPRESENTATION_DIRTY> _dirtyRepresentations;
-		std::unordered_set<Desc::Handle>								_geometryRefreshSystems;
+		std::unordered_map<Source::Key, Source::E_SYSTEM_DIRTY>	_dirtySystems;
+		std::unordered_set<Source::Key>							_geometryRefreshSystems;
 
 		/**
 		 * @brief Flags to indicate what needs to be updated.
@@ -46,7 +45,7 @@ namespace VTX::Renderer
 		bool _geometryIndexesUploaded	  = false;
 		bool _updateRepresentations		  = false;
 		bool _updateGraphicsConfig		  = false;
-		bool _updateColorLayout			  = false;
+		bool _updatePalette				  = false;
 		bool _updateModels				  = false;
 		bool _updateDrawRanges			  = false;
 		bool _updateCommandBuffer		  = false;
@@ -64,12 +63,15 @@ namespace VTX::Renderer
 		void _uploadDirtySystems();
 		void _refreshSystemGeometries();
 		void _refreshGeometryVisibilities();
-		void _refreshGeometryVisibility( const Desc::Handle p_system );
+		void _refreshGeometryVisibility( const Source::Key p_system );
 		void _rebuildSystemGeometries();
-		void _uploadAtoms( const Desc::Handle p_system, const Cache::System & p_cache );
-		void _uploadResidues( const Desc::Handle p_system, const Cache::System & p_cache );
-		void _uploadResiduePositions( const Desc::Handle p_system, std::span<const Vec3f> p_positions );
-		const Geometry::Ribbon::Construction * _ribbonConstruction( const Desc::Handle p_system ) const;
+		void _uploadAtoms( const Source::Key p_system, const Desc::Handle p_model );
+		void _uploadResidues( const Source::Key p_system, const Desc::Handle p_model );
+		void _uploadResiduePositions( const Desc::Handle p_model, std::span<const Vec3f> p_positions );
+		const Geometry::Ribbon::Construction * _ribbonConstruction( const Desc::Handle p_model ) const;
+		Desc::Handle _model( const Source::Key p_system ) const;
+		const Source::System & _systemSource() const;
+		const Source::Mesh & _meshSource() const;
 		void _refreshDrawCommands();
 		void _loadTextures();
 		void _uploadStates();

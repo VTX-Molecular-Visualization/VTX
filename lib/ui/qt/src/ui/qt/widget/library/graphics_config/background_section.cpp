@@ -163,7 +163,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 			&QPushButton::clicked,
 			[ this ]
 			{
-				const auto &  config = App::REG().get<VTX::Renderer::GraphicsConfig>( _getCurrentPreset() );
+				const auto &  config = App::REG().get<App::Preset::GraphicsConfig>( _getCurrentPreset() );
 				const QString initialPath
 					= config.shading.environmentPath
 						  ? QString::fromStdString( config.shading.environmentPath->parent_path().string() )
@@ -240,7 +240,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		}
 	}
 
-	void BackgroundSection::setConfig( const Entity p_preset, const VTX::Renderer::GraphicsConfig & p_config )
+	void BackgroundSection::setConfig( const Entity p_preset, const App::Preset::GraphicsConfig & p_config )
 	{
 		_setCurrentPreset( p_preset );
 		// _refreshEnvironmentMaps();

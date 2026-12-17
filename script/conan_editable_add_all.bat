@@ -11,4 +11,5 @@ conan editable add tool/example
 conan editable add tool/mdprep
 conan editable add tool/topology_editor
 conan export lib/renderer/conan/slang
+conan export lib/app/conan/velopack
 PAUSE

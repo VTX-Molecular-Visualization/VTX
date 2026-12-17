@@ -1,7 +1,8 @@
 #pragma once
 
 #include "base_geometry.hpp"
-#include "renderer/caches.hpp"
+#include <core/struct/topology.hpp>
+#include <numeric>
 #include <string_view>
 
 namespace VTX::Renderer::Geometry
@@ -22,12 +23,11 @@ namespace VTX::Renderer::Geometry
 			verticesPerIndex = VERTICES_PER_SPHERE;
 		}
 
-		void registerSystem( const Desc::Handle p_handle, const Cache::System & p_data )
+		void registerSystem( const Desc::Handle p_handle, const Core::Struct::Topology & p_topology )
 		{
-			const Index count = p_data.data.topology->getAtomCount();
+			const Index count = p_topology.getAtomCount();
 
 			assert( count > 0 );
-			assert( p_data.data.atomUids->getCount() == count );
 
 			_addRange( p_handle, count, count );
 

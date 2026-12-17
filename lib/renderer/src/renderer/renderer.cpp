@@ -2,8 +2,10 @@
 #include "renderer/renderer_impl.hpp"
 #include "renderer/builder/render_graph_build.hpp"
 #include "renderer/builder/state/representation_attribute.hpp"
-#include "renderer/builder/system/registry.hpp"
+#include <algorithm>
+#include <cassert>
 #include <util/chrono.hpp>
+#include <util/constants.hpp>
 #include <util/exceptions.hpp>
 #include <vector>
 
@@ -60,7 +62,7 @@ namespace VTX::Renderer
 		try
 		{
 			_rebuildCommandBuffer();
-			_markDirty( Cache::E_RENDERER_DIRTY::ENVIRONMENT );
+			_markDirty( E_RENDERER_DIRTY::ENVIRONMENT );
 			_impl->context.fillInfos( _impl->infos );
 			if ( onReady )
 			{
@@ -78,7 +80,7 @@ namespace VTX::Renderer
 	void Renderer::setDefaultFramebuffer( const uint32_t p_id )
 	{
 		_impl->context.setDefaultFramebuffer( p_id );
-		_markDirty( Cache::E_RENDERER_DIRTY::COMMAND_BUFFER | Cache::E_RENDERER_DIRTY::NEED_UPDATE );
+		_markDirty( E_RENDERER_DIRTY::COMMAND_BUFFER | E_RENDERER_DIRTY::NEED_UPDATE );
 	}
 
 	void Renderer::resize( const size_t p_width, const size_t p_height )
@@ -105,8 +107,8 @@ namespace VTX::Renderer
 			_impl->graph.getResources().textures
 		);
 		_markDirty(
-			Cache::E_RENDERER_DIRTY::COMMAND_BUFFER | Cache::E_RENDERER_DIRTY::CAMERA
-			| Cache::E_RENDERER_DIRTY::NEED_UPDATE
+			E_RENDERER_DIRTY::COMMAND_BUFFER | E_RENDERER_DIRTY::CAMERA
+			| E_RENDERER_DIRTY::NEED_UPDATE
 		);
 	}
 
@@ -121,14 +123,13 @@ namespace VTX::Renderer
 	bool Renderer::render( const float p_deltaTime, const float p_elapsedTime ) noexcept
 	try
 	{
-		const bool hasDirty = _impl->dirtyRenderer != Cache::E_RENDERER_DIRTY::NONE || not _impl->dirtySystems.empty()
-							  || not _impl->dirtyRepresentations.empty();
+		const bool hasDirty = not _isClean();
 		const auto recoverFromFlushFailure = [ this ]()
 		{
 			if ( not _impl->flushRetried )
 			{
 				_impl->flushRetried = true;
-				_markDirty( Cache::E_RENDERER_DIRTY::ALL );
+				_markDirty( E_RENDERER_DIRTY::ALL );
 				_impl->onPending();
 				VTX_WARNING( "Renderer update will be retried with a full refresh" );
 				return;
@@ -164,7 +165,7 @@ namespace VTX::Renderer
 			_render( p_deltaTime, p_elapsedTime );
 			if ( _impl->forceUpdate )
 			{
-				_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
+				_markDirty( E_RENDERER_DIRTY::NEED_UPDATE );
 			}
 			return true;
 		}
@@ -184,15 +185,15 @@ namespace VTX::Renderer
 	{
 		const Util::ScopedChrono timer( "[RENDERER] snapshot" );
 
-		const size_t				currentWidth		  = width();
-		const size_t				currentHeight		  = height();
-		const Cache::Camera			currentCamera		  = _impl->camera;
-		const Cache::GraphicsConfig currentGraphicsConfig = _impl->graphicsConfig;
+		const size_t		 currentWidth		   = width();
+		const size_t		 currentHeight		   = height();
+		const Cache::Camera	 currentCamera		   = _impl->camera;
+		const GraphicsConfig currentGraphicsConfig = _impl->graphicsConfig;
 
 		const auto snapshotOffscreen = [ this ]()
 		{
 			_impl->context.setRenderTarget( Desc::E_RENDER_TARGET::OFFSCREEN );
-			_markDirty( Cache::E_RENDERER_DIRTY::COMMAND_BUFFER );
+			_markDirty( E_RENDERER_DIRTY::COMMAND_BUFFER );
 			_flushDirty();
 			_render( 0.f, 0.f );
 
@@ -203,7 +204,7 @@ namespace VTX::Renderer
 		const auto restoreScreenRenderTarget = [ this ]()
 		{
 			_impl->context.setRenderTarget( Desc::E_RENDER_TARGET::SCREEN );
-			_markDirty( Cache::E_RENDERER_DIRTY::COMMAND_BUFFER );
+			_markDirty( E_RENDERER_DIRTY::COMMAND_BUFFER );
 			_flushDirty();
 			_render( 0.f, 0.f );
 		};
@@ -217,13 +218,13 @@ namespace VTX::Renderer
 		const auto restoreGraphicsConfig = [ this, currentGraphicsConfig ]()
 		{
 			_impl->graphicsConfig = currentGraphicsConfig;
-			_markDirty( Cache::E_RENDERER_DIRTY::GRAPHICS_CONFIG );
+			_markDirty( E_RENDERER_DIRTY::GRAPHICS_CONFIG );
 		};
 
 		if ( p_backgroundOpacity.has_value() )
 		{
-			_impl->graphicsConfig.data.shading.colorBackground.a() = *p_backgroundOpacity;
-			_markDirty( Cache::E_RENDERER_DIRTY::GRAPHICS_CONFIG );
+			_impl->graphicsConfig.shading.colorBackground.a() = *p_backgroundOpacity;
+			_markDirty( E_RENDERER_DIRTY::GRAPHICS_CONFIG );
 		}
 
 		const bool hasTargetSize = p_resolution.has_value()
@@ -247,7 +248,7 @@ namespace VTX::Renderer
 			_impl->camera.camera.screenWidth  = p_resolution->width;
 			_impl->camera.camera.screenHeight = p_resolution->height;
 			_impl->camera.matProj			  = _impl->camera.camera.computeProjectionMatrix( _impl->camera.position );
-			_markDirty( Cache::E_RENDERER_DIRTY::CAMERA );
+			_markDirty( E_RENDERER_DIRTY::CAMERA );
 
 			std::vector<std::byte> data = snapshotOffscreen();
 			restoreCurrentState();
@@ -322,12 +323,12 @@ namespace VTX::Renderer
 	)
 	{
 		_impl->camera = { p_camera, p_position, p_matView, p_matProj };
-		_markDirty( Cache::E_RENDERER_DIRTY::CAMERA );
+		_markDirty( E_RENDERER_DIRTY::CAMERA );
 	}
 
 	void Renderer::setGraphicsConfig( const GraphicsConfig & p_config )
 	{
-		const Config::Shading & currentShading = _impl->graphicsConfig.data.shading;
+		const Config::Shading & currentShading = _impl->graphicsConfig.shading;
 		const bool environmentChanged = currentShading.environmentPath != p_config.shading.environmentPath
 										|| currentShading.backgroundMode != p_config.shading.backgroundMode
 										|| currentShading.environmentFaceSize != p_config.shading.environmentFaceSize;
@@ -344,152 +345,159 @@ namespace VTX::Renderer
 		const bool					  graphReady	 = _impl->config.has_value();
 		const bool					  graphChanged	 = not graphReady || *_impl->config != pipelineConfig;
 
-		_impl->graphicsConfig.data = p_config;
-		_markDirty( Cache::E_RENDERER_DIRTY::GRAPHICS_CONFIG );
+		_impl->graphicsConfig = p_config;
+		_markDirty( E_RENDERER_DIRTY::GRAPHICS_CONFIG );
 		if ( graphChanged )
 		{
-			_markDirty( Cache::E_RENDERER_DIRTY::GRAPH | Cache::E_RENDERER_DIRTY::COMMAND_BUFFER );
+			_markDirty( E_RENDERER_DIRTY::GRAPH | E_RENDERER_DIRTY::COMMAND_BUFFER );
 		}
 		if ( environmentChanged )
 		{
-			_markDirty( Cache::E_RENDERER_DIRTY::ENVIRONMENT );
+			_markDirty( E_RENDERER_DIRTY::ENVIRONMENT );
 		}
 		if ( materialTexturesChanged )
 		{
-			_markDirty( Cache::E_RENDERER_DIRTY::MATERIAL_TEXTURES );
+			_markDirty( E_RENDERER_DIRTY::MATERIAL_TEXTURES );
 		}
 	}
 
-	void Renderer::setColorLayout( const Color::Layout & p_layout )
+	void Renderer::setPalette( const std::span<const Color::Page> p_pages, const size_t p_firstPage )
 	{
-		_impl->colorLayout.data = p_layout;
-		_markDirty( Cache::E_RENDERER_DIRTY::COLOR_LAYOUT );
+		assert( p_firstPage + p_pages.size() <= Color::PAGE_COUNT );
+
+		std::vector<Color::Page> & pages = _impl->palette.pages;
+		if ( pages.size() < p_firstPage + p_pages.size() )
+		{
+			pages.resize( p_firstPage + p_pages.size(), Color::Page {} );
+		}
+		std::ranges::copy( p_pages, pages.begin() + static_cast<std::ptrdiff_t>( p_firstPage ) );
+		_markDirty( E_RENDERER_DIRTY::PALETTE );
 	}
 
-	void Renderer::setGradientLayouts( const Color::GradientLayoutArray & p_layouts )
+	void Renderer::setSystemSource( const Source::System & p_source )
 	{
-		_impl->colorLayout.gradients = p_layouts;
-		_markDirty( Cache::E_RENDERER_DIRTY::COLOR_LAYOUT );
+		_impl->systemSource = &p_source;
+		_markDirty( E_RENDERER_DIRTY::ALL );
 	}
 
-	Desc::Handle Renderer::addRepresentation( const Representation & p_representation )
+	void Renderer::unsetSystemSource() noexcept { _impl->systemSource = nullptr; }
+
+	void Renderer::setMeshSource( const Source::Mesh & p_source )
 	{
-		const Desc::Handle handle
-			= _impl->representations.emplace( Builder::State::RepresentationAttribute::buildCache( p_representation ) );
-
-		_markDirty( Cache::E_RENDERER_DIRTY::REPRESENTATIONS );
-
-		return handle;
+		_impl->meshSource = &p_source;
+		_markDirty( E_RENDERER_DIRTY::ALL );
 	}
 
-	void Renderer::patchRepresentation(
-		const Desc::Handle					p_handle,
-		const Cache::Representation::Data & p_representation
-	)
-	{
-		assert( _impl->representations.contains( p_handle ) );
+	void Renderer::unsetMeshSource() noexcept { _impl->meshSource = nullptr; }
 
-		_impl->representations.get( p_handle ).data = p_representation;
+	void Renderer::setRepresentation( const Source::Key p_key, const Representation & p_representation )
+	{
+		const Desc::Handle handle = _impl->representations.emplace(
+			p_key, Builder::State::RepresentationAttribute::buildCache( p_representation )
+		);
+		if ( handle >= TypeMax<RepresentationIndex> )
+		{
+			_impl->representations.erase( handle );
+			throw GraphicException(
+				"Too many representations, at most {} are supported.",
+				static_cast<uint32_t>( TypeMax<RepresentationIndex> )
+			);
+		}
+
+		_markDirty( E_RENDERER_DIRTY::REPRESENTATIONS );
 	}
 
-	void Renderer::removeRepresentation( const Desc::Handle p_handle )
+	void Renderer::removeRepresentation( const Source::Key p_key )
 	{
-		assert( _impl->representations.contains( p_handle ) );
+		if ( not _impl->representations.contains( p_key ) )
+		{
+			return;
+		}
 
-		_impl->representations.erase( p_handle );
-
-		_markDirty( Cache::E_RENDERER_DIRTY::REPRESENTATIONS );
+		_impl->representations.erase( p_key );
+		_markDirty( E_RENDERER_DIRTY::REPRESENTATIONS );
 	}
 
-	void Renderer::setRepresentationDirty( const Desc::Handle p_handle, const Cache::E_REPRESENTATION_DIRTY p_flags )
+	void Renderer::addSystem( const Source::Key p_key, const Mat4f & p_transform )
 	{
-		assert( _impl->representations.contains( p_handle ) );
+		assert( not _impl->models.contains( p_key ) );
 
-		_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
-		_impl->dirtyRepresentations.emplace_back( p_handle, p_flags );
+		const Desc::Handle model = _impl->models.emplace( p_key, Cache::Model { p_transform } );
+		_impl->systems.emplace( p_key, Cache::System { model } );
+
+		_markDirty( E_RENDERER_DIRTY::ALL );
 	}
 
-	Desc::Handle Renderer::addSystem( const Cache::System & p_system )
+	void Renderer::removeSystem( const Source::Key p_key )
 	{
-		const Desc::Handle handle = _impl->systems.emplace( p_system );
-		Builder::System::Registry::registerSystem( _impl->systems, _impl->geometries, _impl->layouts, handle );
+		const auto it = _impl->systems.find( p_key );
+		if ( it == _impl->systems.end() )
+		{
+			return;
+		}
 
-		_markDirty( Cache::E_RENDERER_DIRTY::ALL );
-		_impl->dirtySystems.emplace_back( handle, Cache::E_SYSTEM_DIRTY::ALL );
-
-		return handle;
+		_markDirty( E_RENDERER_DIRTY::NEED_UPDATE );
+		_impl->removedSystems.emplace_back( it->second.model );
+		_impl->dirtySystems.erase( p_key );
+		_impl->systems.erase( it );
 	}
 
-	void Renderer::patchSystem( const Desc::Handle p_handle, const Cache::System::Data & p_system )
+	void Renderer::addMesh( const Source::Key p_key, const Mat4f & p_transform )
 	{
-		assert( _impl->systems.contains( p_handle ) );
+		assert( not _impl->models.contains( p_key ) );
 
-		_impl->systems.get( p_handle ).data = p_system;
+		const Desc::Handle model = _impl->models.emplace( p_key, Cache::Model { p_transform } );
+		_impl->meshes.emplace( p_key, Cache::Mesh { model } );
+
+		_markDirty( E_RENDERER_DIRTY::ALL );
 	}
 
-	void Renderer::removeSystem( const Desc::Handle p_handle )
+	void Renderer::removeMesh( const Source::Key p_key )
 	{
-		assert( _impl->systems.contains( p_handle ) );
+		const auto it = _impl->meshes.find( p_key );
+		if ( it == _impl->meshes.end() )
+		{
+			return;
+		}
 
-		_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
-		_impl->dirtySystems.emplace_back( p_handle, Cache::E_SYSTEM_DIRTY::DELETING );
+		_impl->models.erase( it->second.model );
+		_impl->meshes.erase( it );
+		_markDirty( E_RENDERER_DIRTY::ALL );
 	}
 
-	Desc::Handle Renderer::addMesh( const Cache::Mesh & p_mesh )
+	void Renderer::setMeshTransform( const Source::Key p_key, const Mat4f & p_transform )
 	{
-		const Desc::Handle handle = _impl->meshes.emplace( p_mesh );
-		_markDirty( Cache::E_RENDERER_DIRTY::ALL );
+		const auto it = _impl->meshes.find( p_key );
+		if ( it == _impl->meshes.end() )
+		{
+			return;
+		}
 
-		return handle;
+		_impl->models.get( it->second.model ).transform = p_transform;
+		_markDirty( E_RENDERER_DIRTY::MODELS );
 	}
 
-	void Renderer::patchMesh( const Desc::Handle p_handle, const Core::Struct::Mesh & p_mesh )
+	void Renderer::setSystemTransform( const Source::Key p_key, const Mat4f & p_transform )
 	{
-		assert( _impl->meshes.contains( p_handle ) );
+		const auto it = _impl->systems.find( p_key );
+		if ( it == _impl->systems.end() )
+		{
+			return;
+		}
 
-		_impl->meshes.get( p_handle ).data = &p_mesh;
+		_impl->models.get( it->second.model ).transform = p_transform;
+		setSystemDirty( p_key, Source::E_SYSTEM_DIRTY::TRANSFORM );
 	}
 
-	void Renderer::removeMesh( const Desc::Handle p_handle )
+	void Renderer::setSystemDirty( const Source::Key p_key, const Source::E_SYSTEM_DIRTY p_flags )
 	{
-		assert( _impl->meshes.contains( p_handle ) );
+		if ( not _impl->systems.contains( p_key ) )
+		{
+			return;
+		}
 
-		_impl->meshes.erase( p_handle );
-		_markDirty( Cache::E_RENDERER_DIRTY::ALL );
-	}
-
-	void Renderer::setMeshTransform( const Desc::Handle p_handle, const Mat4f & p_transform )
-	{
-		assert( _impl->meshes.contains( p_handle ) );
-
-		_impl->meshes.get( p_handle ).transform = p_transform;
-		_markDirty( Cache::E_RENDERER_DIRTY::MODELS );
-	}
-
-	void Renderer::setSystemTransform( const Desc::Handle p_handle, const Mat4f & p_transform )
-	{
-		assert( _impl->systems.contains( p_handle ) );
-
-		_impl->systems.get( p_handle ).transform = p_transform;
-		_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
-		_impl->dirtySystems.emplace_back( p_handle, Cache::E_SYSTEM_DIRTY::TRANSFORM );
-	}
-
-	void Renderer::setSystemPositions( const Desc::Handle p_handle, std::span<const Vec3f> p_positions )
-	{
-		assert( _impl->systems.contains( p_handle ) );
-
-		_impl->systems.get( p_handle ).data.trajectory = p_positions;
-		_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
-		_impl->dirtySystems.emplace_back( p_handle, Cache::E_SYSTEM_DIRTY::TRAJECTORY );
-	}
-
-	void Renderer::setSystemDirty( const Desc::Handle p_handle, const Cache::E_SYSTEM_DIRTY p_flags )
-	{
-		assert( _impl->systems.contains( p_handle ) );
-
-		_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
-		_impl->dirtySystems.emplace_back( p_handle, p_flags );
+		_markDirty( E_RENDERER_DIRTY::NEED_UPDATE );
+		_impl->dirtySystems[ p_key ] |= p_flags;
 	}
 
 	void Renderer::setVoxels( std::span<const Vec3f> p_mins, std::span<const Vec3f> p_maxs )
@@ -498,16 +506,16 @@ namespace VTX::Renderer
 
 		_impl->voxels.mins.assign( p_mins.begin(), p_mins.end() );
 		_impl->voxels.maxs.assign( p_maxs.begin(), p_maxs.end() );
-		_markDirty( Cache::E_RENDERER_DIRTY::VOXELS );
+		_markDirty( E_RENDERER_DIRTY::VOXELS );
 	}
 
 	bool Renderer::_isClean() const noexcept
 	{
-		return _impl->dirtyRenderer == Cache::E_RENDERER_DIRTY::NONE && _impl->dirtySystems.empty()
-			   && _impl->dirtyRepresentations.empty();
+		return _impl->dirtyRenderer == E_RENDERER_DIRTY::NONE && _impl->dirtySystems.empty()
+			   && _impl->removedSystems.empty();
 	}
 
-	void Renderer::_markDirty( const Cache::E_RENDERER_DIRTY p_flags ) noexcept
+	void Renderer::_markDirty( const E_RENDERER_DIRTY p_flags ) noexcept
 	{
 		const bool wasClean = _isClean();
 		_impl->dirtyRenderer |= p_flags;
@@ -518,14 +526,14 @@ namespace VTX::Renderer
 	}
 
 
-	void Renderer::setNeedUpdate() noexcept { _markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE ); }
+	void Renderer::setNeedUpdate() noexcept { _markDirty( E_RENDERER_DIRTY::NEED_UPDATE ); }
 
 	void Renderer::setForceUpdate( const bool p_value ) noexcept
 	{
 		_impl->forceUpdate = p_value;
 		if ( _impl->forceUpdate )
 		{
-			_markDirty( Cache::E_RENDERER_DIRTY::NEED_UPDATE );
+			_markDirty( E_RENDERER_DIRTY::NEED_UPDATE );
 		}
 	}
 

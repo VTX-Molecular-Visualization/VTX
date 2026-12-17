@@ -35,16 +35,16 @@ namespace VTX::Renderer::Builder::System
 	}
 
 	void AtomLayout::uploadSymbols(
-		Context::ContextWrapper & p_context,
-		Layouts &				  p_layouts,
-		const Desc::Handle		  p_handle,
-		std::span<const Symbol>	  p_symbols
+		Context::ContextWrapper &					p_context,
+		Layouts &									p_layouts,
+		const Desc::Handle							p_handle,
+		std::span<const Core::ChemDB::Atom::SYMBOL>	p_symbols
 	)
 	{
 		using namespace Layout;
 
 		assert( p_symbols.size() == p_layouts.atoms.size( p_handle ) );
-		p_layouts.atoms.upload<ATOM_ATTR::SYMBOL, Symbol>( p_context, p_handle, p_symbols );
+		p_layouts.atoms.upload<ATOM_ATTR::SYMBOL, Core::ChemDB::Atom::SYMBOL>( p_context, p_handle, p_symbols );
 	}
 
 	void AtomLayout::uploadIds(
@@ -61,16 +61,16 @@ namespace VTX::Renderer::Builder::System
 	}
 
 	void AtomLayout::uploadSelection(
-		Context::ContextWrapper & p_context,
-		Layouts &				  p_layouts,
-		const Desc::Handle		  p_handle,
-		std::span<const Flag>	  p_flags
+		Context::ContextWrapper &	  p_context,
+		Layouts &					  p_layouts,
+		const Desc::Handle			  p_handle,
+		std::span<const Layout::Flag> p_flags
 	)
 	{
 		using namespace Layout;
 
 		assert( p_flags.size() == p_layouts.atoms.size( p_handle ) );
-		p_layouts.atoms.upload<ATOM_ATTR::FLAG, Flag>( p_context, p_handle, p_flags );
+		p_layouts.atoms.upload<ATOM_ATTR::FLAG, Layout::Flag>( p_context, p_handle, p_flags );
 	}
 
 	void AtomLayout::uploadRepresentations(

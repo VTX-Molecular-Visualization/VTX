@@ -5,6 +5,7 @@
 #include <app/action/camera.hpp>
 #include <app/ecs.hpp>
 #include <app/helper/system.hpp>
+#include <app/preset/color_layout.hpp>
 #include <app/scene/color_layout.hpp>
 #include <app/services.hpp>
 #include <app/system/selection.hpp>
@@ -12,7 +13,6 @@
 #include <core/struct/topology.hpp>
 #include <io/metadata.hpp>
 #include <memory>
-#include <renderer/color.hpp>
 #include <ui/qt/action_registry.hpp>
 #include <ui/qt/actions.hpp>
 #include <ui/qt/events.hpp>
@@ -360,7 +360,7 @@ namespace VTX::UI::QT::Widget
 		auto & reg				  = REG();
 		auto & metadata			  = reg.get<IO::Metadata>( _system );
 		auto & colorLayoutIntance = ECS::getFirstComponent<Scene::ColorLayout>();
-		auto & colorlayout		  = reg.get<Renderer::Color::Layout>( colorLayoutIntance.preset );
+		auto & colorlayout		  = reg.get<App::Preset::ColorLayout>( colorLayoutIntance.preset );
 
 		const int xOffset = horizontalScrollBar()->value();
 

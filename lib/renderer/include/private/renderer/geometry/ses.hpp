@@ -1,7 +1,7 @@
 #pragma once
 
-#include "renderer/caches.hpp"
 #include "renderer/context/context_wrapper.hpp"
+#include "renderer/geometry/base_geometry.hpp"
 #include "renderer/descriptors.hpp"
 #include "renderer/representation.hpp"
 #include "util/math/bitset.hpp"
@@ -149,13 +149,14 @@ namespace VTX::Renderer::Geometry
 
 		struct SurfaceConstruction;
 
-		void construct( Context::ContextWrapper & p_context,
-						Desc::Handle			  p_handle,
-						const Cache::System &	  p_data,
-						uint32_t				  p_inputAtomOffset,
-						float					  p_probeRadius,
-						E_SES_COMPUTE_MODE		  p_computeMode,
-						RepresentationIndex		  p_representation );
+		void construct( Context::ContextWrapper &	   p_context,
+						Desc::Handle				   p_handle,
+						const Core::Struct::Topology & p_topology,
+						std::span<const Vec3f>		   p_positions,
+						uint32_t					   p_inputAtomOffset,
+						float						   p_probeRadius,
+						E_SES_COMPUTE_MODE			   p_computeMode,
+						RepresentationIndex			   p_representation );
 
 		void resize( Context::ContextWrapper & p_context );
 
@@ -188,14 +189,15 @@ namespace VTX::Renderer::Geometry
 
 		Surface		_createSurface( const SurfaceKey & );
 		Surface		_getOrCreateSurface( const SurfaceKey & );
-		void		_constructSurface( Context::ContextWrapper & p_context,
-									   const Cache::System &	 p_data,
-									   uint32_t					 p_inputAtomOffset,
-									   float					 p_probeRadius,
-									   E_SES_COMPUTE_MODE		 p_computeMode,
-									   RepresentationIndex		 p_representation,
-									   const Surface &			 p_surface,
-									   std::span<const Index>	 p_atomIndices );
+		void		_constructSurface( Context::ContextWrapper &	  p_context,
+									   const Core::Struct::Topology & p_topology,
+									   std::span<const Vec3f>		  p_positions,
+									   uint32_t						  p_inputAtomOffset,
+									   float						  p_probeRadius,
+									   E_SES_COMPUTE_MODE			  p_computeMode,
+									   RepresentationIndex			  p_representation,
+									   const Surface &				  p_surface,
+									   std::span<const Index>		  p_atomIndices );
 		static bool _unregisterCudaInputSourceBuffers( Context::ContextWrapper & );
 		static bool _unregisterCudaSurfaceBuffers( Context::ContextWrapper & );
 		void		_constructEmptyRanges( const Surface & );

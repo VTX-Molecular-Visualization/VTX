@@ -9,32 +9,35 @@ namespace VTX::Renderer::Builder
 	}
 
 	void MeshRegistry::registerMesh(
-		const ResourcePool<Cache::Mesh> & p_meshes,
-		Geometries &					  p_geometries,
-		Layouts &						  p_layouts,
-		const Desc::Handle				  p_handle
+		Geometries &			   p_geometries,
+		Layouts &				   p_layouts,
+		const Desc::Handle		   p_handle,
+		const Core::Struct::Mesh & p_mesh
 	)
 	{
-		const Core::Struct::Mesh & mesh = *p_meshes.get( p_handle ).data;
-		p_layouts.meshes.registerMesh( p_handle, mesh );
-		p_geometries.triangles.registerMesh( p_handle, mesh );
+		p_layouts.meshes.registerMesh( p_handle, p_mesh );
+		p_geometries.triangles.registerMesh( p_handle, p_mesh );
 	}
 
-	void MeshRegistry::upload(
-		Context::ContextWrapper &		  p_context,
-		const ResourcePool<Cache::Mesh> & p_meshes,
-		Geometries &					  p_geometries,
-		Layouts &						  p_layouts
+	void MeshRegistry::allocateInputs(
+		Context::ContextWrapper & p_context,
+		Geometries &			  p_geometries,
+		Layouts &				  p_layouts
 	)
 	{
 		p_layouts.meshes.resize( p_context );
 		p_geometries.triangles.resize( p_context );
+	}
 
-		for ( const auto entry : p_meshes.entries() )
-		{
-			const Core::Struct::Mesh & mesh = *entry.resource.data;
-			p_layouts.meshes.upload( p_context, entry.handle, mesh );
-			p_geometries.triangles.uploadIndexes( p_context, entry.handle );
-		}
+	void MeshRegistry::upload(
+		Context::ContextWrapper &  p_context,
+		Geometries &			   p_geometries,
+		Layouts &				   p_layouts,
+		const Desc::Handle		   p_handle,
+		const Core::Struct::Mesh & p_mesh
+	)
+	{
+		p_layouts.meshes.upload( p_context, p_handle, p_mesh );
+		p_geometries.triangles.uploadIndexes( p_context, p_handle );
 	}
 } // namespace VTX::Renderer::Builder

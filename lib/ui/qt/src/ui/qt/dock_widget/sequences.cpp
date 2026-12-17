@@ -2,9 +2,9 @@
 #include "app/scene/color_layout.hpp"
 #include "ui/qt/helper.hpp"
 #include <app/events.hpp>
+#include <app/preset/color_layout.hpp>
 #include <app/services.hpp>
 #include <app/system/selection.hpp>
-#include <renderer/color.hpp>
 #include <util/event_hub.hpp>
 
 namespace VTX::UI::QT::DockWidget
@@ -27,7 +27,7 @@ namespace VTX::UI::QT::DockWidget
 		_colorLayoutUpdatedConnection
 			= App::REG().on_update<App::Scene::ColorLayout>().connect<&Sequences::_onColorsChanged>( this );
 		_colorPresetUpdatedConnection
-			= App::REG().on_update<Renderer::Color::Layout>().connect<&Sequences::_onColorsPresetChanged>( this );
+			= App::REG().on_update<App::Preset::ColorLayout>().connect<&Sequences::_onColorsPresetChanged>( this );
 	}
 
 	void Sequences::_onSystemLoad( const App::Events::SystemLoad & p_e )

@@ -70,17 +70,17 @@ namespace VTX::App::Helper::System
 	/**
 	 * @brief Get the color scheme of an item (nothing if multiples).
 	 */
-	std::optional<Renderer::E_COLOR_SCHEME> getColorScheme( const SystemItemView & );
+	std::optional<App::System::E_COLOR_SCHEME> getColorScheme( const SystemItemView & );
 
 	/**
 	 * @brief Get the color of an item (nothing if multiples).
 	 */
-	std::optional<Renderer::Color::PropertyColor> getPropertyColor( const SystemItemView & );
+	std::optional<App::System::PropertyColor> getPropertyColor( const SystemItemView & );
 
 	/**
 	 * @brief Get the secondary structure color scheme of an item (nothing if multiples).
 	 */
-	std::optional<Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE> getSecondaryStructureColorScheme(
+	std::optional<App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE> getSecondaryStructureColorScheme(
 		const SystemItemView &
 	);
 
