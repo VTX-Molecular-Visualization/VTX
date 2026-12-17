@@ -58,8 +58,10 @@ class VelopackConan(ConanFile):
         raise ConanException(f"Velopack library {filename} not found in the release archive")
 
     def package(self):
-        copy(self, "Velopack.h", self.build_folder, os.path.join(self.package_folder, "include"), keep_path=False)
-        copy(self, "Velopack.hpp", self.build_folder, os.path.join(self.package_folder, "include"), keep_path=False)
+        include_folder = os.path.join(self.package_folder, "include")
+        for header in ["Velopack.h", "Velopack.hpp"]:
+            if not copy(self, f"*{header}", self.build_folder, include_folder, keep_path=False):
+                raise ConanException(f"Velopack header {header} not found in the release archive")
 
         lib_folder = os.path.join(self.package_folder, "lib")
         os.makedirs(lib_folder, exist_ok=True)
