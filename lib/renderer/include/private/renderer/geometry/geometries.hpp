@@ -52,22 +52,29 @@ namespace VTX::Renderer
 			ses.remove( p_handle );
 		}
 
-		void registerSystem( const Desc::Handle p_handle, const Cache::System & p_data )
+		void registerSystem( const Desc::Handle p_handle, const Core::Struct::Topology & p_topology )
 		{
-			spheres.registerSystem( p_handle, p_data );
-			cylinders.registerSystem( p_handle, p_data );
+			spheres.registerSystem( p_handle, p_topology );
+			cylinders.registerSystem( p_handle, p_topology );
 		}
 
-		void constructSES( Context::ContextWrapper & p_context,
-						   const Desc::Handle		 p_handle,
-						   const Cache::System &	 p_data,
-						   const uint32_t			 p_inputAtomOffset,
-						   const float				 p_probeRadius,
-						   const E_SES_COMPUTE_MODE	 p_computeMode,
-						   const RepresentationIndex p_representation )
+		void constructSES( Context::ContextWrapper &	  p_context,
+						   const Desc::Handle			  p_handle,
+						   const Core::Struct::Topology & p_topology,
+						   std::span<const Vec3f>		  p_positions,
+						   const uint32_t				  p_inputAtomOffset,
+						   const float					  p_probeRadius,
+						   const E_SES_COMPUTE_MODE		  p_computeMode,
+						   const RepresentationIndex	  p_representation )
 		{
-			ses.construct(
-				p_context, p_handle, p_data, p_inputAtomOffset, p_probeRadius, p_computeMode, p_representation );
+			ses.construct( p_context,
+						   p_handle,
+						   p_topology,
+						   p_positions,
+						   p_inputAtomOffset,
+						   p_probeRadius,
+						   p_computeMode,
+						   p_representation );
 		}
 
 		void uploadIndexes( Context::ContextWrapper & p_context, const Desc::Handle p_handle )
@@ -95,27 +102,22 @@ namespace VTX::Renderer
 			ses.resize( p_context );
 		}
 
-		template<typename Systems, typename Meshes>
-		void buildDrawRanges( Context::ContextWrapper & p_context, Systems & p_systems, Meshes & p_meshes )
+		void buildDrawRanges( Context::ContextWrapper & p_context )
 		{
-			auto sphereDraws = spheres.toIndexPullingDrawIndirectCommands();
-			_setModelIndices( sphereDraws, p_systems );
+			const auto sphereDraws = spheres.toIndexPullingDrawIndirectCommands();
 			_logDrawRanges( Desc::Key { Geometry::Sphere::INDIRECT_SPHERES }, sphereDraws );
 			p_context.setBuffer( Desc::Key { Geometry::Sphere::INDIRECT_SPHERES }, _toBuffer( sphereDraws ).bytes() );
 
-			auto cylinderDraws = cylinders.toIndexPullingDrawIndirectCommands();
-			_setModelIndices( cylinderDraws, p_systems );
+			const auto cylinderDraws = cylinders.toIndexPullingDrawIndirectCommands();
 			_logDrawRanges( Desc::Key { Geometry::Cylinder::INDIRECT_CYLINDERS }, cylinderDraws );
 			p_context.setBuffer( Desc::Key { Geometry::Cylinder::INDIRECT_CYLINDERS },
 								 _toBuffer( cylinderDraws ).bytes() );
 
-			auto ribbonDraws = ribbons.toIndexPullingDrawIndirectCommands();
-			_setModelIndices( ribbonDraws, p_systems );
+			const auto ribbonDraws = ribbons.toIndexPullingDrawIndirectCommands();
 			_logDrawRanges( Desc::Key { Geometry::Ribbon::INDIRECT_RIBBONS }, ribbonDraws );
 			p_context.setBuffer( Desc::Key { Geometry::Ribbon::INDIRECT_RIBBONS }, _toBuffer( ribbonDraws ).bytes() );
 
-			auto triangleDraws = triangles.toDrawIndexedIndirectCommands();
-			_setModelIndices( triangleDraws, p_meshes );
+			const auto triangleDraws = triangles.toDrawIndexedIndirectCommands();
 			_logDrawRanges( Desc::Key { Geometry::Triangle::INDIRECT_TRIANGLES }, triangleDraws );
 			p_context.setBuffer( Desc::Key { Geometry::Triangle::INDIRECT_TRIANGLES },
 								 _toBuffer( triangleDraws ).bytes() );
@@ -124,35 +126,21 @@ namespace VTX::Renderer
 			_logDrawRanges( Desc::Key { Geometry::Grid::INDIRECT_GRID }, gridDraws );
 			p_context.setBuffer( Desc::Key { Geometry::Grid::INDIRECT_GRID }, _toBuffer( gridDraws ).bytes() );
 			_uploadPatchDrawCommands(
-				p_context, p_systems, Desc::Key { Geometry::SES::INDIRECT_CONVEX_PATCHES }, ses.convexPatches );
+				p_context, Desc::Key { Geometry::SES::INDIRECT_CONVEX_PATCHES }, ses.convexPatches );
 			_uploadPatchDrawCommands(
-				p_context, p_systems, Desc::Key { Geometry::SES::INDIRECT_CIRCLE_PATCHES }, ses.circlePatches );
+				p_context, Desc::Key { Geometry::SES::INDIRECT_CIRCLE_PATCHES }, ses.circlePatches );
 			_uploadPatchDrawCommands(
-				p_context, p_systems, Desc::Key { Geometry::SES::INDIRECT_SEGMENT_PATCHES }, ses.segmentPatches );
+				p_context, Desc::Key { Geometry::SES::INDIRECT_SEGMENT_PATCHES }, ses.segmentPatches );
 			_uploadPatchDrawCommands(
-				p_context, p_systems, Desc::Key { Geometry::SES::INDIRECT_CONCAVE_PATCHES }, ses.concavePatches );
+				p_context, Desc::Key { Geometry::SES::INDIRECT_CONCAVE_PATCHES }, ses.concavePatches );
 		}
 
 	  private:
-		template<typename Records, typename Systems>
-		void _setModelIndices( Records & p_records, Systems & p_systems )
-		{
-			for ( auto & record : p_records )
-			{
-				const Desc::Handle system = record.idModel;
-				assert( p_systems.contains( system ) );
-				record.idModel = p_systems.get( system ).modelIndex;
-			}
-		}
-
-		template<typename Systems>
 		void _uploadPatchDrawCommands( Context::ContextWrapper &			p_context,
-									   Systems &							p_systems,
 									   const Desc::Key &					p_indirectBuffer,
 									   const Geometry::SES::PatchGeometry & p_geometry )
 		{
-			auto records = p_geometry.toIndexPullingDrawIndirectCommands();
-			_setModelIndices( records, p_systems );
+			const auto records = p_geometry.toIndexPullingDrawIndirectCommands();
 			_logDrawRanges( p_indirectBuffer, records );
 			p_context.setBuffer( p_indirectBuffer, _toBuffer( records ).bytes() );
 		}

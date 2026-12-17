@@ -1,9 +1,9 @@
 #pragma once
 
-#include "renderer/caches.hpp"
 #include "renderer/context/context_wrapper.hpp"
 #include "renderer/layout/attribute.hpp"
 #include <cassert>
+#include <core/struct/topology.hpp>
 #include <initializer_list>
 #include <span>
 #include <type_traits>
@@ -37,7 +37,7 @@ namespace VTX::Renderer::Layout
 				return;
 			}
 
-			_ranges[ p_handle ] = IndexRange::fromFirstCount( _count, p_count );
+			_ranges[ p_handle ] = Core::Struct::IndexRange::fromFirstCount( _count, p_count );
 			_count += p_count;
 		}
 
@@ -113,7 +113,7 @@ namespace VTX::Renderer::Layout
 		/**
 		 * @brief Range to draw per system (global indexes).
 		 */
-		std::unordered_map<Desc::Handle, IndexRange> _ranges;
-		Index										 _count = 0;
+		std::unordered_map<Desc::Handle, Core::Struct::IndexRange> _ranges;
+		Index													   _count = 0;
 	};
 } // namespace VTX::Renderer::Layout

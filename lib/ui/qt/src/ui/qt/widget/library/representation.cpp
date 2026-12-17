@@ -213,7 +213,7 @@ namespace VTX::UI::QT::Widget::Library
 
 	void Representation::_update( Entity p_e )
 	{
-		auto & preset = App::REG().get<Renderer::Representation>( p_e );
+		auto & preset = App::REG().get<App::Preset::Representation>( p_e );
 
 		const QSignalBlocker blocker0( _groupboxSphere );
 		const QSignalBlocker blocker1( _comboBoxSphereRadiusType );
@@ -262,7 +262,7 @@ namespace VTX::UI::QT::Widget::Library
 		_applyLogic( preset );
 	}
 
-	void Representation::_applyLogic( const Renderer::Representation & p_preset )
+	void Representation::_applyLogic( const App::Preset::Representation & p_preset )
 	{
 		// Sphere.
 		const bool isFixed = p_preset.isRadiusSphereFixed;
@@ -274,7 +274,8 @@ namespace VTX::UI::QT::Widget::Library
 
 	void Representation::_setSesCategoryEnabled( const Renderer::E_SES_COMPUTE_MODE p_category, const bool p_enabled )
 	{
-		Renderer::E_SES_COMPUTE_MODE mode = App::REG().get<Renderer::Representation>( currentPreset() ).sesComputeMode;
+		Renderer::E_SES_COMPUTE_MODE mode
+			= App::REG().get<App::Preset::Representation>( currentPreset() ).sesComputeMode;
 
 		if ( p_enabled )
 		{
@@ -290,7 +291,8 @@ namespace VTX::UI::QT::Widget::Library
 
 	void Representation::_setSesMixedMode( const bool p_enabled )
 	{
-		Renderer::E_SES_COMPUTE_MODE mode = App::REG().get<Renderer::Representation>( currentPreset() ).sesComputeMode;
+		Renderer::E_SES_COMPUTE_MODE mode
+			= App::REG().get<App::Preset::Representation>( currentPreset() ).sesComputeMode;
 
 		if ( p_enabled )
 		{

@@ -11,10 +11,11 @@
 #include "graphics_config/pixelize_section.hpp"
 #include "graphics_config/selection_section.hpp"
 #include "graphics_config/ssao_section.hpp"
+#include <app/preset/graphics_config.hpp>
 
 namespace VTX::UI::QT::Widget::Library
 {
-	class GraphicsConfigWidget final : public BasePresetWidget<VTX::Renderer::GraphicsConfig>
+	class GraphicsConfigWidget final : public BasePresetWidget<App::Preset::GraphicsConfig>
 	{
 	  public:
 		explicit GraphicsConfigWidget( QWidget * );

@@ -7,13 +7,14 @@
 #include <QLabel>
 #include <app/action/representation.hpp>
 #include <app/events.hpp>
+#include <app/preset/representation.hpp>
 #include <util/action_manager.hpp>
 #include <util/event_hub.hpp>
 
 namespace VTX::UI::QT::Widget::Library
 {
 
-	class Representation final : public BasePresetWidget<VTX::Renderer::Representation>
+	class Representation final : public BasePresetWidget<App::Preset::Representation>
 	{
 	  public:
 		Representation( QWidget * p_parent );
@@ -57,7 +58,7 @@ namespace VTX::UI::QT::Widget::Library
 		void _changeValue( const T p_value )
 		{ App::ACTION().execute<App::Action::Representation::Change<S, T>>( currentPreset(), p_value ); }
 
-		void _applyLogic( const VTX::Renderer::Representation & );
+		void _applyLogic( const App::Preset::Representation & );
 		void _refreshCUDAState();
 		void _onRendererReady( const App::Events::RendererReady & );
 		void _setSesCategoryEnabled( VTX::Renderer::E_SES_COMPUTE_MODE, bool );

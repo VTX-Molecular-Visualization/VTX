@@ -1,7 +1,6 @@
 #pragma once
 
 #include <io/json.hpp>
-#include <renderer/color.hpp>
 #include <renderer/graphics_config.hpp>
 #include <renderer/material.hpp>
 #include <renderer/representation.hpp>
@@ -109,12 +108,3 @@ namespace VTX::Renderer
 		toneMapping
 	)
 } // namespace VTX::Renderer
-
-namespace VTX::Renderer::Color
-{
-	/**
-	 * @brief Serialize to_json and from_json functions for color layout.
-	 */
-	void to_json( IO::Json::Document & p_json, const Layout & p_layout );
-	void from_json( const IO::Json::Document & p_json, Layout & p_layout );
-} // namespace VTX::Renderer::Color

@@ -4,11 +4,11 @@
 #include "ui/qt/services.hpp"
 #include "ui/qt/settings.hpp"
 #include <app/action/color_layout.hpp>
+#include <app/preset/color_layout.hpp>
 #include <core/chemdb/atom.hpp>
 #include <core/chemdb/chain.hpp>
 #include <core/chemdb/residue.hpp>
 #include <memory>
-#include <renderer/color.hpp>
 #include <util/action_manager.hpp>
 
 namespace VTX::UI::QT::Widget::Library
@@ -16,9 +16,8 @@ namespace VTX::UI::QT::Widget::Library
 
 	ColorLayout::ColorLayout( QWidget * const p_parent ) : BasePresetWidget( p_parent )
 	{
-		using namespace Renderer;
 		using namespace Core::ChemDB;
-		using namespace Color;
+		using namespace App::Preset;
 
 		setTitle( "Edit color layout" );
 
@@ -73,9 +72,9 @@ namespace VTX::UI::QT::Widget::Library
 
 	void ColorLayout::_update( Entity p_e )
 	{
-		auto & preset = App::REG().get<Renderer::Color::Layout>( p_e );
+		auto & preset = App::REG().get<App::Preset::ColorLayout>( p_e );
 
-		for ( size_t i = 0; i < Renderer::Color::COLOR_LAYOUT_SIZE; ++i )
+		for ( size_t i = 0; i < App::Preset::COLOR_LAYOUT_SIZE; ++i )
 		{
 			_updateColor( i, preset.colors[ i ] );
 		}
@@ -84,7 +83,7 @@ namespace VTX::UI::QT::Widget::Library
 	void ColorLayout::refreshVisibility( const bool p_hide )
 	{
 		using namespace Core::ChemDB;
-		using namespace Renderer::Color;
+		using namespace App::Preset;
 
 		_refreshButtonVisibility( p_hide, LAYOUT_OFFSET_ATOMS, LAYOUT_COUNT_ATOMS, Atom::SYMBOL_IS_COMMON );
 		_refreshButtonVisibility( p_hide, LAYOUT_OFFSET_RESIDUES, LAYOUT_COUNT_RESIDUES, Residue::SYMBOL_IS_COMMON );

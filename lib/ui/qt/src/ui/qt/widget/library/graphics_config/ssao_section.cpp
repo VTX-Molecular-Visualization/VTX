@@ -75,7 +75,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 				 { _changeValue<E_GRAPHICS_CONFIG_VALUES::BLUR_SIZE, float>( p_value ); } );
 	}
 
-	void SSAOSection::setConfig( const Entity p_preset, const VTX::Renderer::GraphicsConfig & p_config )
+	void SSAOSection::setConfig( const Entity p_preset, const App::Preset::GraphicsConfig & p_config )
 	{
 		_setCurrentPreset( p_preset );
 		const QSignalBlocker blockerGroup( this );

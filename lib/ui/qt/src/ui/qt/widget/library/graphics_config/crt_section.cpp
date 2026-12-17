@@ -53,7 +53,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		connectSlider.operator()<E_GRAPHICS_CONFIG_VALUES::CRT_BRIGHTNESS>( _sliderBrightness );
 	}
 
-	void CRTSection::setConfig( const Entity p_preset, const VTX::Renderer::GraphicsConfig & p_config )
+	void CRTSection::setConfig( const Entity p_preset, const App::Preset::GraphicsConfig & p_config )
 	{
 		_setCurrentPreset( p_preset );
 		const QSignalBlocker blockerGroup( this );

@@ -1,4 +1,4 @@
-#include "app/serialization/renderer.hpp"
+#include "app/serialization/preset.hpp"
 #include <algorithm>
 #include <array>
 #include <core/chemdb/atom.hpp>
@@ -13,10 +13,11 @@
 #include <util/string.hpp>
 #include <vector>
 
-namespace VTX::Renderer::Color
+namespace VTX::App::Preset
 {
 	namespace
 	{
+		using Renderer::ColorIndex;
 		using Entries = std::vector<std::pair<std::string, ColorIndex>>;
 
 		constexpr std::string_view KEY_UNKNOWN		 = "UNKNOWN";
@@ -102,7 +103,12 @@ namespace VTX::Renderer::Color
 			return entries;
 		}
 
-		void _write( IO::Json::Document & p_json, const std::string_view p_category, const Entries & p_entries, const Layout & p_layout )
+		void _write(
+			IO::Json::Document &   p_json,
+			const std::string_view p_category,
+			const Entries &		   p_entries,
+			const ColorLayout &	   p_layout
+		)
 		{
 			IO::Json::Document & category = p_json[ std::string( p_category ) ];
 			category					  = IO::Json::Document::object();
@@ -116,7 +122,7 @@ namespace VTX::Renderer::Color
 			const IO::Json::Document & p_json,
 			const std::string_view	   p_category,
 			const Entries &			   p_entries,
-			Layout &				   p_layout
+			ColorLayout &			   p_layout
 		)
 		{
 			const IO::Json::Document::const_iterator category = p_json.find( std::string( p_category ) );
@@ -139,7 +145,7 @@ namespace VTX::Renderer::Color
 		}
 	} // namespace
 
-	void to_json( IO::Json::Document & p_json, const Layout & p_layout )
+	void to_json( IO::Json::Document & p_json, const ColorLayout & p_layout )
 	{
 		p_json = IO::Json::Document::object();
 		_write( p_json, CATEGORY_ATOMS, _atomEntries(), p_layout );
@@ -155,7 +161,7 @@ namespace VTX::Renderer::Color
 		}
 	}
 
-	void from_json( const IO::Json::Document & p_json, Layout & p_layout )
+	void from_json( const IO::Json::Document & p_json, ColorLayout & p_layout )
 	{
 		p_layout.colors.fill( COLOR_WHITE );
 		_read( p_json, CATEGORY_ATOMS, _atomEntries(), p_layout );
@@ -179,4 +185,4 @@ namespace VTX::Renderer::Color
 			p_layout.colors[ LAYOUT_OFFSET_CUSTOM + i ] = custom->at( i ).get<Util::Color::Rgba>();
 		}
 	}
-} // namespace VTX::Renderer::Color
+} // namespace VTX::App::Preset

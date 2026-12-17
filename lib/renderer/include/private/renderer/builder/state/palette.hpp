@@ -6,8 +6,8 @@
 
 namespace VTX::Renderer::Builder::State
 {
-	struct ColorLayout
+	struct Palette
 	{
-		static void upload( Context::ContextWrapper & p_context, std::span<const Color::LayoutArray> p_pages );
+		static void upload( Context::ContextWrapper & p_context, std::span<const Color::Page> p_pages );
 	};
 } // namespace VTX::Renderer::Builder::State

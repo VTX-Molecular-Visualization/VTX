@@ -18,16 +18,15 @@
 // CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 // DEALINGS IN THE SOFTWARE.
 
-#include "renderer/color.hpp"
+#include "util/color/gradient.hpp"
 #include <array>
 #include <cassert>
 
-namespace VTX::Renderer::Color
+namespace VTX::Util::Color
 {
 	namespace
 	{
-		using Util::Color::Rgba;
-		using GradientArray = std::array<Rgba, COLOR_LAYOUT_SIZE>;
+		using GradientArray = std::array<Rgba, GRADIENT_SIZE>;
 
 		constexpr GradientArray BATLOW { {
 			Rgba( 0.005193f, 0.098238f, 0.349842f ),
@@ -8577,7 +8576,7 @@ namespace VTX::Renderer::Color
 		} };
 	} // namespace
 
-	std::span<const Util::Color::Rgba> getGradientColors( const E_GRADIENT p_gradient )
+	std::span<const Rgba> getGradientColors( const E_GRADIENT p_gradient )
 	{
 		switch ( p_gradient )
 		{
@@ -8658,4 +8657,4 @@ namespace VTX::Renderer::Color
 		default: assert( false && "Unhandled gradient." ); return "";
 		}
 	}
-} // namespace VTX::Renderer::Color
+} // namespace VTX::Util::Color

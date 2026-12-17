@@ -2,6 +2,7 @@
 
 #include "ui/qt/widget/editable_slider.hpp"
 #include "ui/qt/widget/library/graphics_config/section.hpp"
+#include <app/preset/graphics_config.hpp>
 
 namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 {
@@ -10,7 +11,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 	  public:
 		explicit ChromaticAberrationSection( QWidget * );
 
-		void setConfig( Entity, const VTX::Renderer::GraphicsConfig & );
+		void setConfig( Entity, const App::Preset::GraphicsConfig & );
 
 	  private:
 		QPointer<EditableSlider> _sliderRed;

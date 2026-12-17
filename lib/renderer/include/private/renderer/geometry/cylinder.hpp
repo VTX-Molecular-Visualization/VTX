@@ -1,8 +1,10 @@
 #pragma once
 
 #include "base_geometry.hpp"
-#include "renderer/caches.hpp"
+#include <core/struct/topology.hpp>
 #include <string_view>
+#include <unordered_map>
+#include <vector>
 
 namespace VTX::Renderer::Geometry
 {
@@ -30,14 +32,14 @@ namespace VTX::Renderer::Geometry
 
 		void removeConstruction( const Desc::Handle p_handle ) { _construction.erase( p_handle ); }
 
-		void registerSystem( const Desc::Handle p_handle, const Cache::System & p_data )
+		void registerSystem( const Desc::Handle p_handle, const Core::Struct::Topology & p_topology )
 		{
-			_construction[ p_handle ] = Construction { &p_data.data.topology->bondPairAtomIndexes };
+			_construction[ p_handle ] = Construction { p_topology.bondPairAtomIndexes };
 
-			const std::vector<Index> & bonds = *_construction[ p_handle ].bonds;
+			const std::vector<Index> & bonds = _construction[ p_handle ].bonds;
 			const Index				   count = static_cast<Index>( bonds.size() );
 
-			_addRange( p_handle, count, p_data.data.topology->getAtomCount() );
+			_addRange( p_handle, count, p_topology.getAtomCount() );
 
 			auto & indiceBuffer = _indices( p_handle );
 			indiceBuffer		= bonds;
@@ -57,7 +59,7 @@ namespace VTX::Renderer::Geometry
 			}
 
 			auto &					   indiceBuffer = _indices( p_handle );
-			const std::vector<Index> & bonds		= *constructionIt->second.bonds;
+			const std::vector<Index> & bonds		= constructionIt->second.bonds;
 
 			indiceBuffer.clear();
 			for ( Index i = 0; i < bonds.size(); i += 2 )
@@ -73,7 +75,7 @@ namespace VTX::Renderer::Geometry
 	  private:
 		struct Construction
 		{
-			const std::vector<Index> * bonds;
+			std::vector<Index> bonds;
 		};
 
 		std::unordered_map<Desc::Handle, Construction> _construction;

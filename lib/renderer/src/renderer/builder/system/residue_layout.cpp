@@ -74,16 +74,16 @@ namespace VTX::Renderer::Builder::System
 	}
 
 	void ResidueLayout::uploadSelection(
-		Context::ContextWrapper & p_context,
-		Layouts &				  p_layouts,
-		const Desc::Handle		  p_handle,
-		std::span<const Flag>	  p_flags
+		Context::ContextWrapper &	  p_context,
+		Layouts &					  p_layouts,
+		const Desc::Handle			  p_handle,
+		std::span<const Layout::Flag> p_flags
 	)
 	{
 		using namespace Layout;
 
 		assert( p_flags.size() == p_layouts.residues.size( p_handle ) );
-		p_layouts.residues.upload<RESIDUE_ATTR::FLAG, Flag>( p_context, p_handle, p_flags );
+		p_layouts.residues.upload<RESIDUE_ATTR::FLAG, Layout::Flag>( p_context, p_handle, p_flags );
 	}
 
 	void ResidueLayout::uploadRepresentations(

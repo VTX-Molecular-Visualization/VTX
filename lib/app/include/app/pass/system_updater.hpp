@@ -3,25 +3,15 @@
 #include "app/ecs.hpp"
 #include "app/events.hpp"
 #include "app/pass/pass_manager.hpp"
-#include <core/struct/trajectory.hpp>
-#include <renderer/caches.hpp>
-#include <renderer/descriptors.hpp>
+#include <renderer/source/system.hpp>
 #include <util/event_hub.hpp>
-#include <vector>
-
-namespace VTX::App::System
-{
-	struct Color;
-	struct Representation;
-	struct Selection;
-} // namespace VTX::App::System
 
 namespace VTX::App::Pass
 {
 	/**
 	 * @brief System that update system and push to renderer.
 	 */
-	class SystemUpdater : public IPass
+	class SystemUpdater : public IPass, public Renderer::Source::System
 	{
 	  public:
 		/**
@@ -33,33 +23,28 @@ namespace VTX::App::Pass
 		 * @brief Constructor.
 		 */
 		SystemUpdater();
+		~SystemUpdater() override;
 
 		/**
 		 * @brief Update the renderer with pending changes.
 		 */
-		void update( float, float );
+		void update( const float, const float ) noexcept {}
+
+		/**
+		 * @brief  Implementation of the system source interface.
+		 */
+		const Core::Struct::Topology & topology( Renderer::Source::Key ) const override;
+		Util::Math::Range<UID32>	   atomUids( Renderer::Source::Key ) const override;
+		Util::Math::Range<UID32>	   residueUids( Renderer::Source::Key ) const override;
+		const Util::Math::BitSet &	   visibility( Renderer::Source::Key ) const override;
+		const Util::Math::BitSet &	   selection( Renderer::Source::Key ) const override;
+
+		void visitPositions( Renderer::Source::Key, const PositionVisitor & ) const override;
+		void forEachRepresentationRange( Renderer::Source::Key, const RepresentationVisitor & ) const override;
+		void fillAtomColors( Renderer::Source::Key, std::span<Renderer::PaletteIndex> ) const override;
+		void fillResidueColors( Renderer::Source::Key, std::span<Renderer::PaletteIndex> ) const override;
 
 	  private:
-		/**
-		 * @brief Active entities mapped to renderer indexes.
-		 */
-		std::unordered_map<Entity, Renderer::Desc::Handle> _systems;
-		std::unordered_map<Entity, Renderer::Desc::Handle> _representations;
-
-		/**
-		 * @brief Entities pending to be added/removed.
-		 */
-		std::vector<Entity>					_systemAdded;
-		std::vector<Renderer::Desc::Handle> _systemRemoved;
-		std::vector<Entity>					_representationAdded;
-		std::vector<Renderer::Desc::Handle> _representationRemoved;
-		std::vector<Entity>					_propertyAdded;
-
-		/**
-		 * @brief Compute renderer-ready data.
-		 */
-		Renderer::Cache::System::Data _getSystemData( Entity, Core::Struct::FrameView ) const;
-
 		/**
 		 * @brief Push system data to renderer.
 		 */
@@ -75,7 +60,6 @@ namespace VTX::App::Pass
 		void _onUpdateSelection( Registry &, Entity );
 		void _onUpdateRepresentation( Registry &, Entity );
 		void _onUpdateColor( Registry &, Entity );
-		void _onConstructProperty( Registry &, Entity );
 		void _onUpdateProperty( Registry &, Entity );
 
 		/**
@@ -86,10 +70,8 @@ namespace VTX::App::Pass
 		/**
 		 * @brief Push representation preset data to renderer.
 		 */
-		void _onConstructRepresentationPreset( Registry &, Entity );
 		void _onUpdateRepresentationPreset( Registry &, Entity );
 		void _onDestroyRepresentationPreset( Registry &, Entity );
-		void _setRepresentations();
 
 		/**
 		 * @brief Connections.
