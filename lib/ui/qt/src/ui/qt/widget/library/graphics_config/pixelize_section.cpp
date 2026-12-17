@@ -32,7 +32,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 				 { _changeValue<E_GRAPHICS_CONFIG_VALUES::PIXELIZE_BACKGROUND, bool>( p_state ); } );
 	}
 
-	void PixelizeSection::setConfig( const Entity p_preset, const VTX::Renderer::GraphicsConfig & p_config )
+	void PixelizeSection::setConfig( const Entity p_preset, const App::Preset::GraphicsConfig & p_config )
 	{
 		_setCurrentPreset( p_preset );
 		const QSignalBlocker blockerGroup( this );

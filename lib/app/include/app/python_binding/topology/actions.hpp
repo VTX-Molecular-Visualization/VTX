@@ -7,16 +7,18 @@
 #include "app/action/visibility.hpp"
 #include "app/helper/preset.hpp"
 #include "app/helper/property.hpp"
+#include "app/preset/color_layout.hpp"
+#include "app/preset/representation.hpp"
 #include "app/python_binding/module.hpp"
 #include "app/python_binding/preset/helpers.hpp"
 #include "app/python_binding/preset/types.hpp"
 #include "app/python_binding/topology/helpers.hpp"
 #include "app/python_binding/topology/types.hpp"
+#include "app/system/color.hpp"
 #include <optional>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <renderer/color.hpp>
-#include <renderer/representation.hpp>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -75,8 +77,8 @@ namespace VTX::App::PythonBinding::Topology
 			throw pybind11::value_error( "A color index is required only for custom color schemes." );
 		}
 		if ( p_colorIndex
-			 && ( *p_colorIndex < Renderer::Color::LAYOUT_OFFSET_CUSTOM
-				  || *p_colorIndex >= Renderer::Color::LAYOUT_OFFSET_CUSTOM + Renderer::Color::LAYOUT_COUNT_CUSTOM ) )
+			 && ( *p_colorIndex < App::Preset::LAYOUT_OFFSET_CUSTOM
+				  || *p_colorIndex >= App::Preset::LAYOUT_OFFSET_CUSTOM + App::Preset::LAYOUT_COUNT_CUSTOM ) )
 		{
 			throw pybind11::value_error( "Invalid custom color index." );
 		}
@@ -86,16 +88,16 @@ namespace VTX::App::PythonBinding::Topology
 	 * @brief Verify existence.
 	 */
 	inline void validateColorScheme(
-		const Renderer::E_COLOR_SCHEME	p_scheme,
+		const App::System::E_COLOR_SCHEME	p_scheme,
 		const std::optional<ColorIndex> p_colorIndex
 	)
 	{
-		if ( p_scheme == Renderer::E_COLOR_SCHEME::PROPERTY )
+		if ( p_scheme == App::System::E_COLOR_SCHEME::PROPERTY )
 		{
 			throw pybind11::value_error( "Use setPropertyColorScheme for the property color scheme." );
 		}
 		validateColorIndex(
-			p_scheme == Renderer::E_COLOR_SCHEME::CUSTOM || p_scheme == Renderer::E_COLOR_SCHEME::CARBON_CUSTOM,
+			p_scheme == App::System::E_COLOR_SCHEME::CUSTOM || p_scheme == App::System::E_COLOR_SCHEME::CARBON_CUSTOM,
 			p_colorIndex
 		);
 	}
@@ -105,7 +107,7 @@ namespace VTX::App::PythonBinding::Topology
 	 */
 	inline void setColorScheme(
 		const Target &					p_target,
-		const Renderer::E_COLOR_SCHEME	p_scheme,
+		const App::System::E_COLOR_SCHEME	p_scheme,
 		const std::optional<ColorIndex> p_colorIndex
 	)
 	{
@@ -132,9 +134,9 @@ namespace VTX::App::PythonBinding::Topology
 	inline void setPropertyColorScheme(
 		const Target &			   p_target,
 		const std::string &		   p_property,
-		const Renderer::E_GRADIENT		 p_gradient,
+		const App::System::E_GRADIENT		 p_gradient,
 		const SystemItem				 p_scope,
-		const Renderer::E_GRADIENT_SCALE p_scale
+		const App::System::E_GRADIENT_SCALE p_scale
 	)
 	{
 		validatePropertyScope( p_scope );
@@ -151,7 +153,7 @@ namespace VTX::App::PythonBinding::Topology
 				}
 
 				executeSystemAction<App::Action::Color::Add>(
-					entity, item, Renderer::Color::PropertyColor { p_property, p_scope, p_gradient, p_scale }, ranges
+					entity, item, App::System::PropertyColor { p_property, p_scope, p_gradient, p_scale }, ranges
 				);
 			}
 		);
@@ -162,12 +164,12 @@ namespace VTX::App::PythonBinding::Topology
 	 */
 	inline void setSecondaryStructureColorScheme(
 		const Target &									   p_target,
-		const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
+		const App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
 		const std::optional<ColorIndex>					   p_colorIndex
 	)
 	{
 		const auto & [ entity, item, ranges ] = p_target;
-		validateColorIndex( p_scheme == Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE::CUSTOM, p_colorIndex );
+		validateColorIndex( p_scheme == App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE::CUSTOM, p_colorIndex );
 		if ( p_colorIndex )
 		{
 			executeSystemAction<App::Action::Color::AddSecondaryStructure>(
@@ -187,7 +189,7 @@ namespace VTX::App::PythonBinding::Topology
 	{
 		const std::optional<Entity> preset
 			= synchronizeCopy( [ &p_name ]()
-							   { return Helper::Preset::getByName<Renderer::Representation>( p_name ); } );
+							   { return Helper::Preset::getByName<App::Preset::Representation>( p_name ); } );
 		if ( not preset )
 		{
 			throw pybind11::value_error( "Representation preset not found: " + p_name );
@@ -311,7 +313,7 @@ namespace VTX::App::PythonBinding::Topology
 				"setColorScheme",
 				[ p_getTarget ](
 					const T &						p_object,
-					const Renderer::E_COLOR_SCHEME	p_scheme,
+					const App::System::E_COLOR_SCHEME	p_scheme,
 					const std::optional<ColorIndex> p_colorIndex
 				) { setColorScheme( p_getTarget( p_object ), p_scheme, p_colorIndex ); },
 				"Set the color scheme. A color index is required for custom schemes.",
@@ -323,22 +325,22 @@ namespace VTX::App::PythonBinding::Topology
 				[ p_getTarget ](
 					const T &						 p_object,
 					const std::string &				 p_property,
-					const Renderer::E_GRADIENT		 p_gradient,
+					const App::System::E_GRADIENT		 p_gradient,
 					const SystemItem				 p_scope,
-					const Renderer::E_GRADIENT_SCALE p_scale
+					const App::System::E_GRADIENT_SCALE p_scale
 				) { setPropertyColorScheme( p_getTarget( p_object ), p_property, p_gradient, p_scope, p_scale ); },
 				"Color by a numeric property with a gradient. With a logarithmic scale, non-positive values are "
 				"treated as missing.",
 				py::arg( "property" ),
 				py::arg( "gradient" ),
 				py::arg( "scope" ) = SystemItem::ATOM,
-				py::arg( "scale" ) = Renderer::E_GRADIENT_SCALE::LINEAR
+				py::arg( "scale" ) = App::System::E_GRADIENT_SCALE::LINEAR
 			)
 			.def(
 				"setSecondaryStructureColorScheme",
 				[ p_getTarget ](
 					const T &										   p_object,
-					const Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
+					const App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
 					const std::optional<ColorIndex>					   p_colorIndex
 				) { setSecondaryStructureColorScheme( p_getTarget( p_object ), p_scheme, p_colorIndex ); },
 				"Set the secondary structure color scheme. A color index is required for the custom scheme.",

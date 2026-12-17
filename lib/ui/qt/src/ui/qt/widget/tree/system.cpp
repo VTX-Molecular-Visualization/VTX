@@ -15,6 +15,7 @@
 #include <app/helper/property.hpp>
 #include <app/helper/system.hpp>
 #include <app/services.hpp>
+#include <app/system/color.hpp>
 #include <optional>
 #include <util/action_manager.hpp>
 
@@ -119,7 +120,7 @@ namespace VTX::UI::QT::Widget::Tree
 				Model::SystemModel::unpack( p_index.internalId(), item, index );
 
 				// Get current scheme.
-				const std::optional<Renderer::E_COLOR_SCHEME> scheme
+				const std::optional<App::System::E_COLOR_SCHEME> scheme
 					= App::Helper::System::getColorScheme( { _system, item, index } );
 				const auto secondaryStructureScheme
 					= App::Helper::System::getSecondaryStructureColorScheme( { _system, item, index } );

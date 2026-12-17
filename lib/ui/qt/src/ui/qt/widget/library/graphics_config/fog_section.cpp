@@ -54,7 +54,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		);
 	}
 
-	void FogSection::setConfig( const Entity p_preset, const VTX::Renderer::GraphicsConfig & p_config )
+	void FogSection::setConfig( const Entity p_preset, const App::Preset::GraphicsConfig & p_config )
 	{
 		_setCurrentPreset( p_preset );
 		const QSignalBlocker blockerGroup( this );

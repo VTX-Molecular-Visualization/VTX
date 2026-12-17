@@ -7,6 +7,7 @@
 #include "app/python_binding/preset/types.hpp"
 #include "app/python_binding/topology/actions.hpp"
 #include "app/python_binding/topology/types.hpp"
+#include "app/system/color.hpp"
 #include "app/system/selection.hpp"
 #include <cmath>
 #include <core/struct/topology.hpp>
@@ -40,14 +41,14 @@ namespace VTX::App::PythonBinding
 			void						  setRepresentation( const std::string & p_name ) const;
 			void						  setRepresentation( const Preset::RepresentationHandle & p_preset ) const;
 			void						  setColorScheme(
-				Renderer::E_COLOR_SCHEME			p_scheme,
+				App::System::E_COLOR_SCHEME			p_scheme,
 				std::optional<Renderer::ColorIndex> p_colorIndex
 			) const;
 			void setPropertyColorScheme(
 				const std::string &		   p_property,
-				Renderer::E_GRADIENT	   p_gradient,
+				App::System::E_GRADIENT	   p_gradient,
 				SystemItem				   p_scope,
-				Renderer::E_GRADIENT_SCALE p_scale
+				App::System::E_GRADIENT_SCALE p_scale
 			) const;
 		};
 
@@ -173,7 +174,7 @@ namespace VTX::App::PythonBinding
 		{ Preset::executePresetAction<App::Action::Representation::AddSelected>( p_preset ); }
 
 		void SelectionView::setColorScheme(
-			const Renderer::E_COLOR_SCHEME			  p_scheme,
+			const App::System::E_COLOR_SCHEME			  p_scheme,
 			const std::optional<Renderer::ColorIndex> p_colorIndex
 		) const
 		{
@@ -190,14 +191,14 @@ namespace VTX::App::PythonBinding
 
 		void SelectionView::setPropertyColorScheme(
 			const std::string &		   p_property,
-			const Renderer::E_GRADIENT		 p_gradient,
+			const App::System::E_GRADIENT		 p_gradient,
 			const SystemItem				 p_scope,
-			const Renderer::E_GRADIENT_SCALE p_scale
+			const App::System::E_GRADIENT_SCALE p_scale
 		) const
 		{
 			Topology::validatePropertyScope( p_scope );
 			executeAction<App::Action::Color::AddSelected>(
-				Renderer::Color::PropertyColor { p_property, p_scope, p_gradient, p_scale }
+				App::System::PropertyColor { p_property, p_scope, p_gradient, p_scale }
 			);
 		}
 	} // namespace
@@ -294,7 +295,7 @@ namespace VTX::App::PythonBinding
 				pybind11::arg( "property" ),
 				pybind11::arg( "gradient" ),
 				pybind11::arg( "scope" ) = SystemItem::ATOM,
-				pybind11::arg( "scale" ) = Renderer::E_GRADIENT_SCALE::LINEAR
+				pybind11::arg( "scale" ) = App::System::E_GRADIENT_SCALE::LINEAR
 			);
 		module.attr( "selection" ) = SelectionView {};
 

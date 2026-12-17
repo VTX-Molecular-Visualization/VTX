@@ -27,7 +27,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		);
 	}
 
-	void SelectionSection::setConfig( const Entity p_preset, const VTX::Renderer::GraphicsConfig & p_config )
+	void SelectionSection::setConfig( const Entity p_preset, const App::Preset::GraphicsConfig & p_config )
 	{
 		_setCurrentPreset( p_preset );
 		const QSignalBlocker blockerGroup( this );

@@ -8,6 +8,7 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QRadioButton>
+#include <app/preset/graphics_config.hpp>
 
 namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 {
@@ -16,7 +17,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 	  public:
 		explicit BackgroundSection( QWidget * );
 
-		void setConfig( Entity, const VTX::Renderer::GraphicsConfig & );
+		void setConfig( Entity, const App::Preset::GraphicsConfig & );
 
 	  private:
 		QPointer<QRadioButton>	 _radioBackgroundColor;
