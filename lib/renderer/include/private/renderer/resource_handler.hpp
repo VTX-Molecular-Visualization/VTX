@@ -136,6 +136,21 @@ namespace VTX::Renderer
 				   | std::views::transform( toEntry );
 		}
 
+		/**
+		 * @brief Convert the pool to a dense vector, with a default value for missing resources.
+		 */
+		template<typename U, typename F>
+		std::vector<U> toDense( const U & p_default, F && p_transform ) const
+		{
+			std::vector<U> dense( _resources.size(), p_default );
+			for ( const Entry entry : entries() )
+			{
+				dense[ entry.handle ] = p_transform( entry.resource );
+			}
+
+			return dense;
+		}
+
 	  private:
 		/**
 		 * @brief Vector of resources, indexed by handle.
@@ -277,6 +292,26 @@ namespace VTX::Renderer
 		const T & get( const Desc::Handle p_handle ) const noexcept { return _pool.get( p_handle ); }
 
 		T & get( const Desc::Handle p_handle ) noexcept { return _pool.get( p_handle ); }
+
+		const K & key( const Desc::Handle p_handle ) const noexcept
+		{
+			assert( contains( p_handle ) );
+			return _slots[ p_handle ].key;
+		}
+
+		/**
+		 * @brief Emptiness.
+		 */
+		bool empty() const noexcept { return _pool.empty(); }
+
+		/**
+		 * @brief Alive resources.
+		 */
+		auto entries() const { return _pool.entries(); }
+
+		template<typename U, typename F>
+		std::vector<U> toDense( const U & p_default, F && p_transform ) const
+		{ return _pool.toDense( p_default, std::forward<F>( p_transform ) ); }
 
 	  private:
 		/**

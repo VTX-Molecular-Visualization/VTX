@@ -1,7 +1,9 @@
 #pragma once
 
-#include "renderer/caches.hpp"
+#include "renderer/cache/camera.hpp"
+#include "renderer/cache/model.hpp"
 #include "renderer/resource_handler.hpp"
+#include "renderer/source/key.hpp"
 #include <util/types.hpp>
 #include <vector>
 
@@ -16,12 +18,9 @@ namespace VTX::Renderer::Builder::State
 			Mat4f matrixNormal;
 		};
 
-		static void assignIndexes( ResourcePool<Cache::System> & p_systems, ResourcePool<Cache::Mesh> & p_meshes );
-
 		static std::vector<Data> build(
-			const Cache::Camera &				p_camera,
-			const ResourcePool<Cache::System> & p_systems,
-			const ResourcePool<Cache::Mesh> &	p_meshes
+			const Cache::Camera &							   p_camera,
+			const ResourceHandler<Cache::Model, Source::Key> & p_models
 		);
 	};
 } // namespace VTX::Renderer::Builder::State

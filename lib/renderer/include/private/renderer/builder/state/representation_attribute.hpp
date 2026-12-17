@@ -1,8 +1,9 @@
 #pragma once
 
-#include "renderer/caches.hpp"
+#include "renderer/cache/representation.hpp"
 #include "renderer/representation.hpp"
 #include "renderer/resource_handler.hpp"
+#include "renderer/source/key.hpp"
 #include <vector>
 
 namespace VTX::Renderer::Builder::State
@@ -22,8 +23,8 @@ namespace VTX::Renderer::Builder::State
 
 		static Cache::Representation buildCache( const VTX::Renderer::Representation & p_representation );
 
-		static void refreshCache( Cache::Representation & p_cache );
-
-		static std::vector<Data> build( const ResourcePool<Cache::Representation> & p_representations );
+		static std::vector<Data> build(
+			const ResourceHandler<Cache::Representation, Source::Key> & p_representations
+		);
 	};
 } // namespace VTX::Renderer::Builder::State

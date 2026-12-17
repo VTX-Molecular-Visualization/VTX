@@ -1,5 +1,4 @@
 #include "renderer/builder/state/representation_attribute.hpp"
-#include <util/math.hpp>
 
 namespace VTX::Renderer::Builder::State
 {
@@ -61,45 +60,21 @@ namespace VTX::Renderer::Builder::State
 			showSphere = true;
 		}
 
-		return Cache::Representation {
-			Cache::Representation::Data { &p_representation }, showSphere, showCylinder, showRibbon, showSes
-		};
-	}
-
-	void RepresentationAttribute::refreshCache( Cache::Representation & p_cache )
-	{
-		const Cache::Representation refreshed = buildCache( *p_cache.data.rep );
-
-		p_cache.showSphere	 = refreshed.showSphere;
-		p_cache.showCylinder = refreshed.showCylinder;
-		p_cache.showRibbon	 = refreshed.showRibbon;
-		p_cache.showSes		 = refreshed.showSes;
+		return Cache::Representation { p_representation, showSphere, showCylinder, showRibbon, showSes };
 	}
 
 	std::vector<RepresentationAttribute::Data> RepresentationAttribute::build(
-		const ResourcePool<Cache::Representation> & p_representations
+		const ResourceHandler<Cache::Representation, Source::Key> & p_representations
 	)
 	{
-		std::vector<Data> data;
+		const Data fallback = _build( VTX::Renderer::Representation {} );
 
-		if ( p_representations.empty() )
+		std::vector<Data> data = p_representations.toDense(
+			fallback, []( const Cache::Representation & p_representation ) { return _build( p_representation.data ); }
+		);
+		if ( data.empty() )
 		{
-			data.emplace_back( _build( VTX::Renderer::Representation {} ) );
-			return data;
-		}
-
-		Desc::Handle lastHandle = 0;
-		for ( const auto entry : p_representations.entries() )
-		{
-			lastHandle = Util::Math::max( lastHandle, entry.handle );
-		}
-
-		const VTX::Renderer::Representation fallback {};
-		for ( Desc::Handle handle = 0; handle <= lastHandle; ++handle )
-		{
-			const VTX::Renderer::Representation & representation
-				= p_representations.contains( handle ) ? *p_representations.get( handle ).data.rep : fallback;
-			data.emplace_back( _build( representation ) );
+			data.emplace_back( fallback );
 		}
 
 		return data;
