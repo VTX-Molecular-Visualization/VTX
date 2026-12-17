@@ -63,7 +63,8 @@ namespace VTX::App::Action::Preset
 	{
 		T data = Detail::read<T>( p_document );
 
-		const std::string name = p_document.at( "name" ).get<std::string>();
+		const std::string name
+			= Helper::Preset::generateUniqueName<T>( p_document.at( "name" ).get<std::string>() );
 
 		// std::filesystem::create_directories( p_userDirectory );
 		// FilePath destination = p_userDirectory / p_path.filename();

@@ -20,20 +20,31 @@ namespace VTX::App::Helper::Preset
 	 * @brief Check if a preset with the given name exists in the library.
 	 */
 	template<typename T>
-	bool exists( const std::string_view p_name )
+	bool exists( const std::string_view p_name, const Entity p_excluded = InvalidEntity )
 	{
 		const std::string name = Util::String::toLower( std::string( p_name ) );
 		auto			  view = REG().view<App::Generic::Name, T>();
 		return std::ranges::any_of(
 			view,
-			[ &view, &name ]( const Entity entity )
+			[ &view, &name, p_excluded ]( const Entity entity )
 			{
 				const auto & presetName = view.template get<App::Generic::Name>( entity ).name;
-				return Util::String::toLower( presetName ) == name;
+				return entity != p_excluded && Util::String::toLower( presetName ) == name;
 			}
 		);
 
 	} // namespace VTX::App::Helper::Scene
+
+	/**
+	 * @brief Generate a preset name not used in the library.
+	 */
+	template<typename T>
+	std::string generateUniqueName( const std::string_view p_name, const Entity p_excluded = InvalidEntity )
+	{
+		return Util::String::generateUniqueName(
+			p_name, [ p_excluded ]( const std::string_view p_candidate ) { return exists<T>( p_candidate, p_excluded ); }
+		);
+	}
 
 	/**
 	 * @brief Get a preset entity by its name.
