@@ -149,7 +149,7 @@ jobs:
       run: |
         for pkg in \
           glm spdlog magic_enum entt cpr stb tinyexr miniz fmt bzip2 zlib libcurl openssl platformfolders nlohmann_json \
-          assimp clipper draco kuba-zip openddl-parser poly2tri pugixml rapidjson utfcpp minizip exiv2 inih catch2 \
+          assimp clipper draco openddl-parser poly2tri pugixml rapidjson utfcpp minizip exiv2 inih catch2 \
           argparse chemfiles velopack \
           ktx zstd slang \
           pybind11 cpython expat libffi mpdecimal sqlite3 xz_utils \

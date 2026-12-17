@@ -19,6 +19,7 @@ def import_module_from_file(file_path):
     return module
     
 python_binding_module = import_module_from_file( Path("..") / "lib" / "python_binding" / "conanfile.py" )
+io_module = import_module_from_file( Path("..") / "lib" / "io" / "conanfile.py" )
 qt_module = import_module_from_file( Path("..") / "lib" / "ui"/ "qt" / "conanfile.py" )
 mdprep_module = import_module_from_file( Path("..") / "tool" / "mdprep"/ "conanfile.py" )
 renderer_module = import_module_from_file( Path("..") / "lib" / "renderer" / "conanfile.py" )
@@ -113,6 +114,7 @@ class VTXRecipe(ConanFile):
             qt_module.install_system_dependencies(self)
 
     def config_options(self):
+        io_module.config_options_assimp(self)
         if self.options.renderer:
             renderer_module.config_options_ktx(self)
         if self.options.ui_qt:
