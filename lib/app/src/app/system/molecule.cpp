@@ -1,7 +1,5 @@
 #include <app/system/molecule.hpp>
 #include <core/struct/topology.hpp>
-#include <memory>
-#include <ranges>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -17,8 +15,8 @@ namespace VTX::App::System
 		{
 			return;
 		}
-		std::unordered_map<Index, std::shared_ptr<IndexRangeList>> molecules;
-
+		std::unordered_map<Index, IndexRangeList *> molecules;
+		std::list<IndexRangeList>					moleculeList;
 		for ( size_t it_bondIdx = 0; it_bondIdx < p_topology.bondPairAtomIndexes.size() - 1; it_bondIdx += 2 )
 		{
 			const Index &firstAtom	= p_topology.bondPairAtomIndexes[ it_bondIdx ],
@@ -27,33 +25,40 @@ namespace VTX::App::System
 			bool containsSecondAtom = molecules.contains( secondAtom );
 			if ( containsFirstAtom and containsSecondAtom )
 			{
-				std::shared_ptr<IndexRangeList> & firstMolecule	 = molecules.at( firstAtom );
-				std::shared_ptr<IndexRangeList>	  secondMolecule = molecules.at( secondAtom );
-				if ( firstMolecule.get() != secondMolecule.get() )
+				IndexRangeList * firstMolecule	= molecules.at( firstAtom );
+				IndexRangeList * secondMolecule = molecules.at( secondAtom );
+				IndexRangeList * bigMolecule
+					= firstMolecule->sizeRange() > secondMolecule->sizeRange() ? firstMolecule : secondMolecule;
+				IndexRangeList * smallMolecule = bigMolecule == firstMolecule ? secondMolecule : firstMolecule;
+				if ( bigMolecule != smallMolecule )
 				{
-					firstMolecule->mergeInPlace( *secondMolecule );
+					bigMolecule->mergeInPlace( *smallMolecule );
 
-					for ( const auto & it_atom : *secondMolecule.get() )
+					for ( const auto & it_atom : *smallMolecule )
 					{
-						molecules.at( it_atom ) = firstMolecule;
+						molecules.at( it_atom ) = bigMolecule;
 					}
+					moleculeList.remove_if( [ smallMolecule ]( IndexRangeList & p_ref )
+											{ return &p_ref == smallMolecule; } );
 				}
 			}
 			else if ( containsFirstAtom )
 			{
-				std::shared_ptr<IndexRangeList> & molecule = molecules.at( firstAtom );
+				IndexRangeList * molecule = molecules.at( firstAtom );
 				molecule->addValue( secondAtom );
 				molecules.emplace( secondAtom, molecule );
 			}
 			else if ( containsSecondAtom )
 			{
-				std::shared_ptr<IndexRangeList> & molecule = molecules.at( secondAtom );
+				IndexRangeList * molecule = molecules.at( secondAtom );
 				molecule->addValue( firstAtom );
 				molecules.emplace( firstAtom, molecule );
 			}
 			else
 			{
-				std::shared_ptr<IndexRangeList> newMolecule = std::make_shared<IndexRangeList>();
+				moleculeList.emplace_back();
+
+				IndexRangeList * newMolecule = &moleculeList.back();
 				newMolecule->addValues( { firstAtom, secondAtom } );
 				molecules.emplace( firstAtom, newMolecule );
 				molecules.emplace( secondAtom, newMolecule );
@@ -64,21 +69,11 @@ namespace VTX::App::System
 			return;
 		}
 		p_molecule.noBonds = false;
-		std::unordered_set<IndexRangeList *> uniqueMoleculeCollection;
-		for ( std::pair<const Index, std::shared_ptr<IndexRangeList>> & it_atomIdxMoleculePair : molecules )
+		moleculeList.sort( []( const IndexRangeList & p_l, const IndexRangeList & p_r )
+						   { return p_l.size() > p_r.size(); } );
+		for ( auto & it_molecule : moleculeList )
 		{
-			if ( not uniqueMoleculeCollection.contains( it_atomIdxMoleculePair.second.get() ) )
-			{
-				uniqueMoleculeCollection.emplace( it_atomIdxMoleculePair.second.get() );
-			}
+			p_molecule.molecules.emplace_back( std::move( it_molecule ) );
 		}
-		for ( IndexRangeList * it_uniqueMolecule : uniqueMoleculeCollection )
-		{
-			p_molecule.molecules.emplace_back( std::move( *it_uniqueMolecule ) );
-		}
-		// mergeMolecules( p_molecule );
-		p_molecule.molecules.sort( []( const IndexRangeList & p_l, const IndexRangeList & p_r )
-								   { return p_l.size() > p_r.size(); } );
-		return;
 	}
 } // namespace VTX::App::System

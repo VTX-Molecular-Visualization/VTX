@@ -104,17 +104,10 @@ namespace VTX::App::Action::Property
 			switch ( p_scope )
 			{
 			case Core::Struct::E_SYSTEM_ITEM::ATOM:
-				return [ topology = p_topology ]( const Index & p_index )
-				{
-					auto out = topology.getAtomOriginalIndex( p_index );
-					if ( out )
-					{
-						return out.value();
-					}
-					return p_index;
-				};
+				return [ &topology = p_topology ]( const Index & p_index )
+				{ return topology.getAtomIndexFromOriginal( p_index ); };
 			case Core::Struct::E_SYSTEM_ITEM::RESIDUE:
-				return [ topology = p_topology ]( const Index & p_index )
+				return [ &topology = p_topology ]( const Index & p_index )
 				{ return topology.getResidueIndexFromOriginal( p_index ); };
 			case Core::Struct::E_SYSTEM_ITEM::MOLECULE: return []( const Index & p_index ) { return p_index; };
 			default: return []( const Index & p_index ) { return p_index; };

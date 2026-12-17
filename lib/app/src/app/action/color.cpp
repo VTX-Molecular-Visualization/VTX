@@ -16,7 +16,9 @@ namespace VTX::App::Action::Color
 				p_color,
 				[ &p_atoms ]( Core::Struct::IndexRangeList & p_rangeList ) { p_rangeList.substractInPlace( p_atoms ); }
 			);
-			std::erase_if( p_color.propertyColorAtoms, []( const auto & p_entry ) { return p_entry.second.isEmpty(); } );
+			std::erase_if(
+				p_color.propertyColorAtoms, []( const auto & p_entry ) { return p_entry.second.isEmpty(); }
+			);
 		}
 
 		void _add(
@@ -212,6 +214,7 @@ namespace VTX::App::Action::Color
 		assert(
 			p_propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::ATOM
 			|| p_propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::RESIDUE
+			|| p_propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::MOLECULE
 		);
 
 		reg.patch<App::System::Color>(

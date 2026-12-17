@@ -319,19 +319,19 @@ namespace VTX::UI::QT::Widget
 		const size_t firstEntry = static_cast<size_t>( _moleculePage ) * MOLECULES_PER_PAGE;
 
 		// Entries of one system are sorted by index: keep a list iterator per run instead of walking from begin().
-		Entity													currentSystem = InvalidEntity;
-		std::list<Core::Struct::IndexRangeList>::const_iterator itMolecule;
-		size_t													itIndex = 0;
+		Entity													  currentSystem = InvalidEntity;
+		std::vector<Core::Struct::IndexRangeList>::const_iterator currentMolecule;
+		size_t													  itIndex = 0;
 
-		for ( size_t slot = 0; slot < _moleculeSlots.size(); ++slot )
+		for ( size_t it_slot = 0; it_slot < _moleculeSlots.size(); ++it_slot )
 		{
-			const MoleculeSlot & moleculeSlot = _moleculeSlots[ slot ];
+			const MoleculeSlot & moleculeSlot = _moleculeSlots[ it_slot ];
 			if ( moleculeSlot.row == nullptr || moleculeSlot.selectButton == nullptr )
 			{
 				continue;
 			}
 
-			const size_t entryIndex = firstEntry + slot;
+			const size_t entryIndex = firstEntry + it_slot;
 			if ( entryIndex >= _moleculeEntries.size()
 				 || not App::REG().valid( _moleculeEntries[ entryIndex ].system ) )
 			{
@@ -349,15 +349,15 @@ namespace VTX::UI::QT::Widget
 
 			if ( entry.system != currentSystem || entry.index < itIndex )
 			{
-				currentSystem = entry.system;
-				itMolecule	  = molecules->molecules.cbegin();
-				itIndex		  = 0;
+				currentSystem	= entry.system;
+				currentMolecule = molecules->molecules.cbegin();
+				itIndex			= 0;
 			}
-			std::advance( itMolecule, static_cast<std::ptrdiff_t>( entry.index - itIndex ) );
+			std::advance( currentMolecule, static_cast<std::ptrdiff_t>( entry.index - itIndex ) );
 			itIndex = entry.index;
 
 			const auto & topology = App::REG().get<Core::Struct::Topology>( entry.system );
-			QString		 label	  = Helper::moleculeLabel( topology, *itMolecule );
+			QString		 label	  = Helper::moleculeLabel( topology, *currentMolecule );
 			if ( _moleculeMultiSystem )
 			{
 				const auto & metadata = App::REG().get<IO::Metadata>( entry.system );

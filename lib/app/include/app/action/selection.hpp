@@ -105,7 +105,7 @@ namespace VTX::App::Action::Selection
 	 */
 	struct ExtendSelectionToMolecule
 	{
-		void execute(); // TODO
+		void execute();
 	};
 
 	/**

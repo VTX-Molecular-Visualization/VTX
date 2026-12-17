@@ -15,6 +15,6 @@ namespace VTX::Core::Struct
 		bool noBonds
 			= true; // Water can be represented by a single oxygen. Plus there is ions. So if an atom is not found in
 					// the molecules but noBonds is false, it means that it is a legitimate lonely atom.
-		std::list<IndexRangeList> molecules; // Store indexes of atoms belonging to the same molecule.
+		std::vector<IndexRangeList> molecules; // Store indexes of atoms belonging to the same molecule.
 	};
 } // namespace VTX::Core::Struct
