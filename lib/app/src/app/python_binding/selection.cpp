@@ -42,12 +42,12 @@ namespace VTX::App::PythonBinding
 			void						  setRepresentation( const Preset::RepresentationHandle & p_preset ) const;
 			void						  setColorScheme(
 				App::System::E_COLOR_SCHEME			p_scheme,
-				std::optional<Renderer::ColorIndex> p_colorIndex
+				std::optional<Renderer::ColorIndex>	p_colorIndex
 			) const;
 			void setPropertyColorScheme(
-				const std::string &		   p_property,
-				App::System::E_GRADIENT	   p_gradient,
-				SystemItem				   p_scope,
+				const std::string &			  p_property,
+				Util::Color::E_GRADIENT		  p_gradient,
+				SystemItem					  p_scope,
 				App::System::E_GRADIENT_SCALE p_scale
 			) const;
 		};
@@ -174,7 +174,7 @@ namespace VTX::App::PythonBinding
 		{ Preset::executePresetAction<App::Action::Representation::AddSelected>( p_preset ); }
 
 		void SelectionView::setColorScheme(
-			const App::System::E_COLOR_SCHEME			  p_scheme,
+			const App::System::E_COLOR_SCHEME		  p_scheme,
 			const std::optional<Renderer::ColorIndex> p_colorIndex
 		) const
 		{
@@ -190,10 +190,10 @@ namespace VTX::App::PythonBinding
 		}
 
 		void SelectionView::setPropertyColorScheme(
-			const std::string &		   p_property,
-			const App::System::E_GRADIENT		 p_gradient,
-			const SystemItem				 p_scope,
-			const App::System::E_GRADIENT_SCALE p_scale
+			const std::string &					p_property,
+			const Util::Color::E_GRADIENT		p_gradient,
+			const SystemItem					p_scope,
+			const App::System::E_GRADIENT_SCALE	p_scale
 		) const
 		{
 			Topology::validatePropertyScope( p_scope );

@@ -80,7 +80,7 @@ namespace
 
 	void writePreset(
 		const FilePath &	   p_path,
-		const uint		   p_version,
+		const uint			   p_version,
 		const std::string_view p_name,
 		const std::string_view p_type = Helper::Preset::TYPE_NAME<App::Preset::Representation>
 	)

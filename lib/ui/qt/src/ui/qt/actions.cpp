@@ -352,7 +352,7 @@ namespace VTX::UI::QT::Action
 						App::ACTION().execute<App::Action::Color::AddSelected>( App::System::PropertyColor {
 							*propertyParam,
 							static_cast<Core::Struct::E_SYSTEM_ITEM>( *scopeParam ),
-							static_cast<App::System::E_GRADIENT>( *gradientParam ),
+							static_cast<Util::Color::E_GRADIENT>( *gradientParam ),
 							static_cast<App::System::E_GRADIENT_SCALE>( *scaleParam ) } );
 					}
 				}

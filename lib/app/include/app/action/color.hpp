@@ -15,21 +15,21 @@ namespace VTX::App::Action::Color
 		void execute(
 			const Entity						 p_ent,
 			const Core::Struct::E_SYSTEM_ITEM	 p_item,
-			const App::System::E_COLOR_SCHEME		 p_scheme,
+			const App::System::E_COLOR_SCHEME	 p_scheme,
 			const Core::Struct::IndexRangeList & p_ranges = {}
 		);
 		void execute(
 			const Entity						 p_ent,
 			const Core::Struct::E_SYSTEM_ITEM	 p_item,
-			const App::System::E_COLOR_SCHEME		 p_scheme,
+			const App::System::E_COLOR_SCHEME	 p_scheme,
 			const Core::Struct::IndexRangeList & p_ranges,
 			const Renderer::ColorIndex			 p_colorIndex
 		);
 		void execute(
-			const Entity						   p_ent,
-			const Core::Struct::E_SYSTEM_ITEM	   p_item,
-			const App::System::PropertyColor & p_propertyColor,
-			const Core::Struct::IndexRangeList &   p_ranges = {}
+			const Entity						 p_ent,
+			const Core::Struct::E_SYSTEM_ITEM	 p_item,
+			const App::System::PropertyColor &	 p_propertyColor,
+			const Core::Struct::IndexRangeList & p_ranges = {}
 		);
 	};
 
@@ -49,17 +49,17 @@ namespace VTX::App::Action::Color
 	struct AddSecondaryStructure
 	{
 		void execute(
-			const Entity									   p_ent,
-			const Core::Struct::E_SYSTEM_ITEM				   p_item,
+			const Entity										  p_ent,
+			const Core::Struct::E_SYSTEM_ITEM					  p_item,
 			const App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-			const Core::Struct::IndexRangeList &			   p_ranges = {}
+			const Core::Struct::IndexRangeList &				  p_ranges = {}
 		);
 		void execute(
-			const Entity									   p_ent,
-			const Core::Struct::E_SYSTEM_ITEM				   p_item,
+			const Entity										  p_ent,
+			const Core::Struct::E_SYSTEM_ITEM					  p_item,
 			const App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-			const Core::Struct::IndexRangeList &			   p_ranges,
-			const Renderer::ColorIndex						   p_colorIndex
+			const Core::Struct::IndexRangeList &				  p_ranges,
+			const Renderer::ColorIndex							  p_colorIndex
 		);
 	};
 

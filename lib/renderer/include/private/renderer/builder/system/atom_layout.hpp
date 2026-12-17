@@ -30,10 +30,10 @@ namespace VTX::Renderer::Builder::System
 		);
 
 		static void uploadSymbols(
-			Context::ContextWrapper &					 p_context,
-			Layouts &									 p_layouts,
-			const Desc::Handle							 p_handle,
-			std::span<const Core::ChemDB::Atom::SYMBOL> p_symbols
+			Context::ContextWrapper &					p_context,
+			Layouts &									p_layouts,
+			const Desc::Handle							p_handle,
+			std::span<const Core::ChemDB::Atom::SYMBOL>	p_symbols
 		);
 
 		static void uploadIds(

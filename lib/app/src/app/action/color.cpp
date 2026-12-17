@@ -33,7 +33,7 @@ namespace VTX::App::Action::Color
 		void _add(
 			const Entity							  p_ent,
 			const Core::Struct::E_SYSTEM_ITEM		  p_item,
-			const App::System::E_COLOR_SCHEME			  p_scheme,
+			const App::System::E_COLOR_SCHEME		  p_scheme,
 			const Core::Struct::IndexRangeList &	  p_ranges,
 			const std::optional<Renderer::ColorIndex> p_colorIndex
 		)
@@ -80,7 +80,7 @@ namespace VTX::App::Action::Color
 		}
 
 		void _addSelected(
-			const App::System::E_COLOR_SCHEME			  p_scheme,
+			const App::System::E_COLOR_SCHEME		  p_scheme,
 			const std::optional<Renderer::ColorIndex> p_colorIndex
 		)
 		{
@@ -101,11 +101,11 @@ namespace VTX::App::Action::Color
 		}
 
 		void _addSecondaryStructure(
-			const Entity									   p_ent,
-			const Core::Struct::E_SYSTEM_ITEM				   p_item,
+			const Entity										  p_ent,
+			const Core::Struct::E_SYSTEM_ITEM					  p_item,
 			const App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-			const Core::Struct::IndexRangeList &			   p_ranges,
-			const std::optional<Renderer::ColorIndex>		   p_colorIndex
+			const Core::Struct::IndexRangeList &				  p_ranges,
+			const std::optional<Renderer::ColorIndex>			  p_colorIndex
 		)
 		{
 			auto &						  reg	   = REG();
@@ -203,7 +203,7 @@ namespace VTX::App::Action::Color
 	void Add::execute(
 		const Entity						 p_ent,
 		const Core::Struct::E_SYSTEM_ITEM	 p_item,
-		const App::System::E_COLOR_SCHEME		 p_scheme,
+		const App::System::E_COLOR_SCHEME	 p_scheme,
 		const Core::Struct::IndexRangeList & p_ranges
 	)
 	{ _add( p_ent, p_item, p_scheme, p_ranges, std::nullopt ); }
@@ -211,17 +211,17 @@ namespace VTX::App::Action::Color
 	void Add::execute(
 		const Entity						 p_ent,
 		const Core::Struct::E_SYSTEM_ITEM	 p_item,
-		const App::System::E_COLOR_SCHEME		 p_scheme,
+		const App::System::E_COLOR_SCHEME	 p_scheme,
 		const Core::Struct::IndexRangeList & p_ranges,
 		const Renderer::ColorIndex			 p_colorIndex
 	)
 	{ _add( p_ent, p_item, p_scheme, p_ranges, p_colorIndex ); }
 
 	void Add::execute(
-		const Entity						   p_ent,
-		const Core::Struct::E_SYSTEM_ITEM	   p_item,
-		const App::System::PropertyColor & p_propertyColor,
-		const Core::Struct::IndexRangeList &   p_ranges
+		const Entity						 p_ent,
+		const Core::Struct::E_SYSTEM_ITEM	 p_item,
+		const App::System::PropertyColor &	 p_propertyColor,
+		const Core::Struct::IndexRangeList & p_ranges
 	)
 	{
 		auto &						  reg	 = REG();
@@ -274,19 +274,19 @@ namespace VTX::App::Action::Color
 	}
 
 	void AddSecondaryStructure::execute(
-		const Entity									   p_ent,
-		const Core::Struct::E_SYSTEM_ITEM				   p_item,
+		const Entity										  p_ent,
+		const Core::Struct::E_SYSTEM_ITEM					  p_item,
 		const App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const Core::Struct::IndexRangeList &			   p_ranges
+		const Core::Struct::IndexRangeList &				  p_ranges
 	)
 	{ _addSecondaryStructure( p_ent, p_item, p_scheme, p_ranges, std::nullopt ); }
 
 	void AddSecondaryStructure::execute(
-		const Entity									   p_ent,
-		const Core::Struct::E_SYSTEM_ITEM				   p_item,
+		const Entity										  p_ent,
+		const Core::Struct::E_SYSTEM_ITEM					  p_item,
 		const App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const Core::Struct::IndexRangeList &			   p_ranges,
-		const Renderer::ColorIndex						   p_colorIndex
+		const Core::Struct::IndexRangeList &				  p_ranges,
+		const Renderer::ColorIndex							  p_colorIndex
 	)
 	{ _addSecondaryStructure( p_ent, p_item, p_scheme, p_ranges, p_colorIndex ); }
 

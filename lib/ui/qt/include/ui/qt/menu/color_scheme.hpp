@@ -30,23 +30,23 @@ namespace VTX::UI::QT::Menu
 	  public:
 		struct Selected
 		{
-			App::System::E_COLOR_SCHEME					  scheme {};
-			std::optional<Renderer::ColorIndex>			  index	   = std::nullopt;
+			App::System::E_COLOR_SCHEME				  scheme {};
+			std::optional<Renderer::ColorIndex>		  index	   = std::nullopt;
 			std::optional<App::System::PropertyColor> property = std::nullopt;
 		};
 
 		struct SecondaryStructureSelected
 		{
 			App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE scheme {};
-			std::optional<Renderer::ColorIndex>			 index = std::nullopt;
+			std::optional<Renderer::ColorIndex>				index = std::nullopt;
 		};
 
-		ColorScheme( QWidget * const												   p_parent,
-					 const std::optional<App::System::E_COLOR_SCHEME>					   p_scheme = std::nullopt,
+		ColorScheme( QWidget * const													  p_parent,
+					 const std::optional<App::System::E_COLOR_SCHEME>					  p_scheme = std::nullopt,
 					 const std::optional<App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE> p_secondaryStructureScheme
 					 = std::nullopt,
 					 const std::vector<App::Helper::Property::PropertyName> &	   p_properties	   = {},
-					 const std::optional<App::System::PropertyColor> &		   p_propertyColor = std::nullopt ) :
+					 const std::optional<App::System::PropertyColor> &			   p_propertyColor = std::nullopt ) :
 			BaseWidget( p_parent )
 		{
 			using namespace App::System;
@@ -116,10 +116,10 @@ namespace VTX::UI::QT::Menu
 						auto * const gradientMenu = scaleMenu->addMenu( scaleLabel );
 
 						gradientMenu->addSection( "Sequential" );
-						for ( size_t i = 0; i < GRADIENT_COUNT; ++i )
+						for ( size_t i = 0; i < Util::Color::GRADIENT_COUNT; ++i )
 						{
-							const auto gradient = static_cast<E_GRADIENT>( i );
-							if ( gradient == FIRST_DIVERGING_GRADIENT )
+							const auto gradient = static_cast<Util::Color::E_GRADIENT>( i );
+							if ( gradient == Util::Color::FIRST_DIVERGING_GRADIENT )
 							{
 								gradientMenu->addSection( "Diverging" );
 							}
@@ -257,10 +257,10 @@ namespace VTX::UI::QT::Menu
 		{
 		  public:
 			GradientItem(
-				QMenu * const			   p_menu,
-				const QAction * const	   p_action,
-				const App::System::E_GRADIENT p_gradient,
-				const bool				   p_current
+				QMenu * const				  p_menu,
+				const QAction * const		  p_action,
+				const Util::Color::E_GRADIENT p_gradient,
+				const bool					  p_current
 			) :
 				ActionItem( p_menu, p_action ), _gradient( p_gradient ), _current( p_current )
 			{
@@ -276,14 +276,14 @@ namespace VTX::UI::QT::Menu
 				font.setBold( _current );
 				p_painter.setFont( font );
 				p_painter.setPen( palette().color( p_active ? QPalette::HighlightedText : QPalette::Text ) );
-				const std::string_view name = App::System::getGradientName( _gradient );
+				const std::string_view name = Util::Color::getGradientName( _gradient );
 				p_painter.drawText(
 					QRect( MARGIN, 0, LABEL_WIDTH - MARGIN, height() ),
 					Qt::AlignVCenter | Qt::AlignLeft,
 					QString::fromUtf8( name.data(), static_cast<qsizetype>( name.size() ) )
 				);
 
-				const std::span<const Util::Color::Rgba> colors = App::System::getGradientColors( _gradient );
+				const std::span<const Util::Color::Rgba> colors = Util::Color::getGradientColors( _gradient );
 				const QRectF ramp( LABEL_WIDTH, MARGIN, width() - LABEL_WIDTH - MARGIN, height() - 2 * MARGIN );
 				const qreal	 step = ramp.width() / static_cast<qreal>( colors.size() );
 				for ( size_t i = 0; i < colors.size(); ++i )
@@ -296,8 +296,8 @@ namespace VTX::UI::QT::Menu
 			}
 
 		  private:
-			App::System::E_GRADIENT _gradient;
-			bool				 _current;
+			Util::Color::E_GRADIENT _gradient;
+			bool					_current;
 		};
 	};
 

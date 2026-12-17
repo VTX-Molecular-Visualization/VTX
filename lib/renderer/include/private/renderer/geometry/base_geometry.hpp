@@ -174,9 +174,9 @@ namespace VTX::Renderer::Geometry
 		struct Data
 		{
 			Core::Struct::IndexRange range;
-			Index				vertexFirst;
-			Index				vertexCount;
-			std::vector<Indice> indices;
+			Index					 vertexFirst;
+			Index					 vertexCount;
+			std::vector<Indice>		 indices;
 		};
 
 		/**

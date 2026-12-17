@@ -88,8 +88,8 @@ namespace VTX::App::PythonBinding::Topology
 	 * @brief Verify existence.
 	 */
 	inline void validateColorScheme(
-		const App::System::E_COLOR_SCHEME	p_scheme,
-		const std::optional<ColorIndex> p_colorIndex
+		const App::System::E_COLOR_SCHEME p_scheme,
+		const std::optional<ColorIndex>	  p_colorIndex
 	)
 	{
 		if ( p_scheme == App::System::E_COLOR_SCHEME::PROPERTY )
@@ -106,9 +106,9 @@ namespace VTX::App::PythonBinding::Topology
 	 * @brief Set color scheme.
 	 */
 	inline void setColorScheme(
-		const Target &					p_target,
-		const App::System::E_COLOR_SCHEME	p_scheme,
-		const std::optional<ColorIndex> p_colorIndex
+		const Target &					  p_target,
+		const App::System::E_COLOR_SCHEME p_scheme,
+		const std::optional<ColorIndex>	  p_colorIndex
 	)
 	{
 		const auto & [ entity, item, ranges ] = p_target;
@@ -132,11 +132,11 @@ namespace VTX::App::PythonBinding::Topology
 	}
 
 	inline void setPropertyColorScheme(
-		const Target &			   p_target,
-		const std::string &		   p_property,
-		const App::System::E_GRADIENT		 p_gradient,
-		const SystemItem				 p_scope,
-		const App::System::E_GRADIENT_SCALE p_scale
+		const Target &						p_target,
+		const std::string &					p_property,
+		const Util::Color::E_GRADIENT		p_gradient,
+		const SystemItem					p_scope,
+		const App::System::E_GRADIENT_SCALE	p_scale
 	)
 	{
 		validatePropertyScope( p_scope );
@@ -163,9 +163,9 @@ namespace VTX::App::PythonBinding::Topology
 	 * @brief Set color scheme.
 	 */
 	inline void setSecondaryStructureColorScheme(
-		const Target &									   p_target,
+		const Target &										  p_target,
 		const App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-		const std::optional<ColorIndex>					   p_colorIndex
+		const std::optional<ColorIndex>						  p_colorIndex
 	)
 	{
 		const auto & [ entity, item, ranges ] = p_target;
@@ -312,9 +312,9 @@ namespace VTX::App::PythonBinding::Topology
 			.def(
 				"setColorScheme",
 				[ p_getTarget ](
-					const T &						p_object,
-					const App::System::E_COLOR_SCHEME	p_scheme,
-					const std::optional<ColorIndex> p_colorIndex
+					const T &						  p_object,
+					const App::System::E_COLOR_SCHEME p_scheme,
+					const std::optional<ColorIndex>	  p_colorIndex
 				) { setColorScheme( p_getTarget( p_object ), p_scheme, p_colorIndex ); },
 				"Set the color scheme. A color index is required for custom schemes.",
 				py::arg( "scheme" ),
@@ -323,11 +323,11 @@ namespace VTX::App::PythonBinding::Topology
 			.def(
 				"setPropertyColorScheme",
 				[ p_getTarget ](
-					const T &						 p_object,
-					const std::string &				 p_property,
-					const App::System::E_GRADIENT		 p_gradient,
-					const SystemItem				 p_scope,
-					const App::System::E_GRADIENT_SCALE p_scale
+					const T &							p_object,
+					const std::string &					p_property,
+					const Util::Color::E_GRADIENT		p_gradient,
+					const SystemItem					p_scope,
+					const App::System::E_GRADIENT_SCALE	p_scale
 				) { setPropertyColorScheme( p_getTarget( p_object ), p_property, p_gradient, p_scope, p_scale ); },
 				"Color by a numeric property with a gradient. With a logarithmic scale, non-positive values are "
 				"treated as missing.",
@@ -339,9 +339,9 @@ namespace VTX::App::PythonBinding::Topology
 			.def(
 				"setSecondaryStructureColorScheme",
 				[ p_getTarget ](
-					const T &										   p_object,
+					const T &											  p_object,
 					const App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE p_scheme,
-					const std::optional<ColorIndex>					   p_colorIndex
+					const std::optional<ColorIndex>						  p_colorIndex
 				) { setSecondaryStructureColorScheme( p_getTarget( p_object ), p_scheme, p_colorIndex ); },
 				"Set the secondary structure color scheme. A color index is required for the custom scheme.",
 				py::arg( "scheme" ),

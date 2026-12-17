@@ -13,7 +13,7 @@ namespace VTX::App::PythonBinding
 		VTX::PythonBinding::Helper::declareEnum<App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE>(
 			module, "SECONDARY_STRUCTURE_COLOR_SCHEME", "Secondary structure color scheme."
 		);
-		VTX::PythonBinding::Helper::declareEnum<App::System::E_GRADIENT>( module, "GRADIENT", "Color gradient." );
+		VTX::PythonBinding::Helper::declareEnum<Util::Color::E_GRADIENT>( module, "GRADIENT", "Color gradient." );
 		VTX::PythonBinding::Helper::declareEnum<App::System::E_GRADIENT_SCALE>(
 			module, "GRADIENT_SCALE", "Scale applied to property values before mapping them on a gradient."
 		);

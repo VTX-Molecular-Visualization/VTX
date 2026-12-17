@@ -35,10 +35,10 @@ namespace VTX::Renderer::Builder::System
 	}
 
 	void AtomLayout::uploadSymbols(
-		Context::ContextWrapper &					 p_context,
-		Layouts &									 p_layouts,
-		const Desc::Handle							 p_handle,
-		std::span<const Core::ChemDB::Atom::SYMBOL> p_symbols
+		Context::ContextWrapper &					p_context,
+		Layouts &									p_layouts,
+		const Desc::Handle							p_handle,
+		std::span<const Core::ChemDB::Atom::SYMBOL>	p_symbols
 	)
 	{
 		using namespace Layout;
