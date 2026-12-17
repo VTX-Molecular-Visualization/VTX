@@ -1,9 +1,10 @@
 #pragma once
 
-#include "renderer/caches.hpp"
 #include "renderer/context/context_wrapper.hpp"
 #include "renderer/descriptors.hpp"
 #include "renderer/resource_handler.hpp"
+#include <core/struct/topology.hpp>
+#include <cstdint>
 #include <map>
 #include <util/exceptions.hpp>
 #include <util/logger.hpp>
@@ -14,6 +15,7 @@
 
 namespace VTX::Renderer::Geometry
 {
+	using Indice = uint32_t;
 
 	/**
 	 * @brief Base geometry struct to handle and build draw ranges.
@@ -171,7 +173,7 @@ namespace VTX::Renderer::Geometry
 		 */
 		struct Data
 		{
-			IndexRange			range;
+			Core::Struct::IndexRange range;
 			Index				vertexFirst;
 			Index				vertexCount;
 			std::vector<Indice> indices;
@@ -190,7 +192,9 @@ namespace VTX::Renderer::Geometry
 
 			const Index countIndex = static_cast<Index>( count );
 			[[maybe_unused]] const auto [ it, inserted ]
-				= _resources.emplace( p_handle, Data { IndexRange { _size, countIndex }, _vertexSize, p_countVertex } );
+				= _resources.emplace(
+				p_handle, Data { Core::Struct::IndexRange { _size, countIndex }, _vertexSize, p_countVertex }
+			);
 			assert( inserted );
 
 			_size = countIndex;
