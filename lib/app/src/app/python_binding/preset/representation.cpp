@@ -57,6 +57,12 @@ namespace VTX::App::PythonBinding::Preset
 				"Whether all spheres use the fixed radius."
 			)
 			.def_property(
+				"sphereOpacity",
+				[]( const RepresentationHandle & p_preset ) { return getData( p_preset ).sphereOpacity; },
+				&_setValue<Renderer::E_REPRESENTATION_VALUES::SPHERE_OPACITY, float>,
+				"Sphere opacity, from 0 (invisible) to 1 (opaque)."
+			)
+			.def_property(
 				"hasCylinder",
 				[]( const RepresentationHandle & p_preset ) { return getData( p_preset ).hasCylinder; },
 				&_setValue<Renderer::E_REPRESENTATION_VALUES::HAS_CYLINDER, bool>,
@@ -75,6 +81,12 @@ namespace VTX::App::PythonBinding::Preset
 				"Whether cylinder colors blend between atoms."
 			)
 			.def_property(
+				"cylinderOpacity",
+				[]( const RepresentationHandle & p_preset ) { return getData( p_preset ).cylinderOpacity; },
+				&_setValue<Renderer::E_REPRESENTATION_VALUES::CYLINDER_OPACITY, float>,
+				"Cylinder opacity, from 0 (invisible) to 1 (opaque)."
+			)
+			.def_property(
 				"hasRibbon",
 				[]( const RepresentationHandle & p_preset ) { return getData( p_preset ).hasRibbon; },
 				&_setValue<Renderer::E_REPRESENTATION_VALUES::HAS_RIBBON, bool>,
@@ -85,6 +97,12 @@ namespace VTX::App::PythonBinding::Preset
 				[]( const RepresentationHandle & p_preset ) { return getData( p_preset ).ribbonColorBlending; },
 				&_setValue<Renderer::E_REPRESENTATION_VALUES::RIBBON_COLOR_BLENDING, bool>,
 				"Whether ribbon colors blend between residues."
+			)
+			.def_property(
+				"ribbonOpacity",
+				[]( const RepresentationHandle & p_preset ) { return getData( p_preset ).ribbonOpacity; },
+				&_setValue<Renderer::E_REPRESENTATION_VALUES::RIBBON_OPACITY, float>,
+				"Ribbon opacity, from 0 (invisible) to 1 (opaque)."
 			)
 			.def_property(
 				"hasSes",
@@ -103,6 +121,12 @@ namespace VTX::App::PythonBinding::Preset
 				[]( const RepresentationHandle & p_preset ) { return getData( p_preset ).sesProbeRadius; },
 				&_setValue<Renderer::E_REPRESENTATION_VALUES::SES_PROBE_RADIUS, float>,
 				"Surface probe radius in angstroms."
+			)
+			.def_property(
+				"sesOpacity",
+				[]( const RepresentationHandle & p_preset ) { return getData( p_preset ).sesOpacity; },
+				&_setValue<Renderer::E_REPRESENTATION_VALUES::SES_OPACITY, float>,
+				"Surface opacity, from 0 (invisible) to 1 (opaque)."
 			);
 	}
 } // namespace VTX::App::PythonBinding::Preset

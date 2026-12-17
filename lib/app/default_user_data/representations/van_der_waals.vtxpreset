@@ -7,16 +7,20 @@
         "radiusSphereFixed": 0.5,
         "radiusSphereAdd": 0.0,
         "isRadiusSphereFixed": false,
+        "sphereOpacity": 1.0,
         "hasCylinder": false,
         "radiusCylinder": 0.1,
         "cylinderColorBlending": false,
+        "cylinderOpacity": 1.0,
         "hasRibbon": false,
         "ribbonColorBlending": false,
+        "ribbonOpacity": 1.0,
         "hasSes": false,
         "sesComputeMode": [
             "POLYMER",
             "CARBOHYDRATE"
         ],
-        "sesProbeRadius": 1.4
+        "sesProbeRadius": 1.4,
+        "sesOpacity": 1.0
     }
 }

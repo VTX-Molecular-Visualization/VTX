@@ -20,6 +20,10 @@ namespace VTX::Renderer::Builder::State
 			buffer.write( static_cast<uint>( representation.ribbonColorBlending ) );
 			buffer.write( representation.sesProbeRadius );
 			buffer.write( Geometry::SES::MAX_PROBE_NEIGHBOR_NB );
+			buffer.write( representation.sphereOpacity );
+			buffer.write( representation.cylinderOpacity );
+			buffer.write( representation.ribbonOpacity );
+			buffer.write( representation.sesOpacity );
 		}
 
 		buffer.close();

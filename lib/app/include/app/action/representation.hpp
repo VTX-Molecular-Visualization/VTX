@@ -92,6 +92,10 @@ namespace VTX::App::Action::Representation
 					{
 						p_representation.isRadiusSphereFixed = p_value;
 					}
+					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::SPHERE_OPACITY )
+					{
+						p_representation.sphereOpacity = p_value;
+					}
 					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::HAS_CYLINDER )
 					{
 						p_representation.hasCylinder = p_value;
@@ -104,6 +108,10 @@ namespace VTX::App::Action::Representation
 					{
 						p_representation.cylinderColorBlending = p_value;
 					}
+					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::CYLINDER_OPACITY )
+					{
+						p_representation.cylinderOpacity = p_value;
+					}
 					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::HAS_RIBBON )
 					{
 						p_representation.hasRibbon = p_value;
@@ -111,6 +119,10 @@ namespace VTX::App::Action::Representation
 					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::RIBBON_COLOR_BLENDING )
 					{
 						p_representation.ribbonColorBlending = p_value;
+					}
+					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::RIBBON_OPACITY )
+					{
+						p_representation.ribbonOpacity = p_value;
 					}
 					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::HAS_SES )
 					{
@@ -123,6 +135,10 @@ namespace VTX::App::Action::Representation
 					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::SES_PROBE_RADIUS )
 					{
 						p_representation.sesProbeRadius = p_value;
+					}
+					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::SES_OPACITY )
+					{
+						p_representation.sesOpacity = p_value;
 					}
 					else
 					{

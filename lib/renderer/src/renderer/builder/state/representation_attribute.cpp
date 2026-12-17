@@ -31,6 +31,10 @@ namespace VTX::Renderer::Builder::State
 				p_representation.cylinderColorBlending,
 				p_representation.ribbonColorBlending,
 				p_representation.sesProbeRadius,
+				p_representation.sphereOpacity,
+				p_representation.cylinderOpacity,
+				p_representation.ribbonOpacity,
+				p_representation.sesOpacity,
 			};
 		}
 	} // namespace
@@ -43,8 +47,9 @@ namespace VTX::Renderer::Builder::State
 		const bool showSes		= p_representation.hasSes;
 
 		const bool isSphereRadiusFixed = p_representation.isRadiusSphereFixed;
+		const bool isSesOpaque		   = p_representation.sesOpacity >= OPACITY_MAX;
 
-		if ( showSes )
+		if ( showSes && isSesOpaque )
 		{
 			showSphere	 = false;
 			showCylinder = false;

@@ -79,7 +79,11 @@ namespace VTX::Renderer::Builder
 					makeUniform( "CylinderColorBlending", static_cast<uint32_t>( 0 ) ),
 					makeUniform( "RibbonColorBlending", static_cast<uint32_t>( 0 ) ),
 					makeUniform( "SESProbeRadius", 0.0f ),
-					makeUniform( "SESMaxProbeNeighborNb", SESGeometry::MAX_PROBE_NEIGHBOR_NB ) },
+					makeUniform( "SESMaxProbeNeighborNb", SESGeometry::MAX_PROBE_NEIGHBOR_NB ),
+					makeUniform( "SphereOpacity", 1.f ),
+					makeUniform( "CylinderOpacity", 1.f ),
+					makeUniform( "RibbonOpacity", 1.f ),
+					makeUniform( "SESOpacity", 1.f ) },
 				  Desc::Key { "representations" } );
 
 		// Layout attributes.

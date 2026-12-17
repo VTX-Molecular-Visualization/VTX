@@ -10,6 +10,10 @@ public struct Representation
 	public uint	 ribbonColorBlendingMode;
 	public float sesProbeRadius;
 	public uint	 sesMaxProbeNeighborNb;
+	public float sphereOpacity;
+	public float cylinderOpacity;
+	public float ribbonOpacity;
+	public float sesOpacity;
 };
 
 public StructuredBuffer<Representation> representations;

@@ -16,14 +16,18 @@ namespace VTX::Renderer
 		radiusSphereFixed,
 		radiusSphereAdd,
 		isRadiusSphereFixed,
+		sphereOpacity,
 		hasCylinder,
 		radiusCylinder,
 		cylinderColorBlending,
+		cylinderOpacity,
 		hasRibbon,
 		ribbonColorBlending,
+		ribbonOpacity,
 		hasSes,
 		sesComputeMode,
-		sesProbeRadius
+		sesProbeRadius,
+		sesOpacity
 	)
 
 	NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT( MaterialTexture, path, uvIndex )

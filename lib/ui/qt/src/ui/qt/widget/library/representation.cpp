@@ -13,18 +13,22 @@ namespace VTX::UI::QT::Widget::Library
 		_sliderSphereRadiusAdd( Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, _groupboxSphere ) ),
 		_labelSphereRadiusFixed( Helper::makeQObject<QLabel>( "Radius", _groupboxSphere ) ),
 		_sliderSphereRadiusFixed( Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, _groupboxSphere ) ),
+		_sliderSphereOpacity( Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, _groupboxSphere ) ),
 		_groupboxCylinder( Helper::makeQObject<HideableGroupBox>( "Bonds", presetGroupBox() ) ),
 		_sliderCylinderRadius( Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, _groupboxCylinder ) ),
 		_checkBoxCylinderColorBlending( Helper::makeQObject<QCheckBox>( "Blend colors", _groupboxCylinder ) ),
+		_sliderCylinderOpacity( Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, _groupboxCylinder ) ),
 		_groupboxRibbon( Helper::makeQObject<HideableGroupBox>( "Ribbons", presetGroupBox() ) ),
 		_checkBoxRibbonColorBlending( Helper::makeQObject<QCheckBox>( "Blend colors", _groupboxRibbon ) ),
+		_sliderRibbonOpacity( Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, _groupboxRibbon ) ),
 		_groupboxSes( Helper::makeQObject<HideableGroupBox>( "SES", presetGroupBox() ) ),
 		_comboBoxSesComputeMode( Helper::makeQObject<QComboBox>( _groupboxSes ) ),
 		_checkBoxSesPolymer( Helper::makeQObject<QCheckBox>( "Polymer", _groupboxSes ) ),
 		_checkBoxSesCarbohydrate( Helper::makeQObject<QCheckBox>( "Carbohydrate", _groupboxSes ) ),
 		_checkBoxSesLigand( Helper::makeQObject<QCheckBox>( "Ligand", _groupboxSes ) ),
 		_checkBoxSesOthers( Helper::makeQObject<QCheckBox>( "Others", _groupboxSes ) ),
-		_sliderSesProbeRadius( Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, _groupboxSes ) )
+		_sliderSesProbeRadius( Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, _groupboxSes ) ),
+		_sliderSesOpacity( Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, _groupboxSes ) )
 	{
 		using namespace Renderer;
 
@@ -49,6 +53,11 @@ namespace VTX::UI::QT::Widget::Library
 		_sliderSphereRadiusFixed->setMaximum( RADIUS_SPHERE_FIXED_MAX );
 		_sliderSphereRadiusFixed->setSuffix( QStringLiteral( u"\u00C5" ) );
 
+		_groupboxSphere->addWidget( Helper::makeQObject<QLabel>( "Opacity", _groupboxSphere ) );
+		_groupboxSphere->addWidget( _sliderSphereOpacity );
+		_sliderSphereOpacity->setMinimum( OPACITY_MIN );
+		_sliderSphereOpacity->setMaximum( OPACITY_MAX );
+
 		// Cylinder.
 		addWidget( _groupboxCylinder );
 
@@ -60,10 +69,20 @@ namespace VTX::UI::QT::Widget::Library
 
 		_groupboxCylinder->addWidget( _checkBoxCylinderColorBlending );
 
+		_groupboxCylinder->addWidget( Helper::makeQObject<QLabel>( "Opacity", _groupboxCylinder ) );
+		_groupboxCylinder->addWidget( _sliderCylinderOpacity );
+		_sliderCylinderOpacity->setMinimum( OPACITY_MIN );
+		_sliderCylinderOpacity->setMaximum( OPACITY_MAX );
+
 		// Ribbon.
 		addWidget( _groupboxRibbon );
 
 		_groupboxRibbon->addWidget( _checkBoxRibbonColorBlending );
+
+		_groupboxRibbon->addWidget( Helper::makeQObject<QLabel>( "Opacity", _groupboxRibbon ) );
+		_groupboxRibbon->addWidget( _sliderRibbonOpacity );
+		_sliderRibbonOpacity->setMinimum( OPACITY_MIN );
+		_sliderRibbonOpacity->setMaximum( OPACITY_MAX );
 
 		// SES.
 		addWidget( _groupboxSes );
@@ -84,6 +103,11 @@ namespace VTX::UI::QT::Widget::Library
 		_sliderSesProbeRadius->setMinimum( SES_PROBE_RADIUS_MIN );
 		_sliderSesProbeRadius->setMaximum( SES_PROBE_RADIUS_MAX );
 		_sliderSesProbeRadius->setSuffix( QStringLiteral( u"\u00C5" ) );
+
+		_groupboxSes->addWidget( Helper::makeQObject<QLabel>( "Opacity", _groupboxSes ) );
+		_groupboxSes->addWidget( _sliderSesOpacity );
+		_sliderSesOpacity->setMinimum( OPACITY_MIN );
+		_sliderSesOpacity->setMaximum( OPACITY_MAX );
 
 		// Connect widget callbacks.
 		connect(
@@ -114,6 +138,12 @@ namespace VTX::UI::QT::Widget::Library
 		);
 
 		connect(
+			_sliderSphereOpacity,
+			&EditableSlider::valueChanged,
+			[ this ]( const float p_value ) { _changeValue<E_REPRESENTATION_VALUES::SPHERE_OPACITY, float>( p_value ); }
+		);
+
+		connect(
 			_groupboxCylinder,
 			&HideableGroupBox::toggled,
 			[ this ]( const bool p_checked ) { _changeValue<E_REPRESENTATION_VALUES::HAS_CYLINDER, bool>( p_checked ); }
@@ -134,6 +164,13 @@ namespace VTX::UI::QT::Widget::Library
 		);
 
 		connect(
+			_sliderCylinderOpacity,
+			&EditableSlider::valueChanged,
+			[ this ]( const float p_value )
+			{ _changeValue<E_REPRESENTATION_VALUES::CYLINDER_OPACITY, float>( p_value ); }
+		);
+
+		connect(
 			_groupboxRibbon,
 			&HideableGroupBox::toggled,
 			[ this ]( const bool p_checked ) { _changeValue<E_REPRESENTATION_VALUES::HAS_RIBBON, bool>( p_checked ); }
@@ -144,6 +181,12 @@ namespace VTX::UI::QT::Widget::Library
 			&QCheckBox::toggled,
 			[ this ]( const bool p_checked )
 			{ _changeValue<E_REPRESENTATION_VALUES::RIBBON_COLOR_BLENDING, bool>( p_checked ); }
+		);
+
+		connect(
+			_sliderRibbonOpacity,
+			&EditableSlider::valueChanged,
+			[ this ]( const float p_value ) { _changeValue<E_REPRESENTATION_VALUES::RIBBON_OPACITY, float>( p_value ); }
 		);
 
 		connect(
@@ -189,6 +232,12 @@ namespace VTX::UI::QT::Widget::Library
 			{ _changeValue<E_REPRESENTATION_VALUES::SES_PROBE_RADIUS, float>( p_value ); }
 		);
 
+		connect(
+			_sliderSesOpacity,
+			&EditableSlider::valueChanged,
+			[ this ]( const float p_value ) { _changeValue<E_REPRESENTATION_VALUES::SES_OPACITY, float>( p_value ); }
+		);
+
 		// Enable SES if available.
 		_refreshCUDAState();
 		_rendererReadyConnection
@@ -231,16 +280,23 @@ namespace VTX::UI::QT::Widget::Library
 		const QSignalBlocker blocker13( _checkBoxSesLigand );
 		const QSignalBlocker blocker14( _checkBoxSesOthers );
 		const QSignalBlocker blocker15( _sliderSesProbeRadius );
+		const QSignalBlocker blocker16( _sliderSphereOpacity );
+		const QSignalBlocker blocker17( _sliderCylinderOpacity );
+		const QSignalBlocker blocker18( _sliderRibbonOpacity );
+		const QSignalBlocker blocker19( _sliderSesOpacity );
 
 		_groupboxSphere->setChecked( preset.hasSphere );
 		_comboBoxSphereRadiusType->setCurrentIndex( preset.isRadiusSphereFixed ? 1 : 0 );
 		_sliderSphereRadiusAdd->setValue( preset.radiusSphereAdd );
 		_sliderSphereRadiusFixed->setValue( preset.radiusSphereFixed );
+		_sliderSphereOpacity->setValue( preset.sphereOpacity );
 		_groupboxCylinder->setChecked( preset.hasCylinder );
 		_sliderCylinderRadius->setValue( preset.radiusCylinder );
 		_checkBoxCylinderColorBlending->setChecked( preset.cylinderColorBlending );
+		_sliderCylinderOpacity->setValue( preset.cylinderOpacity );
 		_groupboxRibbon->setChecked( preset.hasRibbon );
 		_checkBoxRibbonColorBlending->setChecked( preset.ribbonColorBlending );
+		_sliderRibbonOpacity->setValue( preset.ribbonOpacity );
 		_groupboxSes->setChecked( preset.hasSes );
 		_comboBoxSesComputeMode->setCurrentIndex(
 			Util::Enum::hasAnyBit( preset.sesComputeMode, Renderer::E_SES_COMPUTE_MODE::MIXED ) ? 1 : 0
@@ -258,6 +314,7 @@ namespace VTX::UI::QT::Widget::Library
 			Util::Enum::hasAnyBit( preset.sesComputeMode, Renderer::E_SES_COMPUTE_MODE::OTHERS )
 		);
 		_sliderSesProbeRadius->setValue( preset.sesProbeRadius );
+		_sliderSesOpacity->setValue( preset.sesOpacity );
 
 		_applyLogic( preset );
 	}
