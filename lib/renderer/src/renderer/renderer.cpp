@@ -436,10 +436,10 @@ namespace VTX::Renderer
 			return;
 		}
 
+		_markDirty( E_RENDERER_DIRTY::NEED_UPDATE );
 		_impl->removedSystems.emplace_back( it->second.model );
 		_impl->dirtySystems.erase( p_key );
 		_impl->systems.erase( it );
-		_markDirty( E_RENDERER_DIRTY::NEED_UPDATE );
 	}
 
 	void Renderer::addMesh( const Source::Key p_key, const Mat4f & p_transform )

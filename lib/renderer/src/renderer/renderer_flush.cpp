@@ -111,6 +111,15 @@ namespace VTX::Renderer
 
 	void Renderer::Flush::_registerResources()
 	{
+		std::unordered_map<Desc::Handle, Index> sesOffsets;
+		for ( const auto & [ key, system ] : _impl.systems )
+		{
+			if ( _impl.geometries.ses.built( system.model ) )
+			{
+				sesOffsets.emplace( system.model, _impl.layouts.atoms.offset( system.model ) );
+			}
+		}
+
 		Builder::System::Registry::clearSystemRanges( _impl.layouts, _impl.geometries );
 		Builder::MeshRegistry::clear( _impl.layouts, _impl.geometries );
 		_geometryRefreshSystems.clear();
@@ -121,6 +130,13 @@ namespace VTX::Renderer
 				_impl.geometries, _impl.layouts, system.model, _systemSource().topology( key )
 			);
 			_geometryRefreshSystems.insert( key );
+		}
+		for ( const auto & [ model, offset ] : sesOffsets )
+		{
+			if ( _impl.layouts.atoms.offset( model ) != offset )
+			{
+				_impl.geometries.ses.invalidateForRecompute( model );
+			}
 		}
 		for ( const auto & [ key, mesh ] : _impl.meshes )
 		{
