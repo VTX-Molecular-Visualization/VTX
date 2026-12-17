@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <util/color/gradient.hpp>
 #include <util/color/rgba.hpp>
 
 TEST_CASE( "Util::Color::Rgba::Operators", "[unit]" )
@@ -67,4 +68,23 @@ TEST_CASE( "Util::Color::Rgba::Oklab", "[unit]" )
 	CHECK_THAT( back.g(), WithinAbs( color.g(), 1e-3f ) );
 	CHECK_THAT( back.b(), WithinAbs( color.b(), 1e-3f ) );
 	CHECK( back.a() == color.a() );
+}
+
+TEST_CASE( "Util::Color::Gradient::Tables", "[unit]" )
+{
+	using namespace VTX::Util::Color;
+
+	for ( size_t i = 0; i < GRADIENT_COUNT; ++i )
+	{
+		const auto colors = getGradientColors( static_cast<E_GRADIENT>( i ) );
+		REQUIRE( colors.size() == GRADIENT_SIZE );
+	}
+
+	const auto gray = getGradientColors( E_GRADIENT::GRAY_C );
+	CHECK( gray.front() == Rgba( 0.f, 0.f, 0.f ) );
+	CHECK( gray.back() == Rgba( 1.f, 1.f, 1.f ) );
+	for ( size_t i = 1; i < gray.size(); ++i )
+	{
+		CHECK( gray[ i ].r() >= gray[ i - 1 ].r() );
+	}
 }

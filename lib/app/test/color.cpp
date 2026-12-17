@@ -6,12 +6,10 @@
 #include <app/helper/system.hpp>
 #include <app/services.hpp>
 #include <app/system/color.hpp>
-#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <core/struct/property.hpp>
 #include <core/struct/topology.hpp>
 #include <optional>
-#include <renderer/color.hpp>
 #include <string>
 #include <util/action_manager.hpp>
 #include <vector>
@@ -39,7 +37,7 @@ TEST_CASE( "VTX_APP - Color - Property color scheme is exclusive", "[integration
 	const std::vector<std::string> numericNames = Helper::Property::getNumericNames( system, E_SYSTEM_ITEM::ATOM );
 	CHECK( numericNames == std::vector<std::string> { "score" } );
 
-	const System::PropertyColor propertyColor { "score", E_SYSTEM_ITEM::ATOM, System::E_GRADIENT::BATLOW };
+	const System::PropertyColor propertyColor { "score", E_SYSTEM_ITEM::ATOM, Util::Color::E_GRADIENT::BATLOW };
 	ACTION().execute<Action::Color::Add>( system, E_SYSTEM_ITEM::SYSTEM, propertyColor );
 
 	REQUIRE( color.propertyColorAtoms.contains( propertyColor ) );
@@ -94,30 +92,10 @@ TEST_CASE( "VTX_APP - Color - Selection ignores non-numeric properties", "[integ
 
 	ACTION().execute<Action::Selection::SelectAll>();
 	ACTION().execute<Action::Color::AddSelected>(
-		System::PropertyColor { "score", E_SYSTEM_ITEM::ATOM, System::E_GRADIENT::BATLOW }
+		System::PropertyColor { "score", E_SYSTEM_ITEM::ATOM, Util::Color::E_GRADIENT::BATLOW }
 	);
 
 	CHECK( color.propertyColorAtoms.empty() );
 	CHECK( Helper::System::countAssignedColorAtoms( color ) == topology.getAtomCount() );
 	CHECK( Helper::System::getColorScheme( { system, E_SYSTEM_ITEM::SYSTEM } ) == scheme );
-}
-
-TEST_CASE( "VTX_APP - Color - Gradient tables fill a palette page", "[unit][color]" )
-{
-	using namespace VTX;
-	using namespace App;
-
-	for ( size_t i = 0; i < System::GRADIENT_COUNT; ++i )
-	{
-		const auto colors = System::getGradientColors( static_cast<System::E_GRADIENT>( i ) );
-		REQUIRE( colors.size() == Renderer::Color::PAGE_SIZE );
-	}
-
-	const auto gray = System::getGradientColors( System::E_GRADIENT::GRAY_C );
-	CHECK( gray.front() == Util::Color::Rgba( 0.f, 0.f, 0.f ) );
-	CHECK( gray.back() == Util::Color::Rgba( 1.f, 1.f, 1.f ) );
-	for ( size_t i = 1; i < gray.size(); ++i )
-	{
-		CHECK( gray[ i ].r() >= gray[ i - 1 ].r() );
-	}
 }
