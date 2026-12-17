@@ -140,7 +140,7 @@ namespace VTX::Renderer
 		 * @brief Convert the pool to a dense vector, with a default value for missing resources.
 		 */
 		template<typename U, typename F>
-		std::vector<U> toDense( const U & p_default, F && p_transform ) const
+		std::vector<U> toHandleArray( const U & p_default, F && p_transform ) const
 		{
 			std::vector<U> dense( _resources.size(), p_default );
 			for ( const Entry entry : entries() )
@@ -310,8 +310,8 @@ namespace VTX::Renderer
 		auto entries() const { return _pool.entries(); }
 
 		template<typename U, typename F>
-		std::vector<U> toDense( const U & p_default, F && p_transform ) const
-		{ return _pool.toDense( p_default, std::forward<F>( p_transform ) ); }
+		std::vector<U> toHandleArray( const U & p_default, F && p_transform ) const
+		{ return _pool.toHandleArray( p_default, std::forward<F>( p_transform ) ); }
 
 	  private:
 		/**

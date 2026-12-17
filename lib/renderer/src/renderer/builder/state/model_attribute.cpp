@@ -20,7 +20,7 @@ namespace VTX::Renderer::Builder::State
 		const ResourceHandler<Cache::Model, Source::Key> & p_models
 	)
 	{
-		return p_models.toDense(
+		return p_models.toHandleArray(
 			_build( p_camera, Mat4f { 1.f } ),
 			[ & ]( const Cache::Model & p_model ) { return _build( p_camera, p_model.transform ); }
 		);

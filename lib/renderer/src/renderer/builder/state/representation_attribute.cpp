@@ -69,7 +69,7 @@ namespace VTX::Renderer::Builder::State
 	{
 		const Data fallback = _build( VTX::Renderer::Representation {} );
 
-		std::vector<Data> data = p_representations.toDense(
+		std::vector<Data> data = p_representations.toHandleArray(
 			fallback, []( const Cache::Representation & p_representation ) { return _build( p_representation.data ); }
 		);
 		if ( data.empty() )
