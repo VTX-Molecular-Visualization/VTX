@@ -7,58 +7,6 @@ namespace VTX::Renderer::Builder::System
 {
 	namespace
 	{
-		std::vector<PaletteIndex> _buildTopologyColors( const Cache::System & p_system )
-		{
-			const Core::Struct::Topology & topology = *p_system.data.topology;
-			std::vector<PaletteIndex>	   residues( topology.getResidueCount() );
-			[[maybe_unused]] size_t		   count = 0;
-
-			for ( const auto & [ scheme, ranges ] : *p_system.data.colorSchemeSecondaryStructureResidues )
-			{
-				if ( scheme == E_COLOR_SCHEME_SECONDARY_STRUCTURE::STRUCTURE )
-				{
-					for ( const Index residue : ranges )
-					{
-						residues[ residue ]
-							= Color::getColorIndex( topology.getResidueSecondaryStructureType( residue ) );
-					}
-				}
-				else if ( scheme == E_COLOR_SCHEME_SECONDARY_STRUCTURE::CHAIN )
-				{
-					for ( const Index residue : ranges )
-					{
-						const Index chain	= topology.getResidueChainIndex( residue );
-						residues[ residue ] = Color::getColorIndex( topology.getChainName( chain ) );
-					}
-				}
-				else if ( scheme == E_COLOR_SCHEME_SECONDARY_STRUCTURE::RESIDUE )
-				{
-					for ( const Index residue : ranges )
-					{
-						residues[ residue ] = Color::getColorIndex( topology.getResidueSymbol( residue ) );
-					}
-				}
-				else
-				{
-					assert( false && "Unsupported secondary structure color scheme." );
-				}
-
-				count += ranges.count();
-			}
-			for ( const auto & [ colorIndex, ranges ] : *p_system.data.customSecondaryStructureColorResidues )
-			{
-				for ( const Index residue : ranges )
-				{
-					residues[ residue ] = colorIndex;
-				}
-				count += ranges.count();
-			}
-
-			assert( count == topology.getResidueCount() );
-
-			return residues;
-		}
-
 		template<typename T, typename F>
 		std::vector<T> _gather( const ResidueAttribute::Construction & p_construction, F && p_value )
 		{
@@ -72,21 +20,23 @@ namespace VTX::Renderer::Builder::System
 		}
 	} // namespace
 
-	std::vector<UID32> ResidueAttribute::buildIds( const Cache::System & p_system, const Construction & p_construction )
+	std::vector<UID32> ResidueAttribute::buildIds(
+		const Util::Math::Range<UID32> & p_residueUids,
+		const Construction &			 p_construction
+	)
 	{
 		return _gather<UID32>(
 			p_construction,
-			[ & ]( const Construction::Data & p_residue )
-			{ return p_system.data.residueUids->first + p_residue.index; }
+			[ & ]( const Construction::Data & p_residue ) { return p_residueUids.first + p_residue.index; }
 		);
 	}
 
 	std::vector<uint8_t> ResidueAttribute::buildTypes(
-		const Cache::System & p_system,
-		const Construction &  p_construction
+		const Core::Struct::Topology & p_topology,
+		const Construction &		   p_construction
 	)
 	{
-		const auto & secondaryStructures = p_system.data.topology->residueSecondaryStructureTypes;
+		const auto & secondaryStructures = p_topology.residueSecondaryStructureTypes;
 
 		return _gather<uint8_t>(
 			p_construction,
@@ -96,11 +46,13 @@ namespace VTX::Renderer::Builder::System
 	}
 
 	std::vector<PaletteIndex> ResidueAttribute::buildColors(
-		const Cache::System & p_system,
-		const Construction &  p_construction
+		const Source::System & p_source,
+		const Source::Key	   p_system,
+		const Construction &   p_construction
 	)
 	{
-		const std::vector<PaletteIndex> topologyColors = _buildTopologyColors( p_system );
+		std::vector<PaletteIndex> topologyColors( p_source.topology( p_system ).getResidueCount() );
+		p_source.fillResidueColors( p_system, topologyColors );
 
 		return _gather<PaletteIndex>(
 			p_construction, [ & ]( const Construction::Data & p_residue ) { return topologyColors[ p_residue.index ]; }
@@ -122,16 +74,16 @@ namespace VTX::Renderer::Builder::System
 		);
 	}
 
-	std::vector<Flag> ResidueAttribute::buildFlags(
-		const Construction &  p_construction,
-		std::span<const Flag> p_atomFlags
+	std::vector<Layout::Flag> ResidueAttribute::buildFlags(
+		const Construction &		  p_construction,
+		std::span<const Layout::Flag> p_atomFlags
 	)
 	{
-		constexpr Flag selection = toUnderlying( E_ELEMENT_FLAGS::SELECTION );
+		constexpr Layout::Flag selection = toUnderlying( Layout::E_ELEMENT_FLAGS::SELECTION );
 
-		return _gather<Flag>(
+		return _gather<Layout::Flag>(
 			p_construction,
-			[ & ]( const Construction::Data & p_residue ) -> Flag
+			[ & ]( const Construction::Data & p_residue ) -> Layout::Flag
 			{
 				assert( p_residue.ca < p_atomFlags.size() );
 				return ( p_atomFlags[ p_residue.ca ] & selection ) ? selection : 0;
