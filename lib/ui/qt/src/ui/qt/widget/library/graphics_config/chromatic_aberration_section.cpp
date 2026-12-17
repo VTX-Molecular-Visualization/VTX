@@ -16,8 +16,8 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		Section( "Chromatic aberration", p_parent )
 	{
 		using namespace Renderer;
-		const float minimum = _toUi( CHROMAB_RGB_MAX );
-		const float maximum = _toUi( CHROMAB_RGB_MIN );
+		const float minimum = _toUi( Config::CHROMAB_RGB_MAX );
+		const float maximum = _toUi( Config::CHROMAB_RGB_MIN );
 		addWidget( Helper::makeQObject<QLabel>( "Red", this ) );
 		_sliderRed = Helper::makeQObject<EditableSlider>( Qt::Orientation::Horizontal, this );
 		addWidget( _sliderRed );
@@ -52,7 +52,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 				 { _changeValue<E_GRAPHICS_CONFIG_VALUES::CHROMAB_BLUE, float>( _fromUi( p_value ) ); } );
 	}
 
-	void ChromaticAberrationSection::setConfig( const Entity p_preset, const VTX::Renderer::GraphicsConfig & p_config )
+	void ChromaticAberrationSection::setConfig( const Entity p_preset, const App::Preset::GraphicsConfig & p_config )
 	{
 		_setCurrentPreset( p_preset );
 		const QSignalBlocker blockerGroup( this );
@@ -60,7 +60,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		const QSignalBlocker blockerGreen( _sliderGreen );
 		const QSignalBlocker blockerBlue( _sliderBlue );
 		const auto			 config
-			= p_config.chromaticAberration.value_or( VTX::Renderer::ChromaticAberrationConfig {} );
+			= p_config.chromaticAberration.value_or( VTX::Renderer::Config::ChromaticAberration {} );
 		setChecked( p_config.chromaticAberration.has_value() );
 		_sliderRed->setValue( _toUi( config.red ) );
 		_sliderGreen->setValue( _toUi( config.green ) );

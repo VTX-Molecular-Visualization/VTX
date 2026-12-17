@@ -1,6 +1,9 @@
 #pragma once
 
 #include "app/ecs.hpp"
+#include "app/preset/color_layout.hpp"
+#include "app/preset/graphics_config.hpp"
+#include "app/preset/representation.hpp"
 
 namespace VTX::Renderer
 {
@@ -21,7 +24,7 @@ namespace VTX::App::PythonBinding::Preset
 		Entity entity = InvalidEntity;
 	};
 
-	using ColorLayoutHandle	   = Handle<Renderer::Color::Layout>;
-	using GraphicsConfigHandle = Handle<Renderer::GraphicsConfig>;
-	using RepresentationHandle = Handle<Renderer::Representation>;
+	using ColorLayoutHandle	   = Handle<App::Preset::ColorLayout>;
+	using GraphicsConfigHandle = Handle<App::Preset::GraphicsConfig>;
+	using RepresentationHandle = Handle<App::Preset::Representation>;
 } // namespace VTX::App::PythonBinding::Preset

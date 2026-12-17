@@ -27,12 +27,12 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		);
 	}
 
-	void SelectionSection::setConfig( const Entity p_preset, const VTX::Renderer::GraphicsConfig & p_config )
+	void SelectionSection::setConfig( const Entity p_preset, const App::Preset::GraphicsConfig & p_config )
 	{
 		_setCurrentPreset( p_preset );
 		const QSignalBlocker blockerGroup( this );
 		const QSignalBlocker blockerColor( _colorPicker );
-		const auto			 config = p_config.selection.value_or( VTX::Renderer::SelectionConfig {} );
+		const auto			 config = p_config.selection.value_or( VTX::Renderer::Config::Selection {} );
 		setChecked( p_config.selection.has_value() );
 		_colorPicker->setColor( Helper::toQColor( config.color ) );
 	}

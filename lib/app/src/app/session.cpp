@@ -13,7 +13,7 @@
 #include <util/filesystem.hpp>
 #include <util/logger.hpp>
 #include <util/thread/thread_manager.hpp>
-#include <velopack/include/Velopack.hpp>
+#include <Velopack.hpp>
 
 using namespace VTX::Util;
 

@@ -35,6 +35,8 @@ namespace VTX::IO
 
 	namespace
 	{
+		using NameIdMap = std::unordered_map<std::string, uint>;
+
 		void _computeSpatialData(
 			const std::span<const Vec3f>   p_positions,
 			VTX::Util::Math::AABB &		   p_aabb,
@@ -148,6 +150,9 @@ namespace VTX::IO
 			p_topology.initResidues( residueCount );
 			p_topology.initAtoms( static_cast<Index>( _currentFrame.size() ) );
 
+			NameIdMap residueNameIdMap { { "", 0 } };
+			NameIdMap atomNameIdMap { { "", 0 } };
+
 			for ( Index residueIdx = 0; residueIdx < residueCount; ++residueIdx )
 			{
 				if ( _stopToken.stop_requested() )
@@ -221,7 +226,7 @@ namespace VTX::IO
 				p_topology.residueChainIndexes[ residueIdx ]	 = currentChainIndex;
 				p_topology.residueFirstAtomIndexes[ residueIdx ] = residueFirstAtomIndex;
 				p_topology.residueAtomCounts[ residueIdx ]		 = static_cast<Index>( _currentResidue->size() );
-				_fillResidue( p_categories, residueIdx, residueIdx, p_topology );
+				_fillResidue( p_categories, residueIdx, residueIdx, p_topology, residueNameIdMap );
 
 				bool  isFirstAtomInResidue = true;
 				Index previousAtomIndex	   = INVALID_INDEX;
@@ -237,7 +242,7 @@ namespace VTX::IO
 						break;
 					}
 
-					_fillAtom( atomIndex, atomIndex, residueIdx, p_topology );
+					_fillAtom( atomIndex, atomIndex, residueIdx, p_topology, atomNameIdMap );
 
 					previousAtomIndex	 = atomIndex;
 					isFirstAtomInResidue = false;
@@ -270,6 +275,7 @@ namespace VTX::IO
 				p_topology.chainResidueCounts[ currentChainIndex ] = currentChainResidueCount;
 			}
 
+			_shrinkCategoryResidues( p_topology );
 			_fillBonds( p_topology );
 			_computeSpatialData( _firstFrame, p_aabb, p_atomGrid );
 			_recomputeMissingData( p_topology, _firstFrame, p_atomGrid );
@@ -303,6 +309,13 @@ namespace VTX::IO
 			// Retopologized.
 			if ( not _atomOriginalIndexes.empty() )
 			{
+				if ( pos.size() != _atomOriginalIndexes.size() )
+				{
+					throw IOException(
+						"Frame {} has {} atoms, {} expected", p_frameIndex, pos.size(), _atomOriginalIndexes.size()
+					);
+				}
+
 				for ( size_t i = 0; i < pos.size(); ++i )
 				{
 					const Index sourceAtomIndex = _atomOriginalIndexes[ i ];
@@ -333,6 +346,26 @@ namespace VTX::IO
 			_currentFrameIdx		   = -1;
 			_firstFrame				   = Frame {};
 			_hasSecondaryStructureData = false;
+		}
+
+		void setAtomOriginalIndexes( std::vector<Index> p_atomOriginalIndexes )
+		{
+			const size_t atomCount = _currentFrame.size();
+			if ( p_atomOriginalIndexes.size() != atomCount )
+			{
+				throw IOException(
+					"Atom count mismatch between trajectory ({}) and system ({})",
+					atomCount,
+					p_atomOriginalIndexes.size()
+				);
+			}
+
+			_atomOriginalIndexes = std::move( p_atomOriginalIndexes );
+
+			if ( not _firstFrame.empty() )
+			{
+				_remapFirstFrame();
+			}
 		}
 
 	  private:
@@ -419,6 +452,7 @@ namespace VTX::IO
 			std::vector<Residue>				   residues;
 			std::unordered_map<std::string, Index> chainNameToIndex;
 			std::vector<Index>					   oldAtomToNewAtom( _currentFrame.size(), INVALID_INDEX );
+			std::vector<Index>					   oldResidueToNewResidue( _residues->size(), INVALID_INDEX );
 			Topology							   topology;
 
 			chains.reserve( _residues->size() );
@@ -539,6 +573,9 @@ namespace VTX::IO
 			topology.initAtoms( static_cast<Index>( _currentFrame.size() ) );
 			_atomOriginalIndexes.resize( _currentFrame.size() );
 
+			NameIdMap residueNameIdMap { { "", 0 } };
+			NameIdMap atomNameIdMap { { "", 0 } };
+
 			Index targetResidueIndex = 0;
 			Index targetAtomIndex	 = 0;
 
@@ -575,7 +612,10 @@ namespace VTX::IO
 					}
 					else
 					{
-						_fillResidue( p_categories, residue.sourceResidueIndex, targetResidueIndex, topology );
+						_fillResidue(
+							p_categories, residue.sourceResidueIndex, targetResidueIndex, topology, residueNameIdMap
+						);
+						oldResidueToNewResidue[ residue.sourceResidueIndex ] = targetResidueIndex;
 					}
 
 					for ( const Index sourceAtomIndex : residue.atomIndexes )
@@ -583,7 +623,7 @@ namespace VTX::IO
 						oldAtomToNewAtom[ sourceAtomIndex ]		= targetAtomIndex;
 						_atomOriginalIndexes[ targetAtomIndex ] = sourceAtomIndex;
 
-						_fillAtom( sourceAtomIndex, targetAtomIndex, targetResidueIndex, topology );
+						_fillAtom( sourceAtomIndex, targetAtomIndex, targetResidueIndex, topology, atomNameIdMap );
 						targetAtomIndex++;
 					}
 
@@ -591,28 +631,56 @@ namespace VTX::IO
 				}
 			}
 
+			_shrinkCategoryResidues( topology );
 			_fillBonds( topology, oldAtomToNewAtom );
-			{
-				Frame remappedFirstFrame;
-				remappedFirstFrame.resize( _atomOriginalIndexes.size() );
-				for ( Index atomIndex = 0; atomIndex < static_cast<Index>( _atomOriginalIndexes.size() ); ++atomIndex )
-				{
-					remappedFirstFrame[ atomIndex ] = _firstFrame[ _atomOriginalIndexes[ atomIndex ] ];
-				}
-				_firstFrame = std::move( remappedFirstFrame );
-			}
+			_remapFirstFrame();
 			_computeSpatialData( _firstFrame, p_aabb, p_atomGrid );
 			_recomputeMissingData( topology, _firstFrame, p_atomGrid );
 			p_topology = std::move( topology );
 			// Keep track of original atom indexes for trajectory remapping.
-			p_topology.atomOriginalIndexes = _atomOriginalIndexes;
+			p_topology.atomOriginalIndexes		  = _atomOriginalIndexes;
+			p_topology.atomIndexesFromOriginal	  = std::move( oldAtomToNewAtom );
+			p_topology.residueIndexesFromOriginal = std::move( oldResidueToNewResidue );
+		}
+
+		void _remapFirstFrame()
+		{
+			Frame remappedFirstFrame;
+			remappedFirstFrame.resize( _atomOriginalIndexes.size() );
+			for ( Index atomIndex = 0; atomIndex < static_cast<Index>( _atomOriginalIndexes.size() ); ++atomIndex )
+			{
+				remappedFirstFrame[ atomIndex ] = _firstFrame[ _atomOriginalIndexes[ atomIndex ] ];
+			}
+			_firstFrame = std::move( remappedFirstFrame );
+		}
+
+		static uint _getNameId(
+			std::vector<std::string> & p_dictionary,
+			NameIdMap &				   p_nameIdMap,
+			const std::string &		   p_name
+		)
+		{
+			const auto [ it, inserted ] = p_nameIdMap.try_emplace( p_name, static_cast<uint>( p_dictionary.size() ) );
+			if ( inserted )
+			{
+				p_dictionary.emplace_back( p_name );
+			}
+			return it->second;
+		}
+
+		static void _shrinkCategoryResidues( Topology & p_topology )
+		{
+			for ( std::vector<Index> & residues : p_topology.categoryResidues )
+			{
+				residues.shrink_to_fit();
+			}
 		}
 
 		static void _fillArtificialResidue( const Index p_targetResidueIndex, Topology & p_topology )
 		{
 			p_topology.residueOriginalIds[ p_targetResidueIndex ] = INVALID_INDEX;
 			p_topology.residueSymbols[ p_targetResidueIndex ]	  = Residue::SYMBOL::UNKNOWN;
-			p_topology.residueNames[ p_targetResidueIndex ]		  = "";
+			p_topology.residueNameIds[ p_targetResidueIndex ]	  = 0;
 			p_topology.residueCategories[ p_targetResidueIndex ]  = Category::TYPE::UNKNOWN;
 			p_topology.categoryResidues[ toUnderlying( Category::TYPE::UNKNOWN ) ].push_back( p_targetResidueIndex );
 			p_topology.residueSecondaryStructureTypes[ p_targetResidueIndex ] = SecondaryStructure::TYPE::UNKNOWN;
@@ -622,7 +690,8 @@ namespace VTX::IO
 			const Category::Dictionary & p_categories,
 			const Index					 p_sourceResidueIndex,
 			const Index					 p_targetResidueIndex,
-			Topology &					 p_topology
+			Topology &					 p_topology,
+			NameIdMap &					 p_residueNameIdMap
 		)
 		{
 			_currentResidue = &( ( *_residues )[ p_sourceResidueIndex ] );
@@ -632,7 +701,8 @@ namespace VTX::IO
 
 			p_topology.residueOriginalIds[ p_targetResidueIndex ] = residueId;
 			p_topology.residueSymbols[ p_targetResidueIndex ]	  = Residue::getSymbolFromName( residueName );
-			p_topology.residueNames[ p_targetResidueIndex ]		  = residueName;
+			p_topology.residueNameIds[ p_targetResidueIndex ]
+				= _getNameId( p_topology.residueNameDictionary, p_residueNameIdMap, residueName );
 
 			const Category::TYPE category						 = Category::get( p_categories, residueName );
 			p_topology.residueCategories[ p_targetResidueIndex ] = category;
@@ -651,7 +721,8 @@ namespace VTX::IO
 			const Index p_sourceAtomIndex,
 			const Index p_targetAtomIndex,
 			const Index p_targetResidueIndex,
-			Topology &	p_topology
+			Topology &	p_topology,
+			NameIdMap & p_atomNameIdMap
 		)
 		{
 			_currentAtom	  = &_currentFrame[ p_sourceAtomIndex ];
@@ -660,7 +731,8 @@ namespace VTX::IO
 			const Atom::SYMBOL atomSymbol = Atom::getSymbolFromString( _currentAtom->type() );
 
 			p_topology.atomResidueIndexes[ p_targetAtomIndex ] = p_targetResidueIndex;
-			p_topology.atomNames[ p_targetAtomIndex ]		   = _currentAtom->name();
+			p_topology.atomNameIds[ p_targetAtomIndex ]
+				= _getNameId( p_topology.atomNameDictionary, p_atomNameIdMap, _currentAtom->name() );
 			p_topology.atomSymbols[ p_targetAtomIndex ]		   = atomSymbol;
 		}
 
@@ -818,6 +890,9 @@ namespace VTX::IO
 	void SystemReader::get( Frame & p_f, const FrameIndex p_i ) { _impl->get( p_i, p_f ); }
 
 	void SystemReader::releaseTopologyData() { _impl->releaseTopologyData(); }
+
+	void SystemReader::setAtomOriginalIndexes( std::vector<Index> p_atomOriginalIndexes )
+	{ _impl->setAtomOriginalIndexes( std::move( p_atomOriginalIndexes ) ); }
 
 	void SystemReader::set( const StopToken & p_ ) noexcept { _impl->set( p_ ); }
 

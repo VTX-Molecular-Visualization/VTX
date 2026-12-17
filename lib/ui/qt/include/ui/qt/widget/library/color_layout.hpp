@@ -3,12 +3,13 @@
 #include "base_preset_widget.hpp"
 #include "ui/qt/widget/color_picker.hpp"
 #include <QCheckBox>
+#include <app/preset/color_layout.hpp>
 #include <span>
 
 namespace VTX::UI::QT::Widget::Library
 {
 
-	class ColorLayout final : public BasePresetWidget<VTX::Renderer::Color::Layout>
+	class ColorLayout final : public BasePresetWidget<VTX::App::Preset::ColorLayout>
 	{
 	  public:
 		ColorLayout( QWidget * p_parent );

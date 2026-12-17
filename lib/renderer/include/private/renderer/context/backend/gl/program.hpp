@@ -1,68 +1,39 @@
 #pragma once
 
 #include "renderer/context/backend/gl/debug.hpp"
+#include "renderer/shader/compiled_program.hpp"
 #include <array>
-#include <ranges>
-#include <string_view>
+#include <string>
 #include <util/exceptions.hpp>
-#include <util/filesystem.hpp>
 #include <util/types.hpp>
 #include <utility>
-#include <variant>
+#include <vector>
 
 namespace VTX::Renderer::Context::Backend::GL
 {
 	enum struct ENUM_SHADER_TYPE : uint16_t
 	{
-		VERTEX			= GL_VERTEX_SHADER,
-		FRAGMENT		= GL_FRAGMENT_SHADER,
-		GEOMETRY		= GL_GEOMETRY_SHADER,
-		COMPUTE			= GL_COMPUTE_SHADER,
-		TESS_EVALUATION = GL_TESS_EVALUATION_SHADER,
-		TESS_CONTROL	= GL_TESS_CONTROL_SHADER,
-		INVALID			= GL_INVALID_ENUM
+		VERTEX	 = GL_VERTEX_SHADER,
+		FRAGMENT = GL_FRAGMENT_SHADER,
+		COMPUTE	 = GL_COMPUTE_SHADER
 	};
 
 	class Program
 	{
 	  public:
-		Program( const std::string &								   p_name,
-				 const FilePath &									   p_rootPath,
-				 const std::variant<FilePath, std::vector<FilePath>> & p_shaderPaths,
-				 const std::string &								   p_toInject = "",
-				 const std::string &								   p_suffix	  = "" ) : _toInject( p_toInject )
+		Program( const std::string & p_name, Shader::CompiledProgram p_compiled ) :
+			_parameters( std::move( p_compiled.parameters ) )
 		{
-			const std::string name = p_name + p_suffix;
-
-			std::vector<FilePath> paths;
-			if ( std::holds_alternative<FilePath>( p_shaderPaths ) )
-			{
-				for ( const auto & file :
-					  std::filesystem::directory_iterator { p_rootPath / std::get<FilePath>( p_shaderPaths ) } )
-				{
-					// Filter only supported extensions.
-					if ( getShaderType( file ) != ENUM_SHADER_TYPE::INVALID )
-					{
-						paths.emplace_back( file.path() );
-					}
-				}
-			}
-			else
-			{
-				paths = std::get<std::vector<FilePath>>( p_shaderPaths );
-			}
-
-			create( name );
+			create( p_name );
 
 			try
 			{
-				for ( const FilePath & shader : paths )
+				for ( const Shader::CompiledEntryPoint & entryPoint : p_compiled.entryPoints )
 				{
-					const GLuint id = _createShader( p_rootPath / shader, p_toInject, p_suffix );
-					if ( id != GL_INVALID_INDEX )
-					{
-						attachShader( id );
-					}
+					const std::string shaderName = p_name + ":" + entryPoint.name;
+					attachShader( _compileShader(
+						shaderName, _toShaderType( entryPoint.stage ), _toOpenGLBuiltins( entryPoint.code )
+					) );
 				}
 
 				assert( glIsProgram( _id ) );
@@ -83,7 +54,7 @@ namespace VTX::Renderer::Context::Backend::GL
 
 		Program( Program && p_other ) noexcept :
 			_id( std::exchange( p_other._id, GL_INVALID_INDEX ) ), _name( std::move( p_other._name ) ),
-			_toInject( std::move( p_other._toInject ) )
+			_parameters( std::move( p_other._parameters ) )
 		{
 		}
 
@@ -92,9 +63,9 @@ namespace VTX::Renderer::Context::Backend::GL
 			if ( this != &p_other )
 			{
 				destroy();
-				_id		  = std::exchange( p_other._id, GL_INVALID_INDEX );
-				_name	  = std::move( p_other._name );
-				_toInject = std::move( p_other._toInject );
+				_id			= std::exchange( p_other._id, GL_INVALID_INDEX );
+				_name		= std::move( p_other._name );
+				_parameters = std::move( p_other._parameters );
 			}
 
 			return *this;
@@ -113,6 +84,8 @@ namespace VTX::Renderer::Context::Backend::GL
 		}
 
 		void use() const noexcept { glUseProgram( _id ); }
+
+		const std::vector<Shader::Parameter> & parameters() const noexcept { return _parameters; }
 
 		void create( const std::string & p_name )
 		{
@@ -183,75 +156,23 @@ namespace VTX::Renderer::Context::Backend::GL
 			}
 		}
 
-		static ENUM_SHADER_TYPE getShaderType( const FilePath & p_name )
-		{
-			const std::string extension = p_name.extension().string();
-			for ( const auto & [ suffix, type ] : EXTENSIONS )
-			{
-				if ( extension == suffix )
-				{
-					return type;
-				}
-			}
-
-			return ENUM_SHADER_TYPE::INVALID;
-		}
-
 	  private:
-		static constexpr auto EXTENSIONS = std::to_array<std::pair<std::string_view, ENUM_SHADER_TYPE>>(
-			{ { ".vert", ENUM_SHADER_TYPE::VERTEX },
-			  { ".geom", ENUM_SHADER_TYPE::GEOMETRY },
-			  { ".frag", ENUM_SHADER_TYPE::FRAGMENT },
-			  { ".comp", ENUM_SHADER_TYPE::COMPUTE },
-			  { ".tesc", ENUM_SHADER_TYPE::TESS_CONTROL },
-			  { ".tese", ENUM_SHADER_TYPE::TESS_EVALUATION } } );
+		GLuint						   _id = GL_INVALID_INDEX;
+		std::string					   _name;
+		std::vector<Shader::Parameter> _parameters;
 
-		GLuint		_id = GL_INVALID_INDEX;
-		std::string _name;
-		std::string _toInject;
-
-		static GLuint _createShader( const FilePath &	 p_path,
-									 const std::string & p_toInject,
-									 const std::string & p_suffix )
+		static GLuint _compileShader(
+			const std::string &	   p_name,
+			const ENUM_SHADER_TYPE p_type,
+			const std::string &	   p_src
+		)
 		{
-			const std::string name = p_path.filename().string() + p_suffix;
-
-			const ENUM_SHADER_TYPE type = getShaderType( p_path );
-
-			VTX_TRACE( "Creating shader: {}", name );
-
-			GLuint		shaderId = glCreateShader( static_cast<GLenum>( type ) );
-			std::string src;
-			try
-			{
-				src = Util::Filesystem::readPath( p_path );
-				if ( src.empty() )
-				{
-					glDeleteShader( shaderId );
-					return GL_INVALID_INDEX;
-				}
-
-				// Handle injection (after #version).
-				if ( not p_toInject.empty() )
-				{
-					const size_t startPosVersion = src.find( "#version" );
-					assert( startPosVersion != std::string::npos );
-					const size_t endPosVersion = src.find( '\n', startPosVersion );
-					src.insert( endPosVersion + 1, p_toInject );
-				}
-
-				// Handle #include.
-				_handleInclude( src, p_path.parent_path() );
-			}
-			catch ( ... )
-			{
-				glDeleteShader( shaderId );
-				throw;
-			}
+			VTX_TRACE( "Creating shader: {}", p_name );
 
 			// VTX_DEBUG( "{}", src );
 
-			const char * shaderCode = src.c_str();
+			const GLuint shaderId	= glCreateShader( static_cast<GLenum>( p_type ) );
+			const char * shaderCode = p_src.c_str();
 			glShaderSource( shaderId, 1, &shaderCode, nullptr );
 			glCompileShader( shaderId );
 			GLint compiled {};
@@ -259,7 +180,7 @@ namespace VTX::Renderer::Context::Backend::GL
 			if ( compiled == GL_FALSE )
 			{
 				std::string error = "Error compiling shader: ";
-				error += name;
+				error += p_name;
 				error += "\n";
 				error += Debug::getShaderErrors( shaderId );
 				glDeleteShader( shaderId );
@@ -268,38 +189,41 @@ namespace VTX::Renderer::Context::Backend::GL
 
 			assert( glIsShader( shaderId ) );
 
-			VTX_TRACE( "Shader {} created: {}", shaderId, name );
+			VTX_TRACE( "Shader {} created: {}", shaderId, p_name );
 
 			return shaderId;
 		}
 
-		static void _handleInclude( std::string & p_src, const FilePath & p_path )
+		static std::string _toOpenGLBuiltins( std::string p_code )
 		{
-			std::vector<std::string> included;
-			while ( true )
+			const size_t version = p_code.find( "#version" );
+			if ( version == std::string::npos )
 			{
-				const size_t startPosInclude = p_src.find( "#include" );
-				if ( startPosInclude == std::string::npos )
-				{
-					break;
-				}
+				return p_code;
+			}
 
-				const size_t endPosInclude		 = p_src.find( '\n', startPosInclude );
-				std::string	 includeRelativePath = p_src.substr( startPosInclude, endPosInclude - startPosInclude );
-				const size_t startPosPath		 = includeRelativePath.find( '"' );
-				const size_t endPosPath			 = includeRelativePath.find( '"', startPosPath + 1 );
-				includeRelativePath = includeRelativePath.substr( startPosPath + 1, endPosPath - startPosPath - 1 );
+			const size_t lineEnd = p_code.find( '\n', version );
+			if ( lineEnd == std::string::npos )
+			{
+				return p_code;
+			}
 
-				// Check if already included.
-				if ( std::ranges::find( included, includeRelativePath ) != included.end() )
-				{
-					p_src.erase( startPosInclude, endPosInclude - startPosInclude );
-					continue;
-				}
+			p_code.insert(
+				lineEnd + 1,
+				"#define gl_VertexIndex gl_VertexID\n"
+				"#define gl_InstanceIndex ( gl_InstanceID + gl_BaseInstance )\n"
+			);
+			return p_code;
+		}
 
-				const std::string srcInclude = Util::Filesystem::readPath( p_path / includeRelativePath );
-				p_src.replace( startPosInclude, endPosInclude - startPosInclude, srcInclude );
-				included.push_back( includeRelativePath );
+		static ENUM_SHADER_TYPE _toShaderType( const Shader::E_STAGE p_stage )
+		{
+			switch ( p_stage )
+			{
+			case Shader::E_STAGE::VERTEX: return ENUM_SHADER_TYPE::VERTEX;
+			case Shader::E_STAGE::FRAGMENT: return ENUM_SHADER_TYPE::FRAGMENT;
+			case Shader::E_STAGE::COMPUTE: return ENUM_SHADER_TYPE::COMPUTE;
+			default: throw GraphicException( "Unsupported shader stage" );
 			}
 		}
 	};

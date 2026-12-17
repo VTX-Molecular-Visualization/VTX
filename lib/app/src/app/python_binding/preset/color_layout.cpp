@@ -1,8 +1,8 @@
 #include "app/python_binding/preset/color_layout.hpp"
 #include "app/action/color_layout.hpp"
+#include "app/preset/color_layout.hpp"
 #include "app/python_binding/preset/helpers.hpp"
 #include <pybind11/stl.h>
-#include <renderer/color.hpp>
 
 namespace VTX::App::PythonBinding::Preset
 {
@@ -12,7 +12,7 @@ namespace VTX::App::PythonBinding::Preset
 	{
 		Index _resolveColorIndex( const py::ssize_t p_index )
 		{
-			const py::ssize_t size	= static_cast<py::ssize_t>( Renderer::Color::COLOR_LAYOUT_SIZE );
+			const py::ssize_t size	= static_cast<py::ssize_t>( App::Preset::COLOR_LAYOUT_SIZE );
 			const py::ssize_t index = p_index < 0 ? size + p_index : p_index;
 			if ( index < 0 || index >= size )
 			{
@@ -32,9 +32,9 @@ namespace VTX::App::PythonBinding::Preset
 				p_preset, _resolveColorIndex( p_index ), Util::Color::Rgba( p_color ) );
 		}
 
-		void _setColors( const ColorLayoutHandle & p_preset, const Renderer::Color::LayoutArray & p_colors )
+		void _setColors( const ColorLayoutHandle & p_preset, const App::Preset::ColorLayoutArray & p_colors )
 		{
-			executePresetAction<Action::ColorLayout::ChangeAll>( p_preset, Renderer::Color::LayoutArray( p_colors ) );
+			executePresetAction<Action::ColorLayout::ChangeAll>( p_preset, App::Preset::ColorLayoutArray( p_colors ) );
 		}
 
 		void _randomize( const ColorLayoutHandle & p_preset )

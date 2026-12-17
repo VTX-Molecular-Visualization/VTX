@@ -11,14 +11,10 @@ endif()
 
 file(GLOB_RECURSE HEADERS "${CMAKE_CURRENT_LIST_DIR}/../include/*")
 file(GLOB_RECURSE SOURCES "${CMAKE_CURRENT_LIST_DIR}/../src/*")
-file(GLOB_RECURSE HEADERS_VENDORS "${CMAKE_CURRENT_LIST_DIR}/../vendor/*hpp" "${CMAKE_CURRENT_LIST_DIR}/../vendor/*h")
 target_sources(vtx_app
 	PRIVATE ${SOURCES}
 	PUBLIC FILE_SET public_headers TYPE HEADERS BASE_DIRS "${CMAKE_CURRENT_LIST_DIR}/../include" FILES ${HEADERS}
-	PRIVATE FILE_SET vendors_headers TYPE HEADERS BASE_DIRS "${CMAKE_CURRENT_LIST_DIR}/../vendor" FILES ${HEADERS_VENDORS}
 )
-
-target_include_directories(vtx_app SYSTEM PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../vendor")
 
 target_link_libraries(vtx_app PUBLIC vtx_util::vtx_util)
 target_link_libraries(vtx_app PUBLIC vtx_core::vtx_core)
@@ -31,20 +27,7 @@ if (VTX_PYTHON_BINDING)
 endif()
 
 target_link_libraries(vtx_app PRIVATE argparse::argparse)
-
-# Vendor libs.
-if(NOT VTX_VELOPACK_LIB)
-	message(FATAL_ERROR "VTX_VELOPACK_LIB is not set")
-endif()
-set(VELOPACK_LIB "${CMAKE_CURRENT_LIST_DIR}/../vendor/velopack/lib-static/${VTX_VELOPACK_LIB}")
-if (NOT EXISTS "${VELOPACK_LIB}")
-	message(FATAL_ERROR "Velopack library not found: ${VELOPACK_LIB}")
-endif()
-
-if(WIN32)
-	target_link_libraries(vtx_app PRIVATE ntdll)
-endif()
-target_link_libraries(vtx_app PRIVATE ${VELOPACK_LIB})
+target_link_libraries(vtx_app PRIVATE velopack::velopack)
 
 target_compile_definitions(vtx_app PRIVATE VTX_VERSION_MAJOR=${VTX_VERSION_MAJOR})
 target_compile_definitions(vtx_app PRIVATE VTX_VERSION_MINOR=${VTX_VERSION_MINOR})
@@ -73,6 +56,7 @@ if(VTX_BUILD_TESTS)
 
 	if (VTX_RENDERER)
 		vtx_link_cuda(vtx_app_test)
+		vtx_renderer_copy_runtime(vtx_app_test)
 	endif()
 
 	if (VTX_PYTHON_BINDING)

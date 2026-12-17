@@ -18,16 +18,20 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 			p_slider->setMinimum( p_min );
 			p_slider->setMaximum( p_max );
 		};
-		addSlider( "Curvature X", _sliderCurvatureX, CRT_CURVATURE_MIN, CRT_CURVATURE_MAX );
-		addSlider( "Curvature Y", _sliderCurvatureY, CRT_CURVATURE_MIN, CRT_CURVATURE_MAX );
-		addSlider( "Ratio", _sliderRatio, CRT_RATIO_MIN, CRT_RATIO_MAX );
-		addSlider( "Graniness X", _sliderGraninessX, CRT_GRANINESS_MIN, CRT_GRANINESS_MAX );
-		addSlider( "Graniness Y", _sliderGraninessY, CRT_GRANINESS_MIN, CRT_GRANINESS_MAX );
-		addSlider(
-			"Vignette roundness", _sliderVignetteRoundness, CRT_VIGNETTE_ROUNDNESS_MIN, CRT_VIGNETTE_ROUNDNESS_MAX );
-		addSlider(
-			"Vignette intensity", _sliderVignetteIntensity, CRT_VIGNETTE_INTENSITY_MIN, CRT_VIGNETTE_INTENSITY_MAX );
-		addSlider( "Brightness", _sliderBrightness, CRT_BRIGHTNESS_MIN, CRT_BRIGHTNESS_MAX );
+		addSlider( "Curvature X", _sliderCurvatureX, Config::CRT_CURVATURE_MIN, Config::CRT_CURVATURE_MAX );
+		addSlider( "Curvature Y", _sliderCurvatureY, Config::CRT_CURVATURE_MIN, Config::CRT_CURVATURE_MAX );
+		addSlider( "Ratio", _sliderRatio, Config::CRT_RATIO_MIN, Config::CRT_RATIO_MAX );
+		addSlider( "Graniness X", _sliderGraninessX, Config::CRT_GRANINESS_MIN, Config::CRT_GRANINESS_MAX );
+		addSlider( "Graniness Y", _sliderGraninessY, Config::CRT_GRANINESS_MIN, Config::CRT_GRANINESS_MAX );
+		addSlider( "Vignette roundness",
+				   _sliderVignetteRoundness,
+				   Config::CRT_VIGNETTE_ROUNDNESS_MIN,
+				   Config::CRT_VIGNETTE_ROUNDNESS_MAX );
+		addSlider( "Vignette intensity",
+				   _sliderVignetteIntensity,
+				   Config::CRT_VIGNETTE_INTENSITY_MIN,
+				   Config::CRT_VIGNETTE_INTENSITY_MAX );
+		addSlider( "Brightness", _sliderBrightness, Config::CRT_BRIGHTNESS_MIN, Config::CRT_BRIGHTNESS_MAX );
 
 		connect( this,
 				 &HideableGroupBox::toggled,
@@ -49,7 +53,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		connectSlider.operator()<E_GRAPHICS_CONFIG_VALUES::CRT_BRIGHTNESS>( _sliderBrightness );
 	}
 
-	void CRTSection::setConfig( const Entity p_preset, const VTX::Renderer::GraphicsConfig & p_config )
+	void CRTSection::setConfig( const Entity p_preset, const App::Preset::GraphicsConfig & p_config )
 	{
 		_setCurrentPreset( p_preset );
 		const QSignalBlocker blockerGroup( this );
@@ -61,7 +65,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		const QSignalBlocker blockerVignetteRoundness( _sliderVignetteRoundness );
 		const QSignalBlocker blockerVignetteIntensity( _sliderVignetteIntensity );
 		const QSignalBlocker blockerBrightness( _sliderBrightness );
-		const auto			 config = p_config.crt.value_or( VTX::Renderer::CRTConfig {} );
+		const auto			 config = p_config.crt.value_or( VTX::Renderer::Config::CRT {} );
 		setChecked( p_config.crt.has_value() );
 		_sliderCurvatureX->setValue( config.curvatureX );
 		_sliderCurvatureY->setValue( config.curvatureY );

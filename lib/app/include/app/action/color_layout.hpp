@@ -1,7 +1,7 @@
 #pragma once
 
 #include "app/ecs.hpp"
-#include <renderer/color.hpp>
+#include "app/preset/color_layout.hpp"
 #include <util/color/rgba.hpp>
 
 namespace VTX::App::Action::ColorLayout
@@ -20,7 +20,7 @@ namespace VTX::App::Action::ColorLayout
 	 */
 	struct ChangeAll
 	{
-		void execute( Entity, const Renderer::Color::LayoutArray & );
+		void execute( Entity, const App::Preset::ColorLayoutArray & );
 	};
 
 	/**

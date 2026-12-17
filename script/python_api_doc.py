@@ -48,6 +48,8 @@ PAGES = {
         "GraphicsConfigPreset",
         "COLOR_SCHEME",
         "SECONDARY_STRUCTURE_COLOR_SCHEME",
+        "GRADIENT",
+        "GRADIENT_SCALE",
         "SES_COMPUTE_MODE",
         "SHADING_MODE",
         "BACKGROUND_MODE",
@@ -85,10 +87,12 @@ def overloads(p_function):
 
 CPP_TYPES = {
     "VTX::App::PythonBinding::Preset::Handle<VTX::Renderer::Representation>": "RepresentationPreset",
-    "VTX::App::PythonBinding::Preset::Handle<VTX::Renderer::Color::Layout>": "ColorLayoutPreset",
+    "VTX::App::PythonBinding::Preset::Handle<VTX::App::Preset::ColorLayout>": "ColorLayoutPreset",
     "VTX::App::PythonBinding::Preset::Handle<VTX::Renderer::GraphicsConfig>": "GraphicsConfigPreset",
-    "VTX::Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE": "SECONDARY_STRUCTURE_COLOR_SCHEME",
-    "VTX::Renderer::E_COLOR_SCHEME": "COLOR_SCHEME",
+    "VTX::App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE": "SECONDARY_STRUCTURE_COLOR_SCHEME",
+    "VTX::App::System::E_COLOR_SCHEME": "COLOR_SCHEME",
+    "VTX::App::System::E_GRADIENT_SCALE": "GRADIENT_SCALE",
+    "VTX::Util::Color::E_GRADIENT": "GRADIENT",
     "VTX::App::System::E_VISIBLE_STATE": "VISIBLE_STATE",
     "VTX::App::System::E_SELECTION_STATE": "SELECTION_STATE",
 }

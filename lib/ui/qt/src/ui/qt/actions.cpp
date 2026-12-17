@@ -24,6 +24,7 @@
 #include <app/action/visibility.hpp>
 #include <app/constants.hpp>
 #include <app/services.hpp>
+#include <app/system/color.hpp>
 #include <optional>
 #include <util/action_manager.hpp>
 #include <util/event_hub.hpp>
@@ -151,7 +152,9 @@ namespace VTX::UI::QT::Action
 		);
 
 		p_registry.registerAction( Script::runAction(), handler( []() { App::HUB().trigger<Events::ScriptRun>(); } ) );
-		p_registry.registerAction( Script::saveAction(), handler( []() { App::HUB().trigger<Events::ScriptSave>(); } ) );
+		p_registry.registerAction(
+			Script::saveAction(), handler( []() { App::HUB().trigger<Events::ScriptSave>(); } )
+		);
 
 		p_registry.registerAction(
 			Selection::lockAction(),
@@ -319,13 +322,43 @@ namespace VTX::UI::QT::Action
 			Selection::setColorSchemeAction(),
 			[]( const ActionRegistry::ActionContext & p_context )
 			{
-				const auto schemeParam	   = p_context.param<int>( Selection::PARAM_COLOR_SCHEME );
-				const auto colorIndexParam = p_context.param<int>( Selection::PARAM_COLOR_INDEX );
-				if ( schemeParam )
+				const auto schemeParam = p_context.param<int>( Selection::PARAM_COLOR_SCHEME );
+
+				if ( not schemeParam )
 				{
-					App::ACTION().execute<App::Action::Color::AddSelected>(
-						static_cast<Renderer::E_COLOR_SCHEME>( *schemeParam ), colorIndexParam
-					);
+					return;
+				}
+
+				const auto scheme = static_cast<App::System::E_COLOR_SCHEME>( *schemeParam );
+				if ( scheme == App::System::E_COLOR_SCHEME::CUSTOM
+					 || scheme == App::System::E_COLOR_SCHEME::CARBON_CUSTOM )
+				{
+					const auto colorIndexParam = p_context.param<int>( Selection::PARAM_COLOR_INDEX );
+					if ( colorIndexParam )
+					{
+						App::ACTION().execute<App::Action::Color::AddSelected>(
+							scheme, static_cast<Renderer::ColorIndex>( *colorIndexParam )
+						);
+					}
+				}
+				else if ( scheme == App::System::E_COLOR_SCHEME::PROPERTY )
+				{
+					const auto propertyParam = p_context.param<std::string>( Selection::PARAM_PROPERTY );
+					const auto scopeParam	 = p_context.param<int>( Selection::PARAM_PROPERTY_SCOPE );
+					const auto gradientParam = p_context.param<int>( Selection::PARAM_GRADIENT );
+					const auto scaleParam	 = p_context.param<int>( Selection::PARAM_GRADIENT_SCALE );
+					if ( propertyParam && scopeParam && gradientParam && scaleParam )
+					{
+						App::ACTION().execute<App::Action::Color::AddSelected>( App::System::PropertyColor {
+							*propertyParam,
+							static_cast<Core::Struct::E_SYSTEM_ITEM>( *scopeParam ),
+							static_cast<Util::Color::E_GRADIENT>( *gradientParam ),
+							static_cast<App::System::E_GRADIENT_SCALE>( *scaleParam ) } );
+					}
+				}
+				else
+				{
+					App::ACTION().execute<App::Action::Color::AddSelected>( scheme );
 				}
 			}
 		);

@@ -7,23 +7,25 @@
 #include "app/generic/name.hpp"
 #include "app/generic/readonly.hpp"
 #include "app/helper/preset.hpp"
+#include "app/preset/color_layout.hpp"
+#include "app/preset/graphics_config.hpp"
+#include "app/preset/material.hpp"
+#include "app/preset/representation.hpp"
 #include "app/scene/tag_root.hpp"
+#include "app/serialization/preset.hpp"
 #include "app/serialization/renderer.hpp"
 #include "app/services.hpp"
 #include <algorithm>
 #include <exception>
 #include <filesystem>
+#include <io/file_format.hpp>
+#include <io/json.hpp>
 #include <optional>
-#include <renderer/color.hpp>
-#include <renderer/graphics_config.hpp>
-#include <renderer/material.hpp>
 #include <renderer/renderer.hpp>
-#include <renderer/representation.hpp>
 #include <util/action_manager.hpp>
 #include <util/event_hub.hpp>
 #include <util/exceptions.hpp>
 #include <util/filesystem.hpp>
-#include <util/json.hpp>
 #include <util/logger.hpp>
 #include <util/type_traits.hpp>
 #include <util/types.hpp>
@@ -156,25 +158,25 @@ namespace VTX::App::Action::Preset
 	{
 		void execute( const Entity p_e )
 		{
-			if constexpr ( std::is_same_v<T, Renderer::Color::Layout> )
+			if constexpr ( std::is_same_v<T, App::Preset::ColorLayout> )
 			{
 				ACTION().execute<Scene::SetColorLayout>( p_e );
 			}
-			else if constexpr ( std::is_same_v<T, Renderer::GraphicsConfig> )
+			else if constexpr ( std::is_same_v<T, App::Preset::GraphicsConfig> )
 			{
 				ACTION().execute<Scene::SetGraphicsConfig>( p_e );
 			}
-			else if constexpr ( std::is_same_v<T, Renderer::Material> )
+			else if constexpr ( std::is_same_v<T, App::Preset::Material> )
 			{
 				ACTION().execute<Scene::SetMaterial>( p_e );
 			}
-			else if constexpr ( std::is_same_v<T, Renderer::Representation> )
+			else if constexpr ( std::is_same_v<T, App::Preset::Representation> )
 			{
 				// Loop over all systems and apply the representation preset to each of them.
 				auto view = REG().view<App::System::Representation>();
 				for ( const Entity entity : view )
 				{
-					ACTION().execute<Action::Representation::Add<Core::Struct::E_SYSTEM_ITEM::SYSTEM>>( entity, p_e );
+					ACTION().execute<Action::Representation::Add>( entity, Core::Struct::E_SYSTEM_ITEM::SYSTEM, p_e );
 				}
 			}
 			else
@@ -187,7 +189,7 @@ namespace VTX::App::Action::Preset
 	namespace Detail
 	{
 		template<typename T>
-		T read( const Util::Json::Document & p_document )
+		T read( const VTX::IO::Json::Document & p_document )
 		{
 			const uint version = p_document.at( "version" ).get<uint>();
 			if ( version > Helper::Preset::VERSION<T> )
@@ -247,8 +249,8 @@ namespace VTX::App::Action::Preset
 		{
 			try
 			{
-				const Util::Json::Document document = Util::Json::read( p_path );
-				T						   data		= Detail::read<T>( document );
+				const VTX::IO::Json::Document document = VTX::IO::Json::read( p_path );
+				T							  data	   = Detail::read<T>( document );
 
 				const std::string name = document.at( "name" ).get<std::string>();
 				Detail::create<T>( name, std::move( data ), p_path, p_readOnly );
@@ -276,7 +278,7 @@ namespace VTX::App::Action::Preset
 			std::vector<FilePath> files;
 			for ( const std::filesystem::directory_entry & entry : std::filesystem::directory_iterator( p_directory ) )
 			{
-				if ( entry.is_regular_file() && entry.path().extension() == ".json" )
+				if ( entry.is_regular_file() && VTX::IO::isPresetFileFormat( entry.path() ) )
 				{
 					files.push_back( entry.path() );
 				}
@@ -331,6 +333,6 @@ namespace VTX::App::Action::Preset
 
 	  private:
 		template<typename T>
-		void _import( Util::Json::Document & p_document, const FilePath & p_path, const FilePath & p_userDirectory );
+		void _import( VTX::IO::Json::Document & p_document, const FilePath & p_path, const FilePath & p_userDirectory );
 	};
 } // namespace VTX::App::Action::Preset

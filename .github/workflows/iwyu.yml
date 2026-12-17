@@ -56,6 +56,8 @@ jobs:
       working-directory: ${{env.DEV_DIR}}
       shell: bash
       run: |
+        conan export ../lib/renderer/conan/slang
+        conan export ../lib/app/conan/velopack
         conan export ../lib/ui/qt/conan/wayland
         conan install . -b missing \
           -o vtx/*:tool_example=True \

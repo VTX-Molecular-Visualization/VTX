@@ -1,0 +1,174 @@
+#pragma once
+
+#include "renderer/binary_buffer.hpp"
+#include "renderer/context/command_buffer.hpp"
+#include "renderer/context/context_info.hpp"
+#include "renderer/descriptors.hpp"
+#include "renderer/struct_infos.hpp"
+#include <functional>
+#include <memory>
+#include <span>
+#include <vector>
+
+namespace VTX::Renderer::Context
+{
+	/**
+	 * @brief Wrapper to switch between graphic backends at runtime.
+	 */
+	class ContextWrapper
+	{
+	  public:
+		/**
+		 * @brief Constructors.
+		 */
+		ContextWrapper();
+		~ContextWrapper();
+
+		/**
+		 * @brief Set the graphic backend, headless or on an external context.
+		 */
+		void setBackend( size_t p_width, size_t p_height, const HeadlessContextInfo &, const FilePath & p_shaderDir );
+		void setBackend( size_t p_width, size_t p_height, const ExternalContextInfo &, const FilePath & p_shaderDir );
+
+		/**
+		 * @brief Set the null backend (rendering disabled).
+		 */
+		void setNullBackend();
+
+		/**
+		 * @brief Execute the current command buffer.
+		 */
+		void execute() const noexcept;
+
+		/**
+		 * @brief Build the command buffer from the render queue and resources.
+		 */
+		void build( const Desc::RenderQueue &, const Desc::Resources & );
+
+		/**
+		 * @brief Resize backend resources.
+		 */
+		void resize( uint32_t, uint32_t, const Desc::PassList &, const std::unordered_map<Desc::Key, Desc::Texture> & );
+
+		/**
+		 * @brief Convert a span of T to a span of bytes.
+		 */
+		template<typename T>
+		static SpanBytes asBytes( std::span<const T> p_span ) noexcept
+		{
+			static_assert( std::is_trivially_copyable_v<T>, "asWritableBytes(span<T>): T must be trivially copyable." );
+
+			return std::as_bytes( p_span );
+		}
+
+		/**
+		 * @brief Set buffer data.
+		 */
+		template<typename T>
+		void setBuffer( const Desc::Key & p_key, std::span<const T> p_data, const size_t p_offset = 0 )
+		{ setBuffer( p_key, asBytes( p_data ), p_offset * sizeof( T ) ); }
+
+		template<typename T>
+		void setBuffer( const Desc::Key & p_key, const size_t p_size )
+		{
+			auto span = SpanBytes { static_cast<std::byte *>( nullptr ), p_size * sizeof( T ) };
+			setBuffer( p_key, span, 0 );
+		}
+
+		void setBuffer( const Desc::Key &, SpanBytes, size_t p_offset = 0 );
+
+		/**
+		 * @brief Get texture data.
+		 * Can use a different read format (default is upload format).
+
+		 * * Coordinates = single pixel, default = whole texture.
+		 */
+		std::vector<std::byte> getTextureData(
+			const Desc::Key & p_key,
+			std::optional<Desc::E_FORMAT> = {},
+			std::optional<size_t> p_x	  = {},
+			std::optional<size_t> p_y	  = {}
+		) const;
+
+		/**
+		 * @brief Set texture data.
+		 */
+		template<typename T>
+		void setTextureData( const Desc::Key & p_key, std::span<const T> p_data )
+		{ setTextureData( p_key, asBytes( p_data ) ); }
+
+		template<typename T>
+		void setTextureData(
+			const Desc::Key &  p_key,
+			std::span<const T> p_data,
+			const size_t	   p_width,
+			const size_t	   p_height
+		)
+		{
+			setTextureData(
+				p_key, asBytes( p_data ), std::optional<size_t> { p_width }, std::optional<size_t> { p_height }
+			);
+		}
+
+		void setTextureData(
+			const Desc::Key &	  p_key,
+			SpanBytes			  p_data,
+			std::optional<size_t> p_width  = {},
+			std::optional<size_t> p_height = {}
+		);
+
+		/**
+		 * @brief Set the render target.
+		 */
+		void setRenderTarget( Desc::E_RENDER_TARGET p_target );
+
+		/**
+		 * @brief Set the default framebuffer id.
+		 */
+		void setDefaultFramebuffer( uint32_t p_id );
+
+		/**
+		 * @brief Set options.
+		 */
+		void setOption( Desc::E_OPTION p_option, bool p_value );
+
+		/**
+		 * @brief Fill renderer infos.
+		 */
+		void fillInfos( StructInfos & p_infos ) const;
+
+		/**
+		 * @brief Map graphics buffers to an external compute backend pointer.
+		 */
+		[[nodiscard]] std::vector<Desc::InteropBufferMapping> mapInteropBuffers(
+			Desc::E_INTEROP_API,
+			std::span<const Desc::Key>
+		);
+		void unmapInteropBuffers( Desc::E_INTEROP_API, std::span<const Desc::InteropBufferMapping> );
+		void unregisterInteropBuffer( Desc::E_INTEROP_API, const Desc::Key & );
+
+		/**
+		 * @brief Query whether a backend interop API can access renderer-owned graphics resources.
+		 */
+		Desc::InteropAvailability interopAvailability( Desc::E_INTEROP_API ) const;
+		bool					  isInteropAvailable( Desc::E_INTEROP_API ) const;
+
+		/**
+		 * @brief Getters.
+		 */
+		const CommandBuffer & commands() const noexcept;
+
+		/**
+		 * @brief Clean all.
+		 */
+		void clear();
+
+	  private:
+		/**
+		 * @brief Pimpl.
+		 */
+		struct Impl;
+		std::unique_ptr<Impl> _impl;
+	};
+
+} // namespace VTX::Renderer::Context

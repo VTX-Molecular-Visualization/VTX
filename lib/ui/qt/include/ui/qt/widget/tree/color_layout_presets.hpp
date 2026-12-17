@@ -1,17 +1,17 @@
 #pragma once
 
 #include "ui/qt/widget/tree/base_tree_presets.hpp"
+#include <app/preset/color_layout.hpp>
 #include <app/scene/color_layout.hpp>
 #include <memory>
-#include <renderer/color.hpp>
 
 namespace VTX::UI::QT::Widget::Tree
 {
 
-	class ColorLayoutPresets : public Widget::Tree::BaseTreePreset<VTX::Renderer::Color::Layout>
+	class ColorLayoutPresets : public Widget::Tree::BaseTreePreset<VTX::App::Preset::ColorLayout>
 	{
 	  public:
-		ColorLayoutPresets( QWidget * const p_parent ) : BaseTreePreset<VTX::Renderer::Color::Layout>( p_parent )
+		ColorLayoutPresets( QWidget * const p_parent ) : BaseTreePreset<VTX::App::Preset::ColorLayout>( p_parent )
 		{
 			addTopLevelItem( std::make_unique<QTreeWidgetItem>( QStringList() << "Color layouts" ).release() );
 			topLevelItem( 0 )->setIcon( 0, STYLE().iconFromCodepoint( Style::Icons::COLOR_LAYOUT ) );

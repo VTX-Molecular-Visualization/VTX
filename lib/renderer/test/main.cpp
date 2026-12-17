@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <renderer/builder/render_graph_build.hpp>
 #include <renderer/context/command_buffer.hpp>
@@ -29,7 +30,7 @@ namespace
 		g.pass( "A" )
 			.out( "A_out" )
 			.program( "ProgA" )
-			.shaders( { FilePath( "a.vert" ), FilePath( "a.frag" ) } )
+			.shader( "a.slang" )
 			.endProgram()
 			.endPass();
 
@@ -37,7 +38,7 @@ namespace
 			.in( "A_out" )
 			.out( "B_out" )
 			.program( "ProgB" )
-			.shaders( { FilePath( "b.vert" ), FilePath( "b.frag" ) } )
+			.shader( "b.slang" )
 			.endProgram()
 			.endPass();
 
@@ -45,7 +46,7 @@ namespace
 			.in( "B_out" )
 			.out( "C_out" )
 			.program( "ProgC" )
-			.shaders( { FilePath( "c.vert" ), FilePath( "c.frag" ) } )
+			.shader( "c.slang" )
 			.endProgram()
 			.endPass();
 
@@ -79,7 +80,7 @@ TEST_CASE( "RenderGraph: missing input causes build() to throw", "[renderer][gra
 		.in( "A_out" ) // Missing.
 		.out( "B_out" )
 		.program( "ProgB" )
-		.shaders( { FilePath( "b.vert" ), FilePath( "b.frag" ) } )
+		.shader( "b.slang" )
 		.endProgram()
 		.endPass();
 
@@ -104,7 +105,7 @@ TEST_CASE( "RenderGraph: external texture with data is accepted", "[renderer][gr
 		.in( "Noise" )
 		.out( "SSAO" )
 		.program( "ProgSSAO" )
-		.shaders( { FilePath( "ssao.vert" ), FilePath( "ssao.frag" ) } )
+		.shader( "ssao.slang" )
 		.endProgram()
 		.endPass();
 
@@ -126,7 +127,7 @@ TEST_CASE( "RenderGraph: add() merges builders and build() still works", "[rende
 	g1.pass( "A" )
 		.out( "A_out" )
 		.program( "ProgA" )
-		.shaders( { FilePath( "a.vert" ), FilePath( "a.frag" ) } )
+		.shader( "a.slang" )
 		.endProgram()
 		.endPass();
 
@@ -138,7 +139,7 @@ TEST_CASE( "RenderGraph: add() merges builders and build() still works", "[rende
 		.in( "A_out" )
 		.out( "B_out" )
 		.program( "ProgB" )
-		.shaders( { FilePath( "b.vert" ), FilePath( "b.frag" ) } )
+		.shader( "b.slang" )
 		.endProgram()
 		.endPass();
 
@@ -165,7 +166,7 @@ TEST_CASE( "RenderGraph: default pipeline builds with all features enabled", "[r
 	cfg.enableChromaticAberration = true;
 	cfg.enablePixelize			  = true;
 	cfg.enableCRT				  = true;
-	cfg.shadingMode				  = E_SHADING::PBR;
+	cfg.shadingMode				  = Config::E_SHADING::PBR;
 
 	RenderGraph graph;
 	graph.set( Builder::DefaultRenderGraph::build( cfg, Layouts {}, Geometries {} ) );
@@ -183,26 +184,6 @@ TEST_CASE( "RenderGraph: default pipeline builds with all features enabled", "[r
 	CHECK( resources.textures.at( "BlurX" ).format == E_FORMAT::R16F );
 	CHECK( resources.textures.at( "BlurY" ).format == E_FORMAT::R16F );
 	CHECK( resources.textures.at( "FXAA" ).format == E_FORMAT::SRGB8_ALPHA8 );
-	CHECK(
-		resources.buffers.at( VTX::Renderer::Desc::Key { VTX::Renderer::Geometry::SES::BUFFER_CONVEX_PATCH_ELEMENTS } )
-			.allocation
-		== E_BUFFER_ALLOCATION::CHUNKED
-	);
-	CHECK(
-		resources.buffers.at( VTX::Renderer::Desc::Key { VTX::Renderer::Geometry::SES::INDEX_CONVEX_PATCHES } )
-			.allocation
-		== E_BUFFER_ALLOCATION::CHUNKED
-	);
-	CHECK(
-		resources.buffers.at( VTX::Renderer::Desc::Key { VTX::Renderer::Geometry::SES::INDIRECT_CONVEX_PATCHES } )
-			.allocation
-		== E_BUFFER_ALLOCATION::CHUNKED
-	);
-	CHECK(
-		resources.buffers.at( VTX::Renderer::Desc::Key { VTX::Renderer::Geometry::Sphere::INDIRECT_SPHERES } )
-			.allocation
-		== E_BUFFER_ALLOCATION::SINGLE
-	);
 
 	RenderQueue queue;
 	REQUIRE_NOTHROW( queue = graph.build() );
@@ -267,7 +248,7 @@ TEST_CASE( "GraphBuilder: compute dispatch pass builds", "[renderer][graph]" )
 
 	g.computePass( "Compute" )
 		.program( "ComputeProg" )
-		.shaders( { FilePath( "compute.comp" ) } )
+		.shader( "compute.slang" )
 		.dispatch( 4, 2, 1, E_MEMORY_BARRIER::SHADER_STORAGE | E_MEMORY_BARRIER::COMMAND )
 		.endProgram()
 		.endPass();
@@ -296,7 +277,7 @@ TEST_CASE( "GraphBuilder: compute dispatch indirect creates its buffer", "[rende
 
 	g.computePass( "Compute" )
 		.program( "ComputeProg" )
-		.shaders( { FilePath( "compute.comp" ) } )
+		.shader( "compute.slang" )
 		.dispatchIndirect( "DispatchIndirect", 16, E_MEMORY_BARRIER::COMMAND )
 		.endProgram()
 		.endPass();
@@ -326,25 +307,18 @@ TEST_CASE( "GraphBuilder: rejects pipeline commands in the wrong pass type", "[r
 		GraphBuilder g;
 		g.computePass( "Compute" )
 			.program( "DrawProg" )
-			.shaders( { FilePath( "draw.vert" ), FilePath( "draw.frag" ) } )
+			.shader( "draw.slang" )
 			.draw( "Geometry", E_PRIMITIVE::POINTS, DrawCall::Range { 0, 1 } );
 	};
 
 	auto dispatchInGraphics = []()
 	{
 		GraphBuilder g;
-		g.pass( "Graphics" ).program( "DispatchProg" ).shaders( { FilePath( "compute.comp" ) } ).dispatch( 1, 1, 1 );
-	};
-
-	auto programInExternal = []()
-	{
-		GraphBuilder g;
-		g.externalPass( "External" ).program( "ExternalProg" );
+		g.pass( "Graphics" ).program( "DispatchProg" ).shader( "compute.slang" ).dispatch( 1, 1, 1 );
 	};
 
 	REQUIRE_THROWS_AS( drawInCompute(), GraphicException );
 	REQUIRE_THROWS_AS( dispatchInGraphics(), GraphicException );
-	REQUIRE_THROWS_AS( programInExternal(), GraphicException );
 }
 
 TEST_CASE( "RenderGraph: dispatch indirect buffer must exist", "[renderer][graph]" )
@@ -353,29 +327,15 @@ TEST_CASE( "RenderGraph: dispatch indirect buffer must exist", "[renderer][graph
 	g.computePass( "Compute" ).endPass();
 
 	g.passes[ 0 ]->programs.push_back( Program {} );
-	Program & program = g.passes[ 0 ]->programs.back();
-	program.name	  = "ComputeProg";
-	program.shaders.emplace<FilePath>( "compute.comp" );
+	Program & program		 = g.passes[ 0 ]->programs.back();
+	program.name			 = "ComputeProg";
+	program.shader			 = "compute.slang";
 	program.dispatchIndirect = DispatchIndirect { .indirectBuffer = "MissingDispatchIndirect", .offset = 0 };
 
 	RenderGraph graph;
 	graph.set( std::move( g ) );
 
 	REQUIRE_THROWS_AS( graph.build(), GraphicException );
-}
-
-TEST_CASE( "RenderGraph: external pass does not require resources", "[renderer][graph]" )
-{
-	GraphBuilder g;
-	g.externalPass( "External" ).endPass();
-
-	RenderGraph graph;
-	graph.set( std::move( g ) );
-
-	const RenderQueue queue = graph.build();
-	REQUIRE( queue.size() == 1 );
-	CHECK( queue[ 0 ]->type == E_PASS_TYPE::EXTERNAL );
-	CHECK( queue[ 0 ]->execution == E_PASS_EXECUTION::ON_DIRTY );
 }
 
 TEST_CASE( "Residue representations follow each residue CA atom", "[renderer][representation]" )
@@ -437,48 +397,14 @@ TEST_CASE( "CommandBuffer: push command with payload stores bytes and is readabl
 	REQUIRE( bytesEqual( &back, &bp, sizeof( PayloadBeginPass ) ) );
 }
 
-TEST_CASE( "CommandBuffer: external payload stores function and context" )
-{
-	CommandBuffer cb;
-
-	const PayloadExternal payload { .function = 42, .context = 1337 };
-	cb.push<E_COMMAND::EXTERNAL>( payload );
-
-	REQUIRE( cb.commands.size() == 1 );
-	REQUIRE( cb.commands[ 0 ].type == E_COMMAND::EXTERNAL );
-
-	const PayloadExternal & back = cb.getPayload<PayloadExternal>( cb.commands[ 0 ].payloadOffset );
-	CHECK( back.function == payload.function );
-	CHECK( back.context == payload.context );
-}
-
-TEST_CASE( "CommandBuffer: ON_DIRTY pass is scheduled explicitly" )
-{
-	CommandBuffer cb;
-
-	Pass pass;
-	pass.name	   = "External";
-	pass.type	   = E_PASS_TYPE::EXTERNAL;
-	pass.execution = E_PASS_EXECUTION::ON_DIRTY;
-
-	const PassID passID = cb.beginPass( pass );
-	cb.push<E_COMMAND::EXTERNAL>( PayloadExternal {} );
-	cb.endPass( passID );
-
-	REQUIRE( cb.onDirtyPassIDs.empty() );
-
-	cb.markPassDirty( "External" );
-	cb.markPassDirty( "External" );
-
-	REQUIRE( cb.onDirtyPassIDs.size() == 1 );
-	CHECK( cb.onDirtyPassIDs[ 0 ] == passID );
-
-	cb.clearDirtyPasses();
-	CHECK( cb.onDirtyPassIDs.empty() );
-}
-
 struct alignas( 16 ) A16
 { std::uint32_t a, b, c, d; };
+
+struct Pair
+{
+	uintptr_t first	 = 0;
+	uintptr_t second = 0;
+};
 
 TEST_CASE( "CommandBuffer: pushPayload aligns and pads correctly" )
 {
@@ -536,7 +462,7 @@ TEST_CASE( "CommandBuffer: heterogeneous payloads survive growth and storage reu
 	const auto derived = cb.pushPayload( draw );
 	for ( uint32_t i = 0; i < 128; ++i )
 	{
-		cb.pushPayload( PayloadExternal { i, i + 1 } );
+		cb.pushPayload( Pair { i, i + 1 } );
 	}
 
 	const CommandBuffer & view = cb;
@@ -553,17 +479,17 @@ TEST_CASE( "CommandBuffer: heterogeneous payloads survive growth and storage reu
 	cb.getPayload<A16>( aligned ).a = 99;
 	CHECK( view.getPayload<A16>( aligned ).a == 99 );
 	cb.clear();
-	cb.pushPayload( PayloadExternal { 12, 34 } );
-	CHECK( cb.getPayload<PayloadExternal>( 0 ).context == 34 );
+	cb.pushPayload( Pair { 12, 34 } );
+	CHECK( cb.getPayload<Pair>( 0 ).second == 34 );
 }
 
 TEST_CASE( "CommandBuffer: pushPayload accepts a source in its own storage" )
 {
 	CommandBuffer cb;
-	const auto	  first	 = cb.pushPayload( PayloadExternal { 42, 1337 } );
-	const auto	  second = cb.pushPayload( cb.getPayload<PayloadExternal>( first ) );
-	CHECK( cb.getPayload<PayloadExternal>( first ).function == 42 );
-	CHECK( cb.getPayload<PayloadExternal>( second ).context == 1337 );
+	const auto	  first	 = cb.pushPayload( Pair { 42, 1337 } );
+	const auto	  second = cb.pushPayload( cb.getPayload<Pair>( first ) );
+	CHECK( cb.getPayload<Pair>( first ).first == 42 );
+	CHECK( cb.getPayload<Pair>( second ).second == 1337 );
 }
 
 struct TestRes

@@ -41,13 +41,17 @@ namespace VTX::App::PythonBinding::Topology
 
 	void bindResidue( pybind11::module_ & p_module )
 	{
-		bindIdentity(
-			bindState<SystemItem::RESIDUE>( bindStyle(
-				py::class_<Residue>( p_module, "Residue", "Handle to a residue of a system.", py::module_local() ),
-				[]( const Residue & p_residue )
-				{ return Target { p_residue.entity, SystemItem::RESIDUE, RangeList( p_residue.index ) }; }
-			) )
-		)
+		py::class_<Residue> binding( p_module, "Residue", "Handle to a residue of a system.", py::module_local() );
+		bindStyle(
+			binding,
+			[]( const Residue & p_residue )
+			{ return Target { p_residue.entity, SystemItem::RESIDUE, RangeList( p_residue.index ) }; }
+		);
+		bindState<SystemItem::RESIDUE>( binding );
+		bindIdentity( binding );
+		bindProperties<SystemItem::RESIDUE>( binding );
+
+		binding
 			.def_property_readonly(
 				"index", []( const Residue & p_residue ) { return p_residue.index; }, "Index in the system."
 			)

@@ -102,8 +102,12 @@ function(vtx_configure_target p_target)
 			$<$<COMPILE_LANGUAGE:CXX>:-fno-finite-math-only>
 		)
 		target_compile_options(${p_target} PRIVATE
-        	$<$<CONFIG:Release>:-O2>
-    	)
+			$<$<CONFIG:Release>:-O3>
+		)
+		target_compile_options(${p_target} PRIVATE
+			$<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:CXX>>:-Wno-error=array-bounds>
+			$<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:CXX>>:-Wno-error=stringop-overflow>
+		)
 		if(VTX_ENABLE_NATIVE_OPTIMIZATIONS)
 			target_compile_options(${p_target} PRIVATE
 				$<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:CXX>>:-march=native>

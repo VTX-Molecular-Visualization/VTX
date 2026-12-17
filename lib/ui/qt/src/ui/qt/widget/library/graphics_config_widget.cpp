@@ -33,7 +33,7 @@ namespace VTX::UI::QT::Widget::Library
 
 	void GraphicsConfigWidget::_update( const Entity p_preset )
 	{
-		const auto & config = App::REG().get<Renderer::GraphicsConfig>( p_preset );
+		const auto & config = App::REG().get<App::Preset::GraphicsConfig>( p_preset );
 		_backgroundSection->setConfig( p_preset, config );
 		_lightingSection->setConfig( p_preset, config );
 		_ssaoSection->setConfig( p_preset, config );

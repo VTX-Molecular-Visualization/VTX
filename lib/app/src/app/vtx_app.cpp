@@ -15,6 +15,9 @@
 #include "app/pending_updates.hpp"
 #include <util/action_manager.hpp>
 #if VTX_PYTHON_BINDING
+#include "app/preset/color_layout.hpp"
+#include "app/preset/graphics_config.hpp"
+#include "app/preset/material.hpp"
 #include "app/python_binding/app_binder.hpp"
 #include "app/python_binding/interpretor.hpp"
 #include "app/python_binding/run_script.hpp"
@@ -153,24 +156,21 @@ namespace VTX::App
 		if ( ARGS().noGraphics )
 		{
 			VTX_WARNING( "No graphics backend initialization" );
-			RENDERER().setDefault();
 		}
 		else if ( not ARGS().noGui )
 		{
-			VTX_WARNING( "No UI graphics context available, using default backend" );
-			RENDERER().setDefault();
+			VTX_WARNING( "No UI graphics context available, rendering disabled" );
 		}
 		else
 		{
 			try
 			{
-				RENDERER().setOpenGL( Renderer::Desc::HeadlessContextInfo {}, SESSION().getApplicationDir() );
+				RENDERER().setBackend( Renderer::Context::HeadlessContextInfo {}, SESSION().getApplicationDir() );
 			}
 			catch ( const std::exception & p_e )
 			{
 				VTX_ERROR( "{}", p_e.what() );
-				VTX_WARNING( "Headless OpenGL context unavailable, using default backend" );
-				RENDERER().setDefault();
+				VTX_WARNING( "Headless OpenGL context unavailable, rendering disabled" );
 			}
 		}
 
@@ -302,9 +302,11 @@ namespace VTX::App
 		}
 #endif
 
-		ACTION().execute<Action::Scene::SetGraphicsConfig>( *Helper::Preset::getDefault<Renderer::GraphicsConfig>() );
-		ACTION().execute<Action::Scene::SetColorLayout>( *Helper::Preset::getDefault<Renderer::Color::Layout>() );
-		ACTION().execute<Action::Scene::SetMaterial>( *Helper::Preset::getDefault<Renderer::Material>() );
+		ACTION().execute<Action::Scene::SetGraphicsConfig>(
+			*Helper::Preset::getDefault<App::Preset::GraphicsConfig>()
+		);
+		ACTION().execute<Action::Scene::SetColorLayout>( *Helper::Preset::getDefault<App::Preset::ColorLayout>() );
+		ACTION().execute<Action::Scene::SetMaterial>( *Helper::Preset::getDefault<App::Preset::Material>() );
 
 		HUB().trigger<Events::ApplicationStart>();
 

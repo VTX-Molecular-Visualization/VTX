@@ -5,6 +5,7 @@
 #include "app/generic/name.hpp"
 #include "app/helper/preset.hpp"
 #include "app/helper/trajectory.hpp"
+#include "app/preset/representation.hpp"
 #include "app/services.hpp"
 #include "app/system/color.hpp"
 #include "app/system/representation.hpp"
@@ -23,7 +24,6 @@
 #include <limits>
 #include <memory>
 #include <optional>
-#include <renderer/representation.hpp>
 #include <stdexcept>
 #include <util/action_manager.hpp>
 #include <util/event_hub.hpp>
@@ -64,16 +64,12 @@ namespace VTX::App::Extractor
 		 * @brief Event triggered with the end of the deliver free function.
 		 */
 		struct EntityDelivered
-		{
-			Entity entity;
-		};
+		{ Entity entity; };
 
 	} // namespace
 
 	struct System::Data
-	{
-		Pending data;
-	};
+	{ Pending data; };
 
 	System::System( FilePath p_path, IO::READER_OPTION p_options, const TrajectoryBufferSettings p_bufferSettings ) :
 		_attributesPtr( std::make_shared<Data>() )
@@ -140,6 +136,29 @@ namespace VTX::App::Extractor
 				pendingData.aabb,
 				pendingData.atomGrid
 			);
+		}
+		else if ( pendingData.entity )
+		{
+			if ( p_stopToken.stop_requested() )
+			{
+				return 0;
+			}
+
+			std::optional<std::vector<Index>> atomOriginalIndexes;
+			THREAD().synchronize(
+				[ entity = *pendingData.entity, &atomOriginalIndexes ]()
+				{
+					if ( const auto * const topology = REG().try_get<Core::Struct::Topology>( entity ) )
+					{
+						atomOriginalIndexes = topology->atomOriginalIndexes;
+					}
+				}
+			);
+
+			if ( atomOriginalIndexes )
+			{
+				pendingData.reader->setAtomOriginalIndexes( std::move( *atomOriginalIndexes ) );
+			}
 		}
 
 		if ( p_stopToken.stop_requested() )
@@ -241,15 +260,14 @@ namespace VTX::App::Extractor
 			selection.atoms = Util::Math::BitSet( data.getAtomCount() );
 
 			// Color: set default color scheme.
-			color.colorSchemeAtoms[ Renderer::E_COLOR_SCHEME::ATOM ]
+			color.colorSchemeAtoms[ App::System::E_COLOR_SCHEME::ATOM ]
 				= Core::Struct::IndexRangeList( data.getAtomRange() );
-			color.colorSchemeSecondaryStructureResidues[ Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE::STRUCTURE ]
+			color.colorSchemeSecondaryStructureResidues[ App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE::STRUCTURE ]
 				= Core::Struct::IndexRangeList( Core::Struct::IndexRange::fromFirstCount( 0, data.getResidueCount() ) );
 
 			// Representation: set default representation.
 			// TODO: configure default representation in settings?
-			representation.presetAtoms
-				[ *Helper::Preset::getDefault<Renderer::Representation>() ]
+			representation.presetAtoms[ *Helper::Preset::getDefault<App::Preset::Representation>() ]
 				= Core::Struct::IndexRangeList( data.getAtomRange() );
 
 			// Trigger system load.

@@ -7,6 +7,7 @@
 #include "app/python_binding/preset/types.hpp"
 #include "app/python_binding/topology/actions.hpp"
 #include "app/python_binding/topology/types.hpp"
+#include "app/system/color.hpp"
 #include "app/system/selection.hpp"
 #include <cmath>
 #include <core/struct/topology.hpp>
@@ -40,8 +41,14 @@ namespace VTX::App::PythonBinding
 			void						  setRepresentation( const std::string & p_name ) const;
 			void						  setRepresentation( const Preset::RepresentationHandle & p_preset ) const;
 			void						  setColorScheme(
-				Renderer::E_COLOR_SCHEME			p_scheme,
-				std::optional<Renderer::ColorIndex> p_colorIndex
+				App::System::E_COLOR_SCHEME			p_scheme,
+				std::optional<Renderer::ColorIndex>	p_colorIndex
+			) const;
+			void setPropertyColorScheme(
+				const std::string &			  p_property,
+				Util::Color::E_GRADIENT		  p_gradient,
+				SystemItem					  p_scope,
+				App::System::E_GRADIENT_SCALE p_scale
 			) const;
 		};
 
@@ -167,12 +174,32 @@ namespace VTX::App::PythonBinding
 		{ Preset::executePresetAction<App::Action::Representation::AddSelected>( p_preset ); }
 
 		void SelectionView::setColorScheme(
-			const Renderer::E_COLOR_SCHEME			  p_scheme,
+			const App::System::E_COLOR_SCHEME		  p_scheme,
 			const std::optional<Renderer::ColorIndex> p_colorIndex
 		) const
 		{
 			Topology::validateColorScheme( p_scheme, p_colorIndex );
-			executeAction<App::Action::Color::AddSelected>( p_scheme, p_colorIndex );
+			if ( p_colorIndex )
+			{
+				executeAction<App::Action::Color::AddSelected>( p_scheme, *p_colorIndex );
+			}
+			else
+			{
+				executeAction<App::Action::Color::AddSelected>( p_scheme );
+			}
+		}
+
+		void SelectionView::setPropertyColorScheme(
+			const std::string &					p_property,
+			const Util::Color::E_GRADIENT		p_gradient,
+			const SystemItem					p_scope,
+			const App::System::E_GRADIENT_SCALE	p_scale
+		) const
+		{
+			Topology::validatePropertyScope( p_scope );
+			executeAction<App::Action::Color::AddSelected>(
+				App::System::PropertyColor { p_property, p_scope, p_gradient, p_scale }
+			);
 		}
 	} // namespace
 
@@ -180,7 +207,6 @@ namespace VTX::App::PythonBinding
 	{
 		const pybind11::module_ & module = p_vtxModule.pyModule();
 
-		VTX::PythonBinding::Helper::declareEnum<SystemItem>( module, "SYSTEM_ITEM", "Topology item type." );
 		VTX::PythonBinding::Helper::declareEnum<App::System::E_SELECTION_STATE>(
 			module, "SELECTION_STATE", "Selection state of an item."
 		);
@@ -261,6 +287,15 @@ namespace VTX::App::PythonBinding
 				"Set the color scheme of the selection. A color index is required for custom schemes.",
 				pybind11::arg( "scheme" ),
 				pybind11::arg( "colorIndex" ) = pybind11::none()
+			)
+			.def(
+				"setPropertyColorScheme",
+				&SelectionView::setPropertyColorScheme,
+				"Color the selection by a numeric property with a gradient. Systems without the property are skipped.",
+				pybind11::arg( "property" ),
+				pybind11::arg( "gradient" ),
+				pybind11::arg( "scope" ) = SystemItem::ATOM,
+				pybind11::arg( "scale" ) = App::System::E_GRADIENT_SCALE::LINEAR
 			);
 		module.attr( "selection" ) = SelectionView {};
 

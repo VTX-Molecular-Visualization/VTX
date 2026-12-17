@@ -80,7 +80,7 @@ TEST_CASE( "VTX_APP - Visibility - Atom and residue actions target the correct a
 
 	SECTION( "single atom overload only toggles the requested atom" )
 	{
-		ACTION().execute<SetVisible<E_SYSTEM_ITEM::ATOM>>( system, hiddenAtom, false );
+		ACTION().execute<SetVisible>( system, E_SYSTEM_ITEM::ATOM, IndexRangeList( hiddenAtom ), false );
 
 		const auto & updatedVisibility = REG().get<System::Visibility>( system );
 		CHECK_FALSE( updatedVisibility.atoms.test( hiddenAtom ) );
@@ -91,7 +91,7 @@ TEST_CASE( "VTX_APP - Visibility - Atom and residue actions target the correct a
 		CHECK( getVisibleState( { system, E_SYSTEM_ITEM::RESIDUE, residueIndex } ) == E_VISIBLE_STATE::PARTIAL );
 		CHECK( getVisibleState( { system, E_SYSTEM_ITEM::SYSTEM } ) == E_VISIBLE_STATE::PARTIAL );
 
-		ACTION().execute<SetVisible<E_SYSTEM_ITEM::ATOM>>( system, std::vector<Index> { hiddenAtom }, true );
+		ACTION().execute<SetVisible>( system, E_SYSTEM_ITEM::ATOM, IndexRangeList( hiddenAtom ), true );
 
 		CHECK( REG().get<System::Visibility>( system ).atoms.count() == topology.getAtomCount() );
 		CHECK( getVisibleState( { system, E_SYSTEM_ITEM::ATOM, hiddenAtom } ) == E_VISIBLE_STATE::VISIBLE );
@@ -106,7 +106,7 @@ TEST_CASE( "VTX_APP - Visibility - Atom and residue actions target the correct a
 		const IndexRange secondResidueAtoms = topology.getResidueAtomRange( 1 );
 		const IndexRange thirdResidueAtoms	= topology.getResidueAtomRange( 2 );
 
-		ACTION().execute<SetVisible<E_SYSTEM_ITEM::RESIDUE>>( system, hiddenResidues, false );
+		ACTION().execute<SetVisible>( system, E_SYSTEM_ITEM::RESIDUE, IndexRangeList( hiddenResidues ), false );
 
 		const auto & updatedVisibility = REG().get<System::Visibility>( system );
 		_checkAtomRangeVisibility( updatedVisibility.atoms, firstResidueAtoms, false );
@@ -117,7 +117,7 @@ TEST_CASE( "VTX_APP - Visibility - Atom and residue actions target the correct a
 		CHECK( getVisibleState( { system, E_SYSTEM_ITEM::RESIDUE, 1 } ) == E_VISIBLE_STATE::HIDDEN );
 		CHECK( getVisibleState( { system, E_SYSTEM_ITEM::SYSTEM } ) == E_VISIBLE_STATE::PARTIAL );
 
-		ACTION().execute<SetVisible<E_SYSTEM_ITEM::RESIDUE>>( system, hiddenResidues, true );
+		ACTION().execute<SetVisible>( system, E_SYSTEM_ITEM::RESIDUE, IndexRangeList( hiddenResidues ), true );
 
 		CHECK( REG().get<System::Visibility>( system ).atoms.count() == topology.getAtomCount() );
 		CHECK( getVisibleState( { system, E_SYSTEM_ITEM::RESIDUE, 0 } ) == E_VISIBLE_STATE::VISIBLE );
@@ -125,7 +125,7 @@ TEST_CASE( "VTX_APP - Visibility - Atom and residue actions target the correct a
 	}
 }
 
-TEST_CASE( "VTX_APP - Visibility - SetVisibleItem dispatches chain and system updates", "[integration][visibility]" )
+TEST_CASE( "VTX_APP - Visibility - SetVisible dispatches chain and system updates", "[integration][visibility]" )
 {
 	using namespace VTX;
 
@@ -141,24 +141,24 @@ TEST_CASE( "VTX_APP - Visibility - SetVisibleItem dispatches chain and system up
 	const E_VISIBLE_STATE systemAfterChainHide
 		= chainAtoms.getCount() == topology.getAtomCount() ? E_VISIBLE_STATE::HIDDEN : E_VISIBLE_STATE::PARTIAL;
 
-	ACTION().execute<SetVisibleItem>( system, E_SYSTEM_ITEM::CHAIN, chainIndex, false );
+	ACTION().execute<SetVisible>( system, E_SYSTEM_ITEM::CHAIN, IndexRangeList( chainIndex ), false );
 
 	_checkAtomRangeVisibility( REG().get<System::Visibility>( system ).atoms, chainAtoms, false );
 	CHECK( getVisibleState( { system, E_SYSTEM_ITEM::CHAIN, chainIndex } ) == E_VISIBLE_STATE::HIDDEN );
 	CHECK( getVisibleState( { system, E_SYSTEM_ITEM::SYSTEM } ) == systemAfterChainHide );
 
-	ACTION().execute<SetVisibleItem>( system, E_SYSTEM_ITEM::CHAIN, chainIndex, true );
+	ACTION().execute<SetVisible>( system, E_SYSTEM_ITEM::CHAIN, IndexRangeList( chainIndex ), true );
 
 	CHECK( getVisibleState( { system, E_SYSTEM_ITEM::CHAIN, chainIndex } ) == E_VISIBLE_STATE::VISIBLE );
 	CHECK( getVisibleState( { system, E_SYSTEM_ITEM::SYSTEM } ) == E_VISIBLE_STATE::VISIBLE );
 
 	const IndexRangeList noItemRanges;
-	ACTION().execute<SetVisibleItem>( system, E_SYSTEM_ITEM::SYSTEM, noItemRanges, false );
+	ACTION().execute<SetVisible>( system, E_SYSTEM_ITEM::SYSTEM, noItemRanges, false );
 
 	CHECK( REG().get<System::Visibility>( system ).atoms.none() );
 	CHECK( getVisibleState( { system, E_SYSTEM_ITEM::SYSTEM } ) == E_VISIBLE_STATE::HIDDEN );
 
-	ACTION().execute<SetVisibleItem>( system, E_SYSTEM_ITEM::SYSTEM, noItemRanges, true );
+	ACTION().execute<SetVisible>( system, E_SYSTEM_ITEM::SYSTEM, noItemRanges, true );
 
 	CHECK( REG().get<System::Visibility>( system ).atoms.count() == topology.getAtomCount() );
 	CHECK( getVisibleState( { system, E_SYSTEM_ITEM::SYSTEM } ) == E_VISIBLE_STATE::VISIBLE );

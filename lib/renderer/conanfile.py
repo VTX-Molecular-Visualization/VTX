@@ -31,6 +31,7 @@ class VTXRendererRecipe(ConanFile):
         self.requires("vtx_util/1.0")
         self.requires("vtx_core/1.0")
         self.requires("ktx/4.4.2")
+        self.requires("slang/2026.24")
         self.requires("fmt/12.1.0")
         self.requires("catch2/3.16.1")
 
@@ -70,4 +71,4 @@ class VTXRendererRecipe(ConanFile):
             self.cpp_info.system_libs = ["opengl32"]
         elif self.settings.os == "Linux":
             self.cpp_info.system_libs = ["OpenGL", "EGL"]
-        self.cpp_info.set_property("cmake_build_modules", ["cmake/vtx_renderer_copy_shaders.cmake", "cmake/vtx_link_cuda.cmake"])
+        self.cpp_info.set_property("cmake_build_modules", ["cmake/vtx_renderer_copy_runtime.cmake", "cmake/vtx_renderer_copy_shaders.cmake", "cmake/vtx_link_cuda.cmake"])

@@ -3,10 +3,10 @@
 #include "app/ecs.hpp"
 #include "app/helper/preset.hpp"
 #include "app/helper/system.hpp"
+#include "app/preset/representation.hpp"
 #include "app/system/representation.hpp"
 #include "app/system/selection.hpp"
 #include <core/struct/topology.hpp>
-#include <renderer/representation.hpp>
 #include <util/type_traits.hpp>
 
 namespace VTX::App::Action::Representation
@@ -15,14 +15,18 @@ namespace VTX::App::Action::Representation
 	/**
 	 * @brief Add a representation to a system.
 	 */
-	template<Core::Struct::E_SYSTEM_ITEM ITEM>
 	struct Add
 	{
-		void execute( const Entity p_ent, const Entity p_preset, const Core::Struct::IndexRangeList & p_ranges = {} )
+		void execute(
+			const Entity						 p_ent,
+			const Core::Struct::E_SYSTEM_ITEM	 p_item,
+			const Entity						 p_preset,
+			const Core::Struct::IndexRangeList & p_ranges = {}
+		)
 		{
 			auto &						  reg	   = REG();
 			[[maybe_unused]] const auto & topology = reg.get<Core::Struct::Topology>( p_ent );
-			Core::Struct::IndexRangeList  atoms	   = Helper::System::getAtomRangeList<ITEM>( p_ent, p_ranges );
+			Core::Struct::IndexRangeList  atoms	   = Helper::System::getAtomRangeList( p_ent, p_item, p_ranges );
 
 			reg.patch<App::System::Representation>(
 				p_ent,
@@ -49,74 +53,14 @@ namespace VTX::App::Action::Representation
 						count += rangeList.count();
 					}
 
+					std::erase_if(
+						p_representation.presetAtoms, []( const auto & p_entry ) { return p_entry.second.isEmpty(); }
+					);
+
 					assert( count == topology.getAtomCount() );
 				}
 			);
 		}
-
-		void execute( const Entity p_ent, const Entity p_preset, const Core::Struct::IndexRange & p_range )
-		{ execute( p_ent, p_preset, Core::Struct::IndexRangeList( p_range ) ); }
-
-		void execute( const Entity p_ent, const Entity p_preset, const std::vector<Index> & p_values )
-		{ execute( p_ent, p_preset, Core::Struct::IndexRangeList( p_values ) ); }
-
-		void execute( const Entity p_ent, const Entity p_preset, const Index p_value )
-		{ execute( p_ent, p_preset, Core::Struct::IndexRangeList( p_value ) ); }
-	};
-
-	struct AddItem
-	{
-		void execute(
-			const Entity						 p_ent,
-			const Core::Struct::E_SYSTEM_ITEM	 p_item,
-			const Entity						 p_preset,
-			const Core::Struct::IndexRangeList & p_ranges = {}
-		)
-		{
-			switch ( p_item )
-			{
-			case Core::Struct::E_SYSTEM_ITEM::SYSTEM:
-				Add<Core::Struct::E_SYSTEM_ITEM::SYSTEM>().execute( p_ent, p_preset, p_ranges );
-				break;
-			case Core::Struct::E_SYSTEM_ITEM::CATEGORY:
-				Add<Core::Struct::E_SYSTEM_ITEM::CATEGORY>().execute( p_ent, p_preset, p_ranges );
-				break;
-			case Core::Struct::E_SYSTEM_ITEM::CHAIN:
-				Add<Core::Struct::E_SYSTEM_ITEM::CHAIN>().execute( p_ent, p_preset, p_ranges );
-				break;
-			case Core::Struct::E_SYSTEM_ITEM::RESIDUE:
-				Add<Core::Struct::E_SYSTEM_ITEM::RESIDUE>().execute( p_ent, p_preset, p_ranges );
-				break;
-			case Core::Struct::E_SYSTEM_ITEM::ATOM:
-				Add<Core::Struct::E_SYSTEM_ITEM::ATOM>().execute( p_ent, p_preset, p_ranges );
-				break;
-			default: assert( false && "Unhandled E_SYSTEM_ITEM type in AddItem action." ); break;
-			}
-		}
-
-		void execute(
-			const Entity					  p_ent,
-			const Core::Struct::E_SYSTEM_ITEM p_item,
-			const Entity					  p_preset,
-			const Core::Struct::IndexRange &  p_range
-		)
-		{ execute( p_ent, p_item, p_preset, Core::Struct::IndexRangeList( p_range ) ); }
-
-		void execute(
-			const Entity					  p_ent,
-			const Core::Struct::E_SYSTEM_ITEM p_item,
-			const Entity					  p_preset,
-			const std::vector<Index> &		  p_values
-		)
-		{ execute( p_ent, p_item, p_preset, Core::Struct::IndexRangeList( p_values ) ); }
-
-		void execute(
-			const Entity					  p_ent,
-			const Core::Struct::E_SYSTEM_ITEM p_item,
-			const Entity					  p_preset,
-			const Index						  p_value
-		)
-		{ execute( p_ent, p_item, p_preset, Core::Struct::IndexRangeList( p_value ) ); }
 	};
 
 	/**
@@ -128,9 +72,9 @@ namespace VTX::App::Action::Representation
 		void execute( const Entity p_e, const T & p_value )
 		{
 			Helper::Preset::checkEditable( p_e );
-			REG().patch<Renderer::Representation>(
+			REG().patch<App::Preset::Representation>(
 				p_e,
-				[ p_value ]( Renderer::Representation & p_representation )
+				[ p_value ]( App::Preset::Representation & p_representation )
 				{
 					if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::HAS_SPHERE )
 					{
@@ -206,7 +150,7 @@ namespace VTX::App::Action::Representation
 						return;
 					}
 
-					Add<Core::Struct::E_SYSTEM_ITEM::ATOM>().execute( p_ent, p_e, ranges );
+					Add().execute( p_ent, Core::Struct::E_SYSTEM_ITEM::ATOM, p_e, ranges );
 				}
 			);
 		}
