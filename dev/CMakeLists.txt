@@ -45,6 +45,7 @@ find_package(re2 CONFIG REQUIRED)
 find_package(platform_folders REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(argparse REQUIRED)
+find_package(velopack CONFIG REQUIRED)
 
 if(LINUX)
 	find_package(OpenGL REQUIRED COMPONENTS OpenGL EGL)
