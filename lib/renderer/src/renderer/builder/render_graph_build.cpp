@@ -10,6 +10,7 @@
 #include "renderer/builder/post_process/shading.hpp"
 #include "renderer/builder/post_process/ssao.hpp"
 #include "renderer/builder/post_process/tone_mapping.hpp"
+#include "renderer/color.hpp"
 #include "renderer/graphics_config.hpp"
 #include <utility>
 #include <vector>

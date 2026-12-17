@@ -1,7 +1,6 @@
 #pragma once
 
 #include "base_geometry.hpp"
-#include "renderer/caches.hpp"
 #include <core/struct/topology.hpp>
 #include <string_view>
 #include <util/math.hpp>
@@ -75,16 +74,12 @@ namespace VTX::Renderer::Geometry
 			return it->second;
 		}
 
-		void registerSystem( const Desc::Handle p_handle, const Cache::System & p_data )
+		void registerSystem( const Desc::Handle p_handle, const Core::Struct::Topology & p_topology )
 		{
-			assert(
-				p_data.data.residueUids->getCount() == p_data.data.topology->residueSecondaryStructureTypes.size()
-			);
-			assert( p_data.data.residueUids->getCount() == p_data.data.topology->residueFirstAtomIndexes.size() );
-			assert( p_data.data.residueUids->getCount() == p_data.data.topology->residueAtomCounts.size() );
-			assert(
-				p_data.data.topology->chainFirstResidues.size() == p_data.data.topology->chainResidueCounts.size()
-			);
+			assert( p_topology.getResidueCount() == p_topology.residueSecondaryStructureTypes.size() );
+			assert( p_topology.getResidueCount() == p_topology.residueFirstAtomIndexes.size() );
+			assert( p_topology.getResidueCount() == p_topology.residueAtomCounts.size() );
+			assert( p_topology.chainFirstResidues.size() == p_topology.chainResidueCounts.size() );
 
 			const auto it = _construction.find( p_handle );
 			if ( it != _construction.end() )
@@ -105,7 +100,7 @@ namespace VTX::Renderer::Geometry
 
 			Construction & cache = _construction[ p_handle ];
 
-			if ( p_data.data.topology->residueSecondaryStructureTypes.empty() )
+			if ( p_topology.residueSecondaryStructureTypes.empty() )
 			{
 				cache.isEmpty = true;
 				_addRange( p_handle, 0, 0 );
@@ -117,25 +112,25 @@ namespace VTX::Renderer::Geometry
 			std::unordered_map<Index, Index> & residueToIndices	  = cache.residueToIndices;
 			std::unordered_map<Index, Index> & residueToPositions = cache.residueToPositions;
 
-			for ( const Index chainIdx : p_data.data.topology->getChainRange() )
+			for ( const Index chainIdx : p_topology.getChainRange() )
 			{
-				if ( p_data.data.topology->getChainResidueCount( chainIdx ) < 4 )
+				if ( p_topology.getChainResidueCount( chainIdx ) < 4 )
 				{
 					continue;
 				}
 
 				std::vector<Construction::Data> usedResidues;
-				usedResidues.reserve( p_data.data.topology->getChainResidueCount( chainIdx ) );
+				usedResidues.reserve( p_topology.getChainResidueCount( chainIdx ) );
 
-				for ( const Index residueIdx : p_data.data.topology->getChainResidueRange( chainIdx ) )
+				for ( const Index residueIdx : p_topology.getChainResidueRange( chainIdx ) )
 				{
-					const auto optCA = p_data.data.topology->findFirstAtomByName( residueIdx, "CA" );
+					const auto optCA = p_topology.findFirstAtomByName( residueIdx, "CA" );
 					if ( not optCA )
 					{
 						continue;
 					}
 
-					const auto optO = p_data.data.topology->findFirstAtomByName( residueIdx, "O" );
+					const auto optO = p_topology.findFirstAtomByName( residueIdx, "O" );
 					if ( not optO )
 					{
 						continue;

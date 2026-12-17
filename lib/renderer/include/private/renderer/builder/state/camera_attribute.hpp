@@ -1,6 +1,6 @@
 #pragma once
 
-#include "renderer/caches.hpp"
+#include "renderer/cache/camera.hpp"
 #include <util/types.hpp>
 
 namespace VTX::Renderer::Builder::State
