@@ -351,18 +351,19 @@ namespace VTX::Renderer::Geometry
 	SES::~SES() = default;
 
 	void SES::construct(
-		Context::ContextWrapper & p_context,
-		const Desc::Handle		  p_handle,
-		const Cache::System &	  p_data,
-		const uint32_t			  p_inputAtomOffset,
-		const float				  p_probeRadius,
-		const E_SES_COMPUTE_MODE  p_computeMode,
-		const RepresentationIndex p_representation
+		Context::ContextWrapper &	   p_context,
+		const Desc::Handle			   p_handle,
+		const Core::Struct::Topology & p_topology,
+		std::span<const Vec3f>		   p_positions,
+		const uint32_t				   p_inputAtomOffset,
+		const float					   p_probeRadius,
+		const E_SES_COMPUTE_MODE	   p_computeMode,
+		const RepresentationIndex	   p_representation
 	)
 	{
 		std::array<std::vector<Index>, SES_CATEGORY_FLAGS.size()> atomsByCategory;
 		std::vector<Index>										  mixedAtoms;
-		const Core::Struct::Topology &							  topology = *p_data.data.topology;
+		const Core::Struct::Topology &							  topology = p_topology;
 		const bool isMixed = Util::Enum::hasAnyBit( p_computeMode, E_SES_COMPUTE_MODE::MIXED );
 
 		for ( size_t category = 0; category < topology.categoryResidues.size(); ++category )
@@ -419,7 +420,8 @@ namespace VTX::Renderer::Geometry
 			const Surface surface = _getOrCreateSurface( SurfaceKey { p_handle, p_computeMode, 0 } );
 			_constructSurface(
 				p_context,
-				p_data,
+				p_topology,
+				p_positions,
 				p_inputAtomOffset,
 				p_probeRadius,
 				p_computeMode,
@@ -449,7 +451,8 @@ namespace VTX::Renderer::Geometry
 			// );
 			_constructSurface(
 				p_context,
-				p_data,
+				p_topology,
+				p_positions,
 				p_inputAtomOffset,
 				p_probeRadius,
 				p_computeMode,
@@ -461,14 +464,15 @@ namespace VTX::Renderer::Geometry
 	}
 
 	void SES::_constructSurface(
-		Context::ContextWrapper & p_context,
-		const Cache::System &	  p_data,
-		const uint32_t			  p_inputAtomOffset,
-		const float				  p_probeRadius,
-		const E_SES_COMPUTE_MODE  p_computeMode,
-		const RepresentationIndex p_representation,
-		const Surface &			  p_surface,
-		std::span<const Index>	  p_atomIndices
+		Context::ContextWrapper &	   p_context,
+		const Core::Struct::Topology & p_topology,
+		std::span<const Vec3f>		   p_positions,
+		const uint32_t				   p_inputAtomOffset,
+		const float					   p_probeRadius,
+		const E_SES_COMPUTE_MODE	   p_computeMode,
+		const RepresentationIndex	   p_representation,
+		const Surface &				   p_surface,
+		std::span<const Index>		   p_atomIndices
 	)
 	{
 		auto construction				 = std::make_unique<SurfaceConstruction>();
@@ -489,15 +493,15 @@ namespace VTX::Renderer::Geometry
 			return;
 		}
 
-		const Index topologyAtomCount = p_data.data.topology->getAtomCount();
+		const Index topologyAtomCount = p_topology.getAtomCount();
 		const Index atomCount = p_atomIndices.empty() ? topologyAtomCount : static_cast<Index>( p_atomIndices.size() );
-		if ( topologyAtomCount != 0 && p_data.data.trajectory.size() != topologyAtomCount )
+		if ( topologyAtomCount != 0 && p_positions.size() != topologyAtomCount )
 		{
 			construction->markIncalculable();
 			VTX_WARNING(
 				"Can not build SES: atom count ({}) and position count ({}) mismatch.",
 				topologyAtomCount,
-				p_data.data.trajectory.size()
+				p_positions.size()
 			);
 		}
 		else if ( atomCount != 0 )
@@ -532,13 +536,13 @@ namespace VTX::Renderer::Geometry
 					if ( p_atomIndices.empty() )
 					{
 						result = SESDetail::buildCudaConstructionFromRendererBuffers(
-							inputs, p_data.data.trajectory, p_probeRadius
+							inputs, p_positions, p_probeRadius
 						);
 					}
 					else
 					{
 						result = SESDetail::buildCudaConstructionFromRendererBuffers(
-							inputs, p_data.data.trajectory, p_atomIndices, p_probeRadius
+							inputs, p_positions, p_atomIndices, p_probeRadius
 						);
 					}
 
