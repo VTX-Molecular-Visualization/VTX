@@ -11,3 +11,5 @@ conan export tool/example
 conan export tool/mdprep
 conan export tool/topology_editor
 conan export lib/ui/qt/conan/wayland
+conan export lib/renderer/conan/slang
+conan export lib/app/conan/velopack

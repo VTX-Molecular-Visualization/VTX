@@ -5,11 +5,11 @@
 #include <QObject>
 #include <app/action/selection.hpp>
 #include <app/ecs.hpp>
+#include <app/preset/color_layout.hpp>
+#include <app/preset/graphics_config.hpp>
+#include <app/preset/representation.hpp>
 #include <app/services.hpp>
 #include <core/struct/topology.hpp>
-#include <renderer/color.hpp>
-#include <renderer/graphics_config.hpp>
-#include <renderer/representation.hpp>
 #include <util/action_manager.hpp>
 #include <util/type_traits.hpp>
 #include <util/types.hpp>
@@ -25,7 +25,8 @@ namespace VTX::UI::QT
 		COLOR_LAYOUT,
 		REPRESENTATION,
 		CAMERA,
-		SCRIPT
+		SCRIPT,
+		MESH
 	};
 
 	namespace Detail
@@ -45,13 +46,14 @@ namespace VTX::UI::QT
 	inline constexpr E_SELECTION_GROUP SELECTION_GROUP = Detail::unsupportedSelectionGroup<P>();
 
 	template<>
-	inline constexpr E_SELECTION_GROUP SELECTION_GROUP<Renderer::GraphicsConfig> = E_SELECTION_GROUP::GRAPHICS_CONFIG;
+	inline constexpr E_SELECTION_GROUP SELECTION_GROUP<App::Preset::GraphicsConfig>
+		= E_SELECTION_GROUP::GRAPHICS_CONFIG;
 
 	template<>
-	inline constexpr E_SELECTION_GROUP SELECTION_GROUP<Renderer::Color::Layout> = E_SELECTION_GROUP::COLOR_LAYOUT;
+	inline constexpr E_SELECTION_GROUP SELECTION_GROUP<App::Preset::ColorLayout> = E_SELECTION_GROUP::COLOR_LAYOUT;
 
 	template<>
-	inline constexpr E_SELECTION_GROUP SELECTION_GROUP<Renderer::Representation> = E_SELECTION_GROUP::REPRESENTATION;
+	inline constexpr E_SELECTION_GROUP SELECTION_GROUP<App::Preset::Representation> = E_SELECTION_GROUP::REPRESENTATION;
 
 	/**
 	 * @brief QSelectionModel manager.

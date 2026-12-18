@@ -20,7 +20,8 @@ namespace VTX::UI::QT::Widget
 		explicit OpenGLRenderer( QWidget * p_parent );
 		~OpenGLRenderer() override;
 
-		static QSurfaceFormat surfaceFormat();
+		static QSurfaceFormat surfaceFormat( bool p_vsync );
+		static bool			  isVSyncEnabled();
 		static bool			  isOpenGLSupported();
 
 		bool	 createGLContext();

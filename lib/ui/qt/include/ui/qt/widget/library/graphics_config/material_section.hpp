@@ -10,11 +10,11 @@
 #include <QPushButton>
 #include <app/action/material.hpp>
 #include <app/ecs.hpp>
+#include <app/preset/graphics_config.hpp>
+#include <app/preset/material.hpp>
 #include <app/services.hpp>
 #include <array>
 #include <optional>
-#include <renderer/graphics_config.hpp>
-#include <renderer/material.hpp>
 #include <util/action_manager.hpp>
 #include <util/event_hub.hpp>
 
@@ -25,7 +25,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 	  public:
 		explicit MaterialSection( QWidget * );
 
-		void setConfig( const VTX::Renderer::GraphicsConfig & );
+		void setConfig( const App::Preset::GraphicsConfig & );
 
 	  private:
 		struct TextureWidgets
@@ -49,9 +49,9 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 			::VTX::App::ACTION().execute( action, _currentMaterial, p_value );
 		}
 
-		static const std::optional<VTX::Renderer::MaterialTexture> & _texture( const VTX::Renderer::Material &,
-																			   VTX::Renderer::Material::E_TEXTURE );
-		void _changeTexture( VTX::Renderer::Material::E_TEXTURE, const FilePath & );
+		static const std::optional<VTX::Renderer::MaterialTexture> & _texture( const App::Preset::Material &,
+																			   App::Preset::Material::E_TEXTURE );
+		void _changeTexture( App::Preset::Material::E_TEXTURE, const FilePath & );
 
 		void _refresh( Entity p_ignored = InvalidEntity );
 		void _refreshList( Entity );
@@ -77,6 +77,6 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		QPointer<EditableSlider> _sliderRoughness;
 		QPointer<EditableSlider> _sliderEmissiveIntensity;
 		QPointer<EditableSlider> _sliderTextureScale;
-		std::array<TextureWidgets, static_cast<size_t>( VTX::Renderer::Material::E_TEXTURE::COUNT )> _textureWidgets;
+		std::array<TextureWidgets, static_cast<size_t>( App::Preset::Material::E_TEXTURE::COUNT )> _textureWidgets;
 	};
 } // namespace VTX::UI::QT::Widget::Library::GraphicsConfig

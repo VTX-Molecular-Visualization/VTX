@@ -9,6 +9,7 @@
 #include "ui/qt/widget/camera.hpp"
 #include "ui/qt/widget/controller.hpp"
 #include "ui/qt/widget/library/read_only_notice.hpp"
+#include "ui/qt/widget/mesh.hpp"
 #include "ui/qt/widget/selection.hpp"
 #include "ui/qt/widget/tree/scripts.hpp"
 #include <QDesktopServices>
@@ -24,6 +25,53 @@
 #include <renderer/camera.hpp>
 #include <util/event_hub.hpp>
 
+/*
+                  _..__
+                .' I   '.
+                |.-"""-.|
+               _;.-"""-.;_
+           _.-' _..-.-.._ '-._
+          ';--.-(_o_I_o_)-.--;'
+           `. | |  | |  | | .`
+             `-\|  | |  |/-'
+                |  | |  |
+                |  \_/  |
+             _.'; ._._. ;'._
+        _.-'`; | \  -  / | ;'-.
+      .' :  /  |  |   |  |  \  '.
+     /   : /__ \  \___/  / __\ : `.
+    /    |   /  '._/_\_.'  \   :   `\
+   /     .  `---;"""""'-----`  .     \
+  /      |      |()    ()      |      \
+ /      /|      |              |\      \
+/      / |      |()    ()      | \      \
+|    <jgs\_,,___|_.....____,,__/  `>     |
+\     \   |][     |   |    ][ |   /     /
+ \     \ ;=""====='"""'====""==; /     /
+  |/`\  \/      |()    ()      \/  /`\|
+   |_/.-';      |              |`-.\_|
+     /   |      ;              :   \
+     |__.|      |              |.__|
+         ;      |              | 
+         |      :              ;
+         |      :              |
+         ;      |              |
+         ;      |              ;
+         |      :              |
+         |      |              ;
+         |      |              ;
+         '-._   ;           _.-'
+             `;"--.....--";`
+              |    | |    |
+              |    | |    |
+              |    | |    |
+              T----T T----T
+         _..._L____J L____J _..._
+       .` "-. `%   | |    %` .-" `.
+      /      \    .: :.     /      \
+      '-..___|_..=:` `-:=.._|___..-'
+
+*/
 namespace VTX::UI::QT::DockWidget
 {
 	Inspector::Inspector( QWidget * const p_parent ) : BaseDockWidget( p_parent, "Selection" )
@@ -233,6 +281,17 @@ namespace VTX::UI::QT::DockWidget
 					}
 
 					_layout->insertWidget( _layout->indexOf( _filler ), runButton );
+					break;
+				}
+				case E_SELECTION_GROUP::MESH:
+				{
+					_clear();
+					if ( hasPreset )
+					{
+						_layout->insertWidget(
+							_layout->indexOf( _filler ), Helper::makeQObject<Widget::Mesh>( preset, this )
+						);
+					}
 					break;
 				}
 				default: break;

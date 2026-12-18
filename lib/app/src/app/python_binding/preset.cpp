@@ -2,6 +2,9 @@
 #include "app/action/preset.hpp"
 #include "app/generic/name.hpp"
 #include "app/helper/preset.hpp"
+#include "app/preset/color_layout.hpp"
+#include "app/preset/graphics_config.hpp"
+#include "app/preset/representation.hpp"
 #include "app/python_binding/identity.hpp"
 #include "app/python_binding/preset/color_layout.hpp"
 #include "app/python_binding/preset/graphics_config.hpp"
@@ -11,9 +14,6 @@
 #include <optional>
 #include <pybind11/stl.h>
 #include <python_binding/wrapper/arg.hpp>
-#include <renderer/color.hpp>
-#include <renderer/graphics_config.hpp>
-#include <renderer/representation.hpp>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -133,7 +133,7 @@ namespace VTX::App::PythonBinding
 
 	void PresetBinder::bind( Module & p_vtxModule )
 	{
-		auto representation = _bindPreset<Renderer::Representation>(
+		auto representation = _bindPreset<App::Preset::Representation>(
 			p_vtxModule,
 			"RepresentationPreset",
 			"Representation",
@@ -143,7 +143,7 @@ namespace VTX::App::PythonBinding
 		);
 		Preset::bindRepresentation( p_vtxModule, representation );
 
-		auto colorLayout = _bindPreset<Renderer::Color::Layout>(
+		auto colorLayout = _bindPreset<App::Preset::ColorLayout>(
 			p_vtxModule,
 			"ColorLayoutPreset",
 			"Color layout",
@@ -153,7 +153,7 @@ namespace VTX::App::PythonBinding
 		);
 		Preset::bindColorLayout( colorLayout );
 
-		auto graphicsConfig = _bindPreset<Renderer::GraphicsConfig>(
+		auto graphicsConfig = _bindPreset<App::Preset::GraphicsConfig>(
 			p_vtxModule,
 			"GraphicsConfigPreset",
 			"Graphics config",

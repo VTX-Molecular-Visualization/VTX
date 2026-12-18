@@ -37,6 +37,7 @@ namespace VTX::UI::QT::DockWidget
 		QPointer<QCheckBox> _checkBoxForceDyslexicFont;
 		QPointer<QCheckBox> _checkBoxVSync;
 		QPointer<QCheckBox> _checkBoxSavePower;
+		QPointer<QCheckBox> _checkBoxGPUTiming;
 		QPointer<QLabel>	_labelCacheSize;
 		QPointer<QLabel>	_labelHdriSize;
 		QPointer<QLabel>	_labelSnapshotsSize;

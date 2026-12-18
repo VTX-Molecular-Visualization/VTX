@@ -320,7 +320,7 @@ namespace VTX::App::Helper::System
 											  : E_SELECTION_STATE::NONE;
 	}
 
-	std::optional<Renderer::E_COLOR_SCHEME> getColorScheme( const SystemItemView & p_system )
+	std::optional<App::System::E_COLOR_SCHEME> getColorScheme( const SystemItemView & p_system )
 	{
 		const auto &					   color = REG().get<App::System::Color>( p_system.entity );
 		const Core::Struct::IndexRangeList atoms = _getItemAtoms( p_system );
@@ -336,28 +336,28 @@ namespace VTX::App::Helper::System
 		{
 			if ( rangeList.contains( atoms ) )
 			{
-				return Renderer::E_COLOR_SCHEME::CUSTOM;
+				return App::System::E_COLOR_SCHEME::CUSTOM;
 			}
 		}
 		for ( const auto & [ _, rangeList ] : color.carbonCustomColorAtoms )
 		{
 			if ( rangeList.contains( atoms ) )
 			{
-				return Renderer::E_COLOR_SCHEME::CARBON_CUSTOM;
+				return App::System::E_COLOR_SCHEME::CARBON_CUSTOM;
 			}
 		}
 		for ( const auto & [ _, rangeList ] : color.propertyColorAtoms )
 		{
 			if ( rangeList.contains( atoms ) )
 			{
-				return Renderer::E_COLOR_SCHEME::PROPERTY;
+				return App::System::E_COLOR_SCHEME::PROPERTY;
 			}
 		}
 
 		return std::nullopt;
 	}
 
-	std::optional<Renderer::Color::PropertyColor> getPropertyColor( const SystemItemView & p_system )
+	std::optional<App::System::PropertyColor> getPropertyColor( const SystemItemView & p_system )
 	{
 		const auto &					   color = REG().get<App::System::Color>( p_system.entity );
 		const Core::Struct::IndexRangeList atoms = _getItemAtoms( p_system );
@@ -373,7 +373,7 @@ namespace VTX::App::Helper::System
 		return std::nullopt;
 	}
 
-	std::optional<Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE> getSecondaryStructureColorScheme(
+	std::optional<App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE> getSecondaryStructureColorScheme(
 		const SystemItemView & p_system
 	)
 	{
@@ -393,7 +393,7 @@ namespace VTX::App::Helper::System
 		{
 			if ( rangeList.contains( residues ) )
 			{
-				return Renderer::E_COLOR_SCHEME_SECONDARY_STRUCTURE::CUSTOM;
+				return App::System::E_COLOR_SCHEME_SECONDARY_STRUCTURE::CUSTOM;
 			}
 		}
 

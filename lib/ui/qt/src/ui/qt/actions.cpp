@@ -24,6 +24,7 @@
 #include <app/action/visibility.hpp>
 #include <app/constants.hpp>
 #include <app/services.hpp>
+#include <app/system/color.hpp>
 #include <optional>
 #include <util/action_manager.hpp>
 #include <util/event_hub.hpp>
@@ -354,8 +355,9 @@ namespace VTX::UI::QT::Action
 					return;
 				}
 
-				const auto scheme = static_cast<Renderer::E_COLOR_SCHEME>( *schemeParam );
-				if ( scheme == Renderer::E_COLOR_SCHEME::CUSTOM || scheme == Renderer::E_COLOR_SCHEME::CARBON_CUSTOM )
+				const auto scheme = static_cast<App::System::E_COLOR_SCHEME>( *schemeParam );
+				if ( scheme == App::System::E_COLOR_SCHEME::CUSTOM
+					 || scheme == App::System::E_COLOR_SCHEME::CARBON_CUSTOM )
 				{
 					const auto colorIndexParam = p_context.param<int>( Selection::PARAM_COLOR_INDEX );
 					if ( colorIndexParam )
@@ -365,7 +367,7 @@ namespace VTX::UI::QT::Action
 						);
 					}
 				}
-				else if ( scheme == Renderer::E_COLOR_SCHEME::PROPERTY )
+				else if ( scheme == App::System::E_COLOR_SCHEME::PROPERTY )
 				{
 					const auto propertyParam = p_context.param<std::string>( Selection::PARAM_PROPERTY );
 					const auto scopeParam	 = p_context.param<int>( Selection::PARAM_PROPERTY_SCOPE );
@@ -373,11 +375,11 @@ namespace VTX::UI::QT::Action
 					const auto scaleParam	 = p_context.param<int>( Selection::PARAM_GRADIENT_SCALE );
 					if ( propertyParam && scopeParam && gradientParam && scaleParam )
 					{
-						App::ACTION().execute<App::Action::Color::AddSelected>( Renderer::Color::PropertyColor {
+						App::ACTION().execute<App::Action::Color::AddSelected>( App::System::PropertyColor {
 							*propertyParam,
 							static_cast<Core::Struct::E_SYSTEM_ITEM>( *scopeParam ),
-							static_cast<Renderer::E_GRADIENT>( *gradientParam ),
-							static_cast<Renderer::E_GRADIENT_SCALE>( *scaleParam ) } );
+							static_cast<Util::Color::E_GRADIENT>( *gradientParam ),
+							static_cast<App::System::E_GRADIENT_SCALE>( *scaleParam ) } );
 					}
 				}
 				else

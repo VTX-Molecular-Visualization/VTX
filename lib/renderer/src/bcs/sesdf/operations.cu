@@ -17,6 +17,11 @@ namespace bcs::sesdf
                                           int4 *               intersectionAtomIds,
                                           float4 *             intersectionsNeighbors )
     {
+        if ( sesContext.intersectionWithNeighborNb == 0 )
+        {
+            return;
+        }
+
         grid.build( sesContext.intersectionWithNeighborNb, intersectionsPositions );
         auto [ numBlocks, numThreads ] = KernelConfig::From( sesContext.intersectionWithNeighborNb, 256 );
         findIntersectionsNeighbors<<<numBlocks, numThreads>>>( grid.getConfiguration(),

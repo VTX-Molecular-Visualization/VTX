@@ -6,8 +6,8 @@
 #include "ui/qt/widget/base_widget.hpp"
 #include <QMenu>
 #include <app/generic/name.hpp>
+#include <app/preset/representation.hpp>
 #include <optional>
-#include <renderer/representation.hpp>
 
 namespace VTX::UI::QT::Menu
 {
@@ -24,7 +24,7 @@ namespace VTX::UI::QT::Menu
 			setIcon( STYLE().iconFromCodepoint( Style::Icons::REPRESENTATION ) );
 
 			auto & reg	= App::REG();
-			auto   view = reg.view<Renderer::Representation>();
+			auto   view = reg.view<App::Preset::Representation>();
 
 			for ( const auto ent : view )
 			{

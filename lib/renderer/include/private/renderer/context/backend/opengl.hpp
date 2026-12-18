@@ -2,25 +2,33 @@
 
 #include "renderer/binary_buffer.hpp"
 #include "renderer/context/backend/gl/buffer.hpp"
-#include "renderer/context/backend/gl/chrono.hpp"
 #include "renderer/context/backend/gl/context.hpp"
+#include "renderer/context/backend/gl/cuda_interop.hpp"
 #include "renderer/context/backend/gl/framebuffer.hpp"
 #include "renderer/context/backend/gl/include_opengl.hpp"
+#include "renderer/context/backend/gl/pass_timer.hpp"
 #include "renderer/context/backend/gl/program.hpp"
 #include "renderer/context/backend/gl/sampler.hpp"
 #include "renderer/context/backend/gl/struct_opengl_infos.hpp"
 #include "renderer/context/backend/gl/texture.hpp"
 #include "renderer/context/backend/gl/vertex_array.hpp"
-#include "renderer/context/backend/interop/opengl_cuda_interop.hpp"
-#include "renderer/context/command_buffer.hpp"
+#include "renderer/context/context_info.hpp"
+#include "renderer/context/parameter_binding.hpp"
 #include "renderer/descriptors.hpp"
 #include "renderer/resource_handler.hpp"
+#include "renderer/shader/compiled_program.hpp"
+#include "renderer/shader/slang_compiler.hpp"
 #include "renderer/struct_infos.hpp"
 #include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
+
+namespace VTX::Renderer::Context::Executor
+{
+	class OpenGL;
+} // namespace VTX::Renderer::Context::Executor
 
 namespace VTX::Renderer::Context::Backend
 {
@@ -45,15 +53,13 @@ namespace VTX::Renderer::Context::Backend
 		 */
 		struct BufferBinding
 		{
-			Desc::Handle		 buffer = Desc::NO_HANDLE;
-			Desc::E_BUFFER_USAGE usage {};
-			Desc::Binding		 binding {};
-			uint32_t			 offsetBytes = 0;
-			uint32_t			 sizeBytes	 = 0;
+			Desc::Handle  buffer = Desc::NO_HANDLE;
+			GLenum		  target = GL_INVALID_INDEX;
+			Desc::Binding binding {};
 		};
 
 		/**
-		 * @brief Resource table per pass.
+		 * @brief Resource table per program.
 		 */
 		struct ResourceTable
 		{
@@ -62,16 +68,59 @@ namespace VTX::Renderer::Context::Backend
 		};
 
 		/**
+		 * @brief Shading language of the programs.
+		 */
+		static constexpr Shader::E_TARGET SHADER_TARGET = Shader::E_TARGET::GLSL;
+
+		/**
 		 * @brief Default constructor.
 		 */
-		OpenGL( size_t p_width, size_t p_height, const Desc::HeadlessContextInfo &, FilePath p_shaderDir );
-		OpenGL( size_t p_width, size_t p_height, const Desc::ExternalContextInfo &, FilePath p_shaderDir );
+		OpenGL( size_t p_width, size_t p_height, const Context::HeadlessContextInfo & );
+		OpenGL( size_t p_width, size_t p_height, const Context::OpenGLSurface & );
 		~OpenGL();
 
 		/**
-		 * @brief Build the command buffer from the render queue and resources.
+		 * @brief Output size.
 		 */
-		void build( const Desc::RenderQueue &, const Desc::Resources &, CommandBuffer & );
+		uint32_t width() const noexcept { return _width; }
+		uint32_t height() const noexcept { return _height; }
+
+		/**
+		 * @brief Start and end a build: resources not requested in between are purged.
+		 */
+		void beginBuild();
+		void endBuild();
+
+		/**
+		 * @brief Get or create resources.
+		 */
+		Desc::Handle getOrCreateTexture( const Desc::Key &, const Desc::Texture & );
+		Desc::Handle getOrCreateSampler( const Desc::Key &, const Desc::Sampler & );
+		Desc::Handle getOrCreateBuffer( const Desc::Key &, const Desc::Buffer & );
+		Desc::Handle getOrCreateFramebuffer( const Desc::Pass &, const Desc::ResourceMap<Desc::Texture> &, bool );
+
+		/**
+		 * @brief Programs.
+		 */
+		std::optional<Desc::Handle>			   findProgram( const Desc::Program & );
+		Desc::Handle						   createProgram( const Desc::Program &, Shader::CompiledProgram );
+		const std::vector<Shader::Parameter> & programParameters( Desc::Handle ) const;
+
+		/**
+		 * @brief Create the resource table of a program for the current build.
+		 */
+		Desc::Handle createResourceTable( std::span<const ParameterBinding::ResolvedParameter> );
+
+		/**
+		 * @brief Handles of existing resources.
+		 */
+		Desc::Handle bufferHandle( const Desc::Key & p_key ) const { return _buffers.handle( p_key ); }
+		Desc::Handle programHandle( const Desc::Key & p_key ) const { return _programs.handle( p_key ); }
+
+		/**
+		 * @brief Framebuffer the last pass renders into.
+		 */
+		Desc::Handle targetFramebuffer() const noexcept { return _target; }
 
 		/**
 		 * @brief Resize textures.
@@ -86,21 +135,14 @@ namespace VTX::Renderer::Context::Backend
 		/**
 		 * @brief Set data to a buffer.
 		 */
-		void setBufferData( const Desc::BufferRef &, SpanBytes, size_t );
-		bool ensureBufferChunk( const Desc::BufferRef & );
-		bool releaseBufferChunk( const Desc::BufferRef & );
+		void setBufferData( const Desc::Key &, SpanBytes, size_t );
 
 		/**
 		 * @brief Map graphics buffers to an external compute backend pointer.
 		 */
-		Desc::InteropBufferMapping				mapInteropBuffer( Desc::E_INTEROP_API, const Desc::BufferRef & );
-		std::vector<Desc::InteropBufferMapping> mapInteropBuffers(
-			Desc::E_INTEROP_API,
-			std::span<const Desc::BufferRef>
-		);
-		void unmapInteropBuffer( Desc::E_INTEROP_API, const Desc::InteropBufferMapping & );
+		std::vector<Desc::InteropBufferMapping> mapInteropBuffers( Desc::E_INTEROP_API, std::span<const Desc::Key> );
 		void unmapInteropBuffers( Desc::E_INTEROP_API, std::span<const Desc::InteropBufferMapping> );
-		void unregisterInteropBuffer( Desc::E_INTEROP_API, const Desc::BufferRef & );
+		void unregisterInteropBuffer( Desc::E_INTEROP_API, const Desc::Key & );
 
 		/**
 		 * @brief Query external API availability for graphics interop.
@@ -148,10 +190,18 @@ namespace VTX::Renderer::Context::Backend
 		void fillInfos( StructInfos & p_infos ) const;
 
 		/**
+		 * @brief Get the executor.
+		 */
+		Executor::OpenGL executor() const noexcept;
+
+		/**
 		 * @brief Resources accessors.
 		 */
 		const ResourceTable & resourceTable( const Desc::Handle p_handle ) const noexcept
-		{ return _resourceTables.get( p_handle ); }
+		{
+			assert( p_handle < _resourceTables.size() );
+			return _resourceTables[ p_handle ];
+		}
 
 		const GL::Framebuffer & framebuffer( const Desc::Handle p_handle ) const noexcept
 		{ return _framebuffers.get( p_handle ); }
@@ -164,8 +214,18 @@ namespace VTX::Renderer::Context::Backend
 
 		const GL::Buffer & buffer( const Desc::Handle p_handle ) const noexcept { return _buffers.get( p_handle ); }
 
-		const GL::VertexArray & vertexArray( const Desc::Handle p_handle ) const noexcept
-		{ return _vertexArrays.get( p_handle ); }
+		const GL::VertexArray & vertexArray() const noexcept
+		{
+			assert( _vertexArray.has_value() );
+			return *_vertexArray;
+		}
+
+		/**
+		 * Timer controls.
+		 */
+		void			syncPassTimer() const;
+
+		GL::PassTimer * passTimer() const noexcept { return _passTimer.get(); }
 
 	  private:
 		/**
@@ -178,7 +238,7 @@ namespace VTX::Renderer::Context::Backend
 		 * @brief Context.
 		 */
 		std::optional<GL::GLContextWrapper> _glContext;
-		Desc::ExternalContextInfo			_externalContext;
+		Context::OpenGLSurface				_externalContext;
 
 		/**
 		 * @brief Render target (default framebuffer or offscreen).
@@ -189,36 +249,35 @@ namespace VTX::Renderer::Context::Backend
 		GLuint		 _defaultFramebufferId = 0;
 
 		/**
-		 * @brief Shader path.
+		 * @brief Empty vertex array: geometry is pulled from shader buffers.
 		 */
-		const FilePath _shaderPath;
-
-		/**
-		 * @brief Global shader buffers and resource tables.
-		 */
-		using GlobalShaderBuffers = std::vector<BufferBinding>;
-		GlobalShaderBuffers _globalShaderBuffers;
+		std::optional<GL::VertexArray> _vertexArray;
 
 		/**
 		 * @brief Resource pools.
 		 */
-		ResourceHandler<GL::Framebuffer>								_framebuffers;
-		ResourceHandler<ResourceTable>									_resourceTables;
-		ResourceHandler<GL::VertexArray, Desc::Key, Desc::VertexLayout> _vertexArrays;
-		ResourceHandler<GL::Buffer, Desc::Key, Desc::Buffer>			_buffers;
-		ResourceHandler<GL::Texture, Desc::Key, Desc::Texture>			_textures;
-		ResourceHandler<GL::Sampler, Desc::Key, Desc::Sampler>			_samplers;
-		ResourceHandler<GL::Program, Desc::Key, Desc::Program>			_programs;
+		ResourceHandler<GL::Framebuffer>					   _framebuffers;
+		ResourceHandler<GL::Buffer, Desc::Key, Desc::Buffer>   _buffers;
+		ResourceHandler<GL::Texture, Desc::Key, Desc::Texture> _textures;
+		ResourceHandler<GL::Sampler, Desc::Key, Desc::Sampler> _samplers;
+		ResourceHandler<GL::Program, Desc::Key, Desc::Program> _programs;
+		std::vector<ResourceTable>							   _resourceTables;
 
 		/**
 		 * @brief Interop with CUDA.
 		 */
-		Interop::OpenGLCudaInterop _cudaInterop;
+		GL::CudaInterop _cudaInterop;
+
+		/**
+		 * Measure tool.
+		 */
+		bool								   _gpuTiming = false;
+		mutable std::unique_ptr<GL::PassTimer> _passTimer;
 
 		/**
 		 * @brief Private shared constructor.
 		 */
-		OpenGL( size_t p_width, size_t p_height, FilePath p_shaderDir );
+		OpenGL( size_t p_width, size_t p_height );
 
 		/**
 		 * @brief Init OpenGL functions.
@@ -226,56 +285,10 @@ namespace VTX::Renderer::Context::Backend
 		void _initOpenGL();
 
 		/**
-		 * @brief Get or create resources.
-		 */
-		Desc::Handle _getOrCreateQuad();
-		Desc::Handle _getOrCreateFramebuffer( const Desc::Pass &, const Desc::Resources &, bool = false );
-		Desc::Handle _getOrCreateResourceTable( const Desc::Pass &, const Desc::Resources & );
-		Desc::Handle _getOrCreateChunkResourceTable( const Desc::Pass &, Desc::BufferChunk );
-		Desc::Handle _getOrCreateTexture( const Desc::Key &, const Desc::Texture & );
-		Desc::Handle _getOrCreateSampler( const Desc::Key &, const Desc::Sampler & );
-		Desc::Handle _getOrCreateVertexLayout( const Desc::Key &, const Desc::VertexLayout & );
-		Desc::Handle _getOrCreateGeometryVertexArray(
-			const Desc::Geometry &,
-			const Desc::Resources &,
-			Desc::BufferChunk
-		);
-		Desc::Handle _getOrCreateBuffer( const Desc::Key &, const Desc::Buffer & );
-		Desc::Handle _getOrCreateBufferChunk( const Desc::Key &, const Desc::Buffer &, Desc::BufferChunk );
-		Desc::Handle _getOrCreateProgram( const Desc::Program & );
-		Desc::Handle _bufferHandle( const Desc::Key &, const Desc::Resources &, Desc::BufferChunk );
-		Desc::Key	 _physicalBufferKey( const Desc::BufferRef & );
-		void		 _setBufferData( const Desc::Key &, SpanBytes, size_t );
-		std::vector<Desc::InteropBufferMapping> _mapPhysicalInteropBuffers(
-			Desc::E_INTEROP_API,
-			std::span<const Desc::Key>
-		);
-		static Desc::Key _bufferChunkKey( const Desc::Key &, Desc::BufferChunk );
-		static Desc::Key _vertexArrayChunkKey( const Desc::Key &, Desc::BufferChunk );
-
-		/**
-		 * @brief Build resources.
-		 */
-		GlobalShaderBuffers _buildGlobalShaderBuffers( const Desc::Resources & );
-		ResourceTable		_buildResourceTableForPass( const Desc::Pass &, const Desc::Resources & );
-		ResourceTable		_buildChunkResourceTable( const Desc::Resources &, Desc::BufferChunk );
-
-		/**
 		 * @brief Bind resources.
 		 */
 		void _attachTexturesToFramebuffer( const Desc::Pass &, const Desc::ResourceMap<Desc::Texture> & );
-		void _bindGeometryToVao(
-			const Desc::Key &,
-			const Desc::Geometry &,
-			const Desc::Resources &,
-			Desc::BufferChunk
-		);
 
-		/**
-		 * @brief Create the screen quad.
-		 */
-		static constexpr std::string_view QUAD		  = "Quad";
-		static constexpr std::string_view QUAD_VBO	  = "Quad.Position";
 		static constexpr std::string_view DEFAULT_FBO = "Default";
 
 		/**

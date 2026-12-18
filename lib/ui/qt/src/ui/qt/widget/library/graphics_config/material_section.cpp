@@ -96,8 +96,8 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 							 return;
 						 }
 
-						 const VTX::Renderer::Material & material
-							 = App::REG().get<VTX::Renderer::Material>( _currentMaterial );
+						 const App::Preset::Material & material
+							 = App::REG().get<App::Preset::Material>( _currentMaterial );
 						 const std::optional<VTX::Renderer::MaterialTexture> & texture = _texture( material, textureType );
 						 const QString initialPath
 							 = texture ? QString::fromStdString( FilePath( texture->path ).parent_path().string() )
@@ -156,23 +156,23 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 	}
 
 	const std::optional<VTX::Renderer::MaterialTexture> & MaterialSection::_texture(
-		const VTX::Renderer::Material &			 p_material,
-		const VTX::Renderer::Material::E_TEXTURE p_texture )
+		const App::Preset::Material &		   p_material,
+		const App::Preset::Material::E_TEXTURE p_texture )
 	{
-		using TextureMember = std::optional<VTX::Renderer::MaterialTexture> VTX::Renderer::Material::*;
+		using TextureMember = std::optional<VTX::Renderer::MaterialTexture> App::Preset::Material::*;
 		static constexpr auto												MEMBERS
-			= std::to_array<TextureMember>( { &VTX::Renderer::Material::albedoTexture,
-											  &VTX::Renderer::Material::normalTexture,
-											  &VTX::Renderer::Material::metallicTexture,
-											  &VTX::Renderer::Material::roughnessTexture,
-											  &VTX::Renderer::Material::ambientOcclusionTexture,
-											  &VTX::Renderer::Material::emissiveTexture } );
-		static_assert( MEMBERS.size() == static_cast<size_t>( VTX::Renderer::Material::E_TEXTURE::COUNT ) );
+			= std::to_array<TextureMember>( { &App::Preset::Material::albedoTexture,
+											  &App::Preset::Material::normalTexture,
+											  &App::Preset::Material::metallicTexture,
+											  &App::Preset::Material::roughnessTexture,
+											  &App::Preset::Material::ambientOcclusionTexture,
+											  &App::Preset::Material::emissiveTexture } );
+		static_assert( MEMBERS.size() == static_cast<size_t>( App::Preset::Material::E_TEXTURE::COUNT ) );
 
 		return p_material.*MEMBERS[ static_cast<size_t>( p_texture ) ];
 	}
 
-	void MaterialSection::_changeTexture( const VTX::Renderer::Material::E_TEXTURE p_texture, const FilePath & p_path )
+	void MaterialSection::_changeTexture( const App::Preset::Material::E_TEXTURE p_texture, const FilePath & p_path )
 	{
 		using namespace VTX::Renderer;
 		switch ( p_texture )
@@ -199,8 +199,8 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		}
 	}
 
-	void MaterialSection::setConfig( const VTX::Renderer::GraphicsConfig & p_config )
-	{ setVisible( p_config.shading.mode == VTX::Renderer::E_SHADING::PBR ); }
+	void MaterialSection::setConfig( const App::Preset::GraphicsConfig & p_config )
+	{ setVisible( p_config.shading.mode == VTX::Renderer::Config::E_SHADING::PBR ); }
 
 	void MaterialSection::_onSceneMaterial( Registry &, Entity ) { _refresh(); }
 
@@ -220,7 +220,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		}
 
 		_lastConstructedMaterial = InvalidEntity;
-		App::ACTION().execute<App::Action::Preset::Duplicate<VTX::Renderer::Material>>( _currentMaterial, std::nullopt );
+		App::ACTION().execute<App::Action::Preset::Duplicate<App::Preset::Material>>( _currentMaterial, std::nullopt );
 		if ( App::REG().valid( _lastConstructedMaterial ) )
 		{
 			App::ACTION().execute<App::Action::Scene::SetMaterial>( _lastConstructedMaterial );
@@ -233,7 +233,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 			const QSignalBlocker blocker( _listMaterials );
 			_listMaterials->clear();
 
-			auto materialPresets = App::REG().view<App::Generic::Name, VTX::Renderer::Material>();
+			auto materialPresets = App::REG().view<App::Generic::Name, App::Preset::Material>();
 			for ( const Entity entity : materialPresets )
 			{
 				if ( entity == p_ignored )
@@ -274,7 +274,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 
 		_listMaterials->setCurrentRow( -1 );
 		if ( _currentMaterial == p_ignored || not App::REG().valid( _currentMaterial )
-			 || not App::REG().all_of<VTX::Renderer::Material>( _currentMaterial ) )
+			 || not App::REG().all_of<App::Preset::Material>( _currentMaterial ) )
 		{
 			_currentMaterial = InvalidEntity;
 			_readOnlyNotice->setVisible( false );
@@ -295,7 +295,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 			}
 		}
 
-		const VTX::Renderer::Material & material = App::REG().get<VTX::Renderer::Material>( _currentMaterial );
+		const App::Preset::Material & material = App::REG().get<App::Preset::Material>( _currentMaterial );
 		_sliderMetallic->setValue( material.metallic );
 		_sliderRoughness->setValue( material.roughness );
 		_sliderEmissiveIntensity->setValue( material.emissiveIntensity );
@@ -303,7 +303,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		for ( size_t i = 0; i < _textureWidgets.size(); ++i )
 		{
 			const std::optional<VTX::Renderer::MaterialTexture> & texture
-				= _texture( material, VTX::Renderer::Material::E_TEXTURE( i ) );
+				= _texture( material, App::Preset::Material::E_TEXTURE( i ) );
 			const QString	 path	 = texture ? QString::fromStdString( texture->path ) : QString {};
 			TextureWidgets & widgets = _textureWidgets[ i ];
 			widgets.linePath->setText( path );

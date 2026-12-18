@@ -3,12 +3,12 @@
 #include "app/ecs.hpp"
 #include "app/generic/name.hpp"
 #include "app/generic/readonly.hpp"
+#include "app/preset/color_layout.hpp"
+#include "app/preset/graphics_config.hpp"
+#include "app/preset/material.hpp"
+#include "app/preset/representation.hpp"
 #include <algorithm>
 #include <optional>
-#include <renderer/color.hpp>
-#include <renderer/graphics_config.hpp>
-#include <renderer/material.hpp>
-#include <renderer/representation.hpp>
 #include <string_view>
 #include <util/exceptions.hpp>
 #include <util/string.hpp>
@@ -88,25 +88,25 @@ namespace VTX::App::Helper::Preset
 	inline constexpr std::string_view TYPE_NAME = "";
 
 	template<>
-	inline constexpr std::string_view TYPE_NAME<Renderer::Representation> = "representation";
+	inline constexpr std::string_view TYPE_NAME<App::Preset::Representation> = "representation";
 
 	template<>
-	inline constexpr std::string_view TYPE_NAME<Renderer::Color::Layout> = "color_layout";
+	inline constexpr std::string_view TYPE_NAME<App::Preset::ColorLayout> = "color_layout";
 
 	template<>
-	inline constexpr std::string_view TYPE_NAME<Renderer::GraphicsConfig> = "graphics_config";
+	inline constexpr std::string_view TYPE_NAME<App::Preset::GraphicsConfig> = "graphics_config";
 
 	template<>
-	inline constexpr std::string_view TYPE_NAME<Renderer::Material> = "material";
+	inline constexpr std::string_view TYPE_NAME<App::Preset::Material> = "material";
 
 	template<typename T>
 	inline constexpr std::string_view DEFAULT_NAME = "Default";
 
 	template<>
-	inline constexpr std::string_view DEFAULT_NAME<Renderer::Representation> = "Sticks and Ribbons";
+	inline constexpr std::string_view DEFAULT_NAME<App::Preset::Representation> = "Sticks and Ribbons";
 
 	template<>
-	inline constexpr std::string_view DEFAULT_NAME<Renderer::Color::Layout> = "JMol";
+	inline constexpr std::string_view DEFAULT_NAME<App::Preset::ColorLayout> = "JMol";
 
 	template<typename T>
 	std::optional<Entity> getDefault()

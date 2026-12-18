@@ -8,22 +8,6 @@
 
 namespace VTX::Renderer
 {
-	bool RenderGraph::setGeometryChunks( const Desc::Key & p_geometry, std::span<const Desc::BufferChunk> p_chunks )
-	{
-		const auto it = _resources.geometries.find( p_geometry );
-		assert( it != _resources.geometries.end() );
-
-		std::vector<Desc::BufferChunk> chunks( p_chunks.begin(), p_chunks.end() );
-		if ( it->second.chunks == chunks )
-		{
-			return false;
-		}
-
-		it->second.chunks = std::move( chunks );
-
-		return true;
-	}
-
 	Desc::RenderQueue RenderGraph::build()
 	{
 		using namespace Desc;
@@ -123,10 +107,6 @@ namespace VTX::Renderer
 		// Check geometry resources.
 		for ( const auto & [ key, geometry ] : _resources.geometries )
 		{
-			if ( not _resources.vertexStreams.contains( geometry.vertexLayout ) )
-			{
-				throw GraphicException( "Geometry '{}': vertex layout '{}' not found", key, geometry.vertexLayout );
-			}
 			if ( geometry.indiceBuffer && not _resources.buffers.contains( *geometry.indiceBuffer ) )
 			{
 				throw GraphicException( "Geometry '{}': index buffer '{}' not found", key, *geometry.indiceBuffer );
@@ -177,11 +157,6 @@ namespace VTX::Renderer
 		for ( const auto & [ key, texture ] : p_builder.resources.textures )
 		{
 			[[maybe_unused]] auto [ it, inserted ] = _resources.textures.emplace( key, texture );
-			assert( inserted );
-		}
-		for ( const auto & [ key, vertexStream ] : p_builder.resources.vertexStreams )
-		{
-			[[maybe_unused]] auto [ it, inserted ] = _resources.vertexStreams.emplace( key, vertexStream );
 			assert( inserted );
 		}
 		for ( const auto & [ key, buffer ] : p_builder.resources.buffers )

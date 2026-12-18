@@ -1,4 +1,5 @@
 include("${CMAKE_CURRENT_LIST_DIR}/vtx_link_cuda.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/vtx_renderer_copy_runtime.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/vtx_renderer_copy_shaders.cmake")
 
 # Lib.
@@ -92,11 +93,13 @@ target_link_libraries(vtx_renderer PUBLIC vtx_util::vtx_util)
 target_link_libraries(vtx_renderer PUBLIC vtx_core::vtx_core)
 
 target_link_libraries(vtx_renderer PRIVATE KTX::ktx)
+target_link_libraries(vtx_renderer PRIVATE slang::slang)
 
 # Baker CLI.
 add_executable(baker-cli "${CMAKE_CURRENT_LIST_DIR}/../baker/main.cpp")
 vtx_configure_target(baker-cli)
 target_link_libraries(baker-cli PRIVATE vtx_renderer::vtx_renderer)
+vtx_renderer_copy_runtime(baker-cli)
 
 vtx_link_cuda(vtx_renderer)
 
@@ -112,7 +115,11 @@ if(VTX_BUILD_TESTS)
 	target_link_libraries(vtx_renderer_test PRIVATE vtx_renderer::vtx_renderer)
 	target_link_libraries(vtx_renderer_test PRIVATE Catch2::Catch2WithMain)
 
+	target_include_directories(vtx_renderer_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../include/private")
+	target_compile_definitions(vtx_renderer_test PRIVATE VTX_RENDERER_SHADERS_DIR="${CMAKE_CURRENT_LIST_DIR}/../shaders")
+
 	vtx_link_cuda(vtx_renderer_test)
+	vtx_renderer_copy_runtime(vtx_renderer_test)
 
 	include(CTest)
 	include(Catch)

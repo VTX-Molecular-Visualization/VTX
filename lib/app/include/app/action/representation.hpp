@@ -3,10 +3,10 @@
 #include "app/ecs.hpp"
 #include "app/helper/preset.hpp"
 #include "app/helper/system.hpp"
+#include "app/preset/representation.hpp"
 #include "app/system/representation.hpp"
 #include "app/system/selection.hpp"
 #include <core/struct/topology.hpp>
-#include <renderer/representation.hpp>
 #include <util/type_traits.hpp>
 
 namespace VTX::App::Action::Representation
@@ -53,6 +53,10 @@ namespace VTX::App::Action::Representation
 						count += rangeList.count();
 					}
 
+					std::erase_if(
+						p_representation.presetAtoms, []( const auto & p_entry ) { return p_entry.second.isEmpty(); }
+					);
+
 					assert( count == topology.getAtomCount() );
 				}
 			);
@@ -68,9 +72,9 @@ namespace VTX::App::Action::Representation
 		void execute( const Entity p_e, const T & p_value )
 		{
 			Helper::Preset::checkEditable( p_e );
-			REG().patch<Renderer::Representation>(
+			REG().patch<App::Preset::Representation>(
 				p_e,
-				[ p_value ]( Renderer::Representation & p_representation )
+				[ p_value ]( App::Preset::Representation & p_representation )
 				{
 					if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::HAS_SPHERE )
 					{
