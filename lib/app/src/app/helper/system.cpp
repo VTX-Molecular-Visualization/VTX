@@ -157,17 +157,20 @@ namespace VTX::App::Helper::System
 			{
 				break;
 			}
-			auto  itMolecule		 = molecules->molecules.cbegin();
-			Index currentMoleculeIdx = 0;
-			for ( const Index it_moleculeRangeIdx : p_ranges )
+			if ( molecules->noBonds )
 			{
-				if ( it_moleculeRangeIdx >= molecules->molecules.size() )
+				atoms.mergeInPlace( p_ranges );
+			}
+			else
+			{
+				for ( const Index it_molIdx : p_ranges )
 				{
-					break;
+					if ( it_molIdx >= molecules->molecules.size() )
+					{
+						break;
+					}
+					atoms.mergeInPlace( molecules->molecules[ it_molIdx ] );
 				}
-				std::advance( itMolecule, it_moleculeRangeIdx - currentMoleculeIdx );
-				currentMoleculeIdx = it_moleculeRangeIdx;
-				atoms.mergeInPlace( *itMolecule );
 			}
 			break;
 		}

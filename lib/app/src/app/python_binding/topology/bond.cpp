@@ -13,6 +13,22 @@ namespace VTX::App::PythonBinding::Topology
 		return { entity };
 	}
 
+	Molecule Bond::getMolecule() const
+	{
+		const Core::Struct::Molecules & molecules = PythonBinding::Topology::getMolecules( entity );
+
+		Index firstAtom = getTopology( entity ).getBondFirstAtom( index );
+
+		for ( Index it_moleculeIdx = 0; it_moleculeIdx < molecules.molecules.size(); it_moleculeIdx++ )
+		{
+			if ( molecules.molecules[ it_moleculeIdx ].contains( firstAtom ) )
+			{
+				return { entity, it_moleculeIdx };
+			}
+		}
+		throw py::index_error( "Bond not in a molecule ?! Weird." );
+	}
+
 	Atom Bond::getFirstAtom() const { return { entity, getTopology( entity ).getBondFirstAtom( index ) }; }
 
 	Atom Bond::getSecondAtom() const { return { entity, getTopology( entity ).getBondSecondAtom( index ) }; }
@@ -26,6 +42,7 @@ namespace VTX::App::PythonBinding::Topology
 			.def( "getSystem", synchronized( &Bond::getSystem ), "Return the parent system." )
 			.def( "getFirstAtom", synchronized( &Bond::getFirstAtom ), "Return the first atom." )
 			.def( "getSecondAtom", synchronized( &Bond::getSecondAtom ), "Return the second atom." )
+			.def( "getMolecule", synchronized( &Bond::getMolecule ), "Return the molecule that owns the bond." )
 			.def_property_readonly(
 				"order",
 				synchronized(

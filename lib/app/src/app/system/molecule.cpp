@@ -15,8 +15,9 @@ namespace VTX::App::System
 		{
 			return;
 		}
-		std::unordered_map<Index, IndexRangeList *> molecules;
-		std::list<IndexRangeList>					moleculeList;
+		std::unordered_map<Index, IndexRangeList *>	 molecules;
+		std::vector<std::shared_ptr<IndexRangeList>> moleculeRegistry;
+		std::unordered_set<IndexRangeList *>		 moleculesKept;
 		for ( size_t it_bondIdx = 0; it_bondIdx < p_topology.bondPairAtomIndexes.size() - 1; it_bondIdx += 2 )
 		{
 			const Index &firstAtom	= p_topology.bondPairAtomIndexes[ it_bondIdx ],
@@ -33,13 +34,11 @@ namespace VTX::App::System
 				if ( bigMolecule != smallMolecule )
 				{
 					bigMolecule->mergeInPlace( *smallMolecule );
-
+					moleculesKept.erase( smallMolecule );
 					for ( const auto & it_atom : *smallMolecule )
 					{
 						molecules.at( it_atom ) = bigMolecule;
 					}
-					moleculeList.remove_if( [ smallMolecule ]( IndexRangeList & p_ref )
-											{ return &p_ref == smallMolecule; } );
 				}
 			}
 			else if ( containsFirstAtom )
@@ -56,12 +55,13 @@ namespace VTX::App::System
 			}
 			else
 			{
-				moleculeList.emplace_back();
+				moleculeRegistry.emplace_back( std::make_shared<IndexRangeList>() );
 
-				IndexRangeList * newMolecule = &moleculeList.back();
+				IndexRangeList * newMolecule = moleculeRegistry.back().get();
 				newMolecule->addValues( { firstAtom, secondAtom } );
 				molecules.emplace( firstAtom, newMolecule );
 				molecules.emplace( secondAtom, newMolecule );
+				moleculesKept.emplace( newMolecule );
 			}
 		}
 		if ( molecules.empty() )
@@ -69,11 +69,28 @@ namespace VTX::App::System
 			return;
 		}
 		p_molecule.noBonds = false;
-		moleculeList.sort( []( const IndexRangeList & p_l, const IndexRangeList & p_r )
-						   { return p_l.size() > p_r.size(); } );
-		for ( auto & it_molecule : moleculeList )
+		std::vector<IndexRangeList *> buffer( moleculesKept.size() );
+		std::partial_sort_copy(
+			moleculesKept.begin(),
+			moleculesKept.end(),
+			buffer.begin(),
+			buffer.end(),
+			[]( const IndexRangeList * p_l, const IndexRangeList * p_r )
+			{
+				if ( p_l->size() > p_r->size() )
+				{
+					return true;
+				}
+				if ( p_l->size() == p_r->size() )
+				{
+					return p_l->getFirst() > p_r->getFirst();
+				}
+				return false;
+			}
+		);
+		for ( auto & it_molecule : buffer )
 		{
-			p_molecule.molecules.emplace_back( std::move( it_molecule ) );
+			p_molecule.molecules.emplace_back( std::move( *it_molecule ) );
 		}
 	}
 } // namespace VTX::App::System

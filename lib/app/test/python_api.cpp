@@ -607,6 +607,78 @@ TEST_CASE( "VTX_PYTHON_BINDING - Molecule properties", "[python][binding][proper
 	}
 }
 
+namespace Test
+{
+	AsyncJobResult runDataScript( VTX::App::Fixture & p_app, const char * p_scriptName )
+	{
+		const VTX::FilePath scriptPath = VTX::Util::Filesystem::getExecutableDir() / "data" / p_scriptName;
+		std::shared_ptr<std::promise<AsyncJobResult>> promise = std::make_shared<std::promise<AsyncJobResult>>();
+		std::future<AsyncJobResult>					  future  = promise->get_future();
+		VTX::App::INTERPRETOR().runScript( scriptPath, promise );
+
+		REQUIRE( p_app.runUntilReady( future, VTX::App::Fixture::SCRIPT_TIMEOUT ) );
+		return future.get();
+	}
+} // namespace Test
+
+TEST_CASE( "VTX_PYTHON_BINDING - Molecule API without bonds", "[python][binding][molecule][consistency]" )
+{
+	/**
+	 * @brief Without bonds, the Python API exposes one molecule per atom (molecule index == atom index).
+	 * Every molecule action must then act on that atom, like getAtoms() reports.
+	 */
+	using namespace VTX;
+	using namespace VTX::App;
+
+	App::Fixture app( Test::pythonArguments() );
+	app.loadSystem( std::string_view( "no_bonds_ions.pdb" ) );
+
+	const auto systems = REG().view<Core::Struct::Topology, Core::Struct::Molecules>();
+	REQUIRE( std::distance( systems.begin(), systems.end() ) == 1 );
+	const Entity system = *systems.begin();
+	REQUIRE( REG().get<Core::Struct::Topology>( system ).getAtomCount() == 3 );
+	REQUIRE( REG().get<Core::Struct::Molecules>( system ).noBonds );
+
+	const AsyncJobResult result = Test::runDataScript( app, "python_binding_molecule_no_bonds.py" );
+	INFO( result.resultStr );
+	CHECK( result.success == true );
+}
+
+TEST_CASE( "VTX_PYTHON_BINDING - Molecule API with lone atoms", "[python][binding][molecule][consistency]" )
+{
+	/**
+	 * @brief In a bonded system, lone atoms (e.g. oxygen-only waters) are bonded to nothing.
+	 * They are not stored as molecules to save memory, so getMolecule() on them raises IndexError,
+	 * while atoms of a molecule resolve to the molecule that holds them.
+	 */
+	using namespace VTX;
+	using namespace VTX::App;
+
+	App::Fixture app( Test::pythonArguments() );
+	app.loadSystem( std::string_view( "2qwo.pdb" ) );
+
+	const auto systems = REG().view<Core::Struct::Topology, Core::Struct::Molecules>();
+	REQUIRE( std::distance( systems.begin(), systems.end() ) == 1 );
+	const Entity					system	  = *systems.begin();
+	const Core::Struct::Molecules & molecules = REG().get<Core::Struct::Molecules>( system );
+	const Core::Struct::Topology &	topology  = REG().get<Core::Struct::Topology>( system );
+	REQUIRE( not molecules.noBonds );
+	REQUIRE( topology.bondPairAtomIndexes.size() >= 2 );
+
+	// Sanity on the data: 2qwo does hold atoms that no molecule contains.
+	size_t moleculeAtomCount = 0;
+	for ( const Core::Struct::IndexRangeList & it_molecule : molecules.molecules )
+	{
+		moleculeAtomCount += it_molecule.count();
+	}
+	INFO( "Atoms: " << topology.getAtomCount() << ", atoms in molecules: " << moleculeAtomCount );
+	REQUIRE( moleculeAtomCount < topology.getAtomCount() );
+
+	const AsyncJobResult result = Test::runDataScript( app, "python_binding_molecule_lone_atoms.py" );
+	INFO( result.resultStr );
+	CHECK( result.success == true );
+}
+
 TEST_CASE( "VTX_PYTHON_BINDING - Simple command execution", "[python][nothing]" )
 {
 	/**

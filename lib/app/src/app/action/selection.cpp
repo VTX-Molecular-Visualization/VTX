@@ -647,10 +647,8 @@ namespace VTX::App::Action::Selection
 				{
 					if ( it_molecule.contains( static_cast<Index>( selectedAtom ) ) )
 					{
-						for ( const auto & it_atomRange : it_molecule )
-						{
-							toSelect.addRange( it_atomRange );
-						}
+						toSelect.mergeInPlace( it_molecule );
+						break;
 					}
 				}
 				const Index resIndex = topology.getAtomResidueIndex( static_cast<Index>( selectedAtom ) );
