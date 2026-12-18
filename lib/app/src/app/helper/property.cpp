@@ -106,7 +106,7 @@ namespace VTX::App::Helper::Property
 			return values;
 		}
 
-		const auto & properties = Helper::Property::getProperties( p_scope, *property );
+		const auto & properties = Core::Struct::selectProperty( p_scope, *property );
 		for ( const auto & [ name, propertyValues ] : properties )
 		{
 			if ( p_index < std::visit( []( const auto & p_vector ) { return p_vector.size(); }, propertyValues ) )
@@ -131,7 +131,7 @@ namespace VTX::App::Helper::Property
 			return std::nullopt;
 		}
 
-		const auto & properties = Helper::Property::getProperties( p_scope, *property );
+		const auto & properties = Core::Struct::selectProperty( p_scope, *property );
 		const auto	 it			= properties.find( std::string( p_name ) );
 		if ( it == properties.end()
 			 || p_index >= std::visit( []( const auto & p_vector ) { return p_vector.size(); }, it->second ) )
@@ -150,7 +150,7 @@ namespace VTX::App::Helper::Property
 			return false;
 		}
 
-		const auto & properties = Helper::Property::getProperties( p_scope, *property );
+		const auto & properties = Core::Struct::selectProperty( p_scope, *property );
 		return properties.contains( std::string( p_name ) );
 	}
 
@@ -166,7 +166,7 @@ namespace VTX::App::Helper::Property
 			return false;
 		}
 
-		const auto & properties = Helper::Property::getProperties( p_scope, *property );
+		const auto & properties = Core::Struct::selectProperty( p_scope, *property );
 		const auto	 it			= properties.find( std::string( p_name ) );
 		if ( it == properties.end() )
 		{
@@ -186,7 +186,7 @@ namespace VTX::App::Helper::Property
 			return names;
 		}
 
-		const auto & properties = Helper::Property::getProperties( p_scope, *property );
+		const auto & properties = Core::Struct::selectProperty( p_scope, *property );
 		for ( const auto & [ name, values ] : properties )
 		{
 			if ( not std::holds_alternative<std::vector<std::string>>( values ) )
@@ -237,31 +237,4 @@ namespace VTX::App::Helper::Property
 		return { properties.begin(), properties.end() };
 	}
 
-	std::unordered_map<std::string, Core::Struct::PropertyValues> & getProperties(
-		const Core::Struct::E_SYSTEM_ITEM p_scope,
-		Core::Struct::Property &		  p_value
-	)
-	{
-		switch ( p_scope )
-		{
-		case Core::Struct::E_SYSTEM_ITEM::ATOM: return p_value.atoms;
-		case Core::Struct::E_SYSTEM_ITEM::MOLECULE: return p_value.molecules;
-		case Core::Struct::E_SYSTEM_ITEM::RESIDUE: return p_value.residues;
-		}
-		return p_value.residues;
-	}
-
-	const std::unordered_map<std::string, Core::Struct::PropertyValues> & getProperties(
-		const Core::Struct::E_SYSTEM_ITEM p_scope,
-		const Core::Struct::Property &	  p_value
-	)
-	{
-		switch ( p_scope )
-		{
-		case Core::Struct::E_SYSTEM_ITEM::ATOM: return p_value.atoms;
-		case Core::Struct::E_SYSTEM_ITEM::MOLECULE: return p_value.molecules;
-		case Core::Struct::E_SYSTEM_ITEM::RESIDUE: return p_value.residues;
-		}
-		return p_value.residues;
-	}
 } // namespace VTX::App::Helper::Property

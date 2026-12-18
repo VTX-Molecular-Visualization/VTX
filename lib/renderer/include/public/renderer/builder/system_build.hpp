@@ -41,14 +41,14 @@ namespace VTX::Renderer::Builder
 		}
 
 		const Core::Struct::Topology & topology = *p_system.data.topology;
-		const PaletteIndex unknown = static_cast<PaletteIndex>( Color::E_LAYOUT_COLOR_INDEX::ATOM_UNKNOWN );
-		size_t			   count   = 0;
+		const PaletteIndex			   unknown = static_cast<PaletteIndex>( Color::E_LAYOUT_COLOR_INDEX::ATOM_UNKNOWN );
+		size_t						   count   = 0;
 
 		for ( const auto & entry : *p_system.data.propertyColorAtoms )
 		{
-			const Color::PropertyColor & propertyColor = entry.first;
-			const IndexRangeList &		 ranges		   = entry.second;
-			const bool isResidueScope = propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::RESIDUE;
+			const Color::PropertyColor & propertyColor	= entry.first;
+			const IndexRangeList &		 ranges			= entry.second;
+			const bool					 isResidueScope = propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::RESIDUE;
 
 			assert( isResidueScope || propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::ATOM );
 
@@ -64,7 +64,7 @@ namespace VTX::Renderer::Builder
 			}
 
 			const auto & propertyValues
-				= isResidueScope ? p_system.data.properties->residues : p_system.data.properties->atoms;
+				= Core::Struct::selectProperty( propertyColor.scope, *p_system.data.properties );
 			const auto it = propertyValues.find( propertyColor.property );
 			if ( it == propertyValues.end() )
 			{
@@ -80,13 +80,14 @@ namespace VTX::Renderer::Builder
 					{
 						const auto getValue = [ & ]( const Index p_atom ) -> std::optional<double>
 						{
-							const size_t index = isResidueScope ? topology.atomResidueIndexes[ p_atom ] : p_atom;
-							if ( index >= p_values.size() )
+							const size_t propertyIndex
+								= isResidueScope ? topology.atomResidueIndexes[ p_atom ] : p_atom;
+							if ( propertyIndex >= p_values.size() )
 							{
 								return std::nullopt;
 							}
 
-							const double value = static_cast<double>( p_values[ index ] );
+							const double value = static_cast<double>( p_values[ propertyIndex ] );
 							if ( Util::Math::isnan( value ) || Util::Math::isinf( value ) )
 							{
 								return std::nullopt;
@@ -862,9 +863,8 @@ namespace VTX::Renderer::Builder
 				const Representation fallback {};
 				for ( Desc::Handle handle = 0; handle <= lastHandle; ++handle )
 				{
-					const Representation & representation = p_representations.contains( handle )
-																? *p_representations.get( handle ).data.rep
-																: fallback;
+					const Representation & representation
+						= p_representations.contains( handle ) ? *p_representations.get( handle ).data.rep : fallback;
 					_write( buffer, representation );
 				}
 			}
@@ -993,7 +993,11 @@ namespace VTX::Renderer::Builder
 		}
 
 	  private:
-		static void _uploadPage( Context::ContextWrapper & p_context, const Color::Layout & p_page, const size_t p_offset )
+		static void _uploadPage(
+			Context::ContextWrapper & p_context,
+			const Color::Layout &	  p_page,
+			const size_t			  p_offset
+		)
 		{
 			Color::LayoutArray linearColors = p_page.colors;
 			for ( Util::Color::Rgba & color : linearColors )
@@ -1139,10 +1143,10 @@ namespace VTX::Renderer::Builder
 		{
 			using namespace Layout;
 
-			const auto &			construction		= p_geometries.ribbons.construction( p_handle );
-			const Index				countResidues		= p_layouts.residues.size( p_handle );
-			const auto				residueColorIndexes = _buildResidueColors( p_system );
-			std::vector<uint8_t>	residueTypes( countResidues );
+			const auto &			  construction		  = p_geometries.ribbons.construction( p_handle );
+			const Index				  countResidues		  = p_layouts.residues.size( p_handle );
+			const auto				  residueColorIndexes = _buildResidueColors( p_system );
+			std::vector<uint8_t>	  residueTypes( countResidues );
 			std::vector<PaletteIndex> residueColors( countResidues );
 
 			for ( Index i = 0; i < countResidues; ++i )

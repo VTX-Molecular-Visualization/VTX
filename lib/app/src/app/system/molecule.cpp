@@ -1,5 +1,6 @@
 #include <app/system/molecule.hpp>
 #include <core/struct/topology.hpp>
+#include <deque>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -15,9 +16,9 @@ namespace VTX::App::System
 		{
 			return;
 		}
-		std::unordered_map<Index, IndexRangeList *>	 molecules;
-		std::vector<std::shared_ptr<IndexRangeList>> moleculeRegistry;
-		std::unordered_set<IndexRangeList *>		 moleculesKept;
+		std::unordered_map<Index, IndexRangeList *> molecules;
+		std::deque<IndexRangeList>					moleculeRegistry;
+		std::unordered_set<IndexRangeList *>		moleculesKept;
 		for ( size_t it_bondIdx = 0; it_bondIdx < p_topology.bondPairAtomIndexes.size() - 1; it_bondIdx += 2 )
 		{
 			const Index &firstAtom	= p_topology.bondPairAtomIndexes[ it_bondIdx ],
@@ -29,7 +30,7 @@ namespace VTX::App::System
 				IndexRangeList * firstMolecule	= molecules.at( firstAtom );
 				IndexRangeList * secondMolecule = molecules.at( secondAtom );
 				IndexRangeList * bigMolecule
-					= firstMolecule->sizeRange() > secondMolecule->sizeRange() ? firstMolecule : secondMolecule;
+					= firstMolecule->size() > secondMolecule->size() ? firstMolecule : secondMolecule;
 				IndexRangeList * smallMolecule = bigMolecule == firstMolecule ? secondMolecule : firstMolecule;
 				if ( bigMolecule != smallMolecule )
 				{
@@ -55,9 +56,9 @@ namespace VTX::App::System
 			}
 			else
 			{
-				moleculeRegistry.emplace_back( std::make_shared<IndexRangeList>() );
+				moleculeRegistry.emplace_back();
 
-				IndexRangeList * newMolecule = moleculeRegistry.back().get();
+				IndexRangeList * newMolecule = &moleculeRegistry.back();
 				newMolecule->addValues( { firstAtom, secondAtom } );
 				molecules.emplace( firstAtom, newMolecule );
 				molecules.emplace( secondAtom, newMolecule );

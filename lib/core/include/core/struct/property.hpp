@@ -31,4 +31,15 @@ namespace VTX::Core::Struct
 		std::unordered_map<std::string, PropertyValues> molecules;
 	};
 
+	enum struct E_SYSTEM_ITEM : uint8_t;
+
+	std::unordered_map<std::string, Core::Struct::PropertyValues> & selectProperty(
+		const Core::Struct::E_SYSTEM_ITEM & p_scope,
+		Core::Struct::Property &			p_value
+	);
+
+	const std::unordered_map<std::string, Core::Struct::PropertyValues> & selectProperty(
+		const Core::Struct::E_SYSTEM_ITEM & p_scope,
+		const Core::Struct::Property &		p_value
+	);
 } // namespace VTX::Core::Struct

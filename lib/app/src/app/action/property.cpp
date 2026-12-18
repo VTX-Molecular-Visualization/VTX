@@ -184,10 +184,7 @@ namespace VTX::App::Action::Property
 		REG().patch<Core::Struct::Property>(
 			p_system,
 			[ & ]( Core::Struct::Property & p_property )
-			{
-				( Helper::Property::getProperties( p_scope, p_property ) )[ std::string( p_name ) ]
-					= std::move( p_values );
-			}
+			{ ( Core::Struct::selectProperty( p_scope, p_property ) )[ std::string( p_name ) ] = std::move( p_values ); }
 		);
 	}
 
@@ -212,7 +209,7 @@ namespace VTX::App::Action::Property
 		}
 
 		std::unordered_map<std::string, Core::Struct::PropertyValues> & properties
-			= Helper::Property::getProperties( p_scope, *property );
+			= Core::Struct::selectProperty( p_scope, *property );
 
 		const auto it = properties.find( std::string( p_name ) );
 		if ( it == properties.end() )
