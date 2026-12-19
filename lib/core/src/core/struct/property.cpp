@@ -13,6 +13,9 @@ namespace VTX::Core::Struct
 		case Core::Struct::E_SYSTEM_ITEM::ATOM: return p_value.atoms;
 		case Core::Struct::E_SYSTEM_ITEM::MOLECULE: return p_value.molecules;
 		case Core::Struct::E_SYSTEM_ITEM::RESIDUE: return p_value.residues;
+		case Core::Struct::E_SYSTEM_ITEM::SYSTEM: return p_value.residues;
+
+		default: break;
 		}
 		return p_value.residues;
 	}
@@ -27,6 +30,8 @@ namespace VTX::Core::Struct
 		case Core::Struct::E_SYSTEM_ITEM::ATOM: return p_value.atoms;
 		case Core::Struct::E_SYSTEM_ITEM::MOLECULE: return p_value.molecules;
 		case Core::Struct::E_SYSTEM_ITEM::RESIDUE: return p_value.residues;
+		case Core::Struct::E_SYSTEM_ITEM::SYSTEM: return p_value.residues;
+		default: break;
 		}
 		return p_value.residues;
 	}
