@@ -208,9 +208,13 @@ namespace VTX::UI::QT::Delegate
 
 	QIcon SystemDelegate::_displayModeIcon( const QModelIndex & p_index ) const
 	{
-		return STYLE().iconFromCodepoint( _model.getViewMode() == Model::SystemModel::ViewMode::ByCategory
-											  ? Style::Icons::CATEGORY
-											  : Style::Icons::CHAIN );
+		switch ( _model.getViewMode() )
+		{
+		case Model::SystemModel::ViewMode::ByCategory: return STYLE().iconFromCodepoint( Style::Icons::CATEGORY );
+		case Model::SystemModel::ViewMode::ByMolecule: return STYLE().iconFromCodepoint( Style::Icons::MOLECULE );
+		case Model::SystemModel::ViewMode::ByChain:
+		default: return STYLE().iconFromCodepoint( Style::Icons::CHAIN );
+		}
 	}
 
 } // namespace VTX::UI::QT::Delegate

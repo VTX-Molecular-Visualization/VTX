@@ -3,6 +3,7 @@
 #include "app/python_binding/topology/types.hpp"
 #include <app/system/selection.hpp>
 #include <app/system/visibility.hpp>
+#include <core/struct/molecule.hpp>
 #include <core/struct/property.hpp>
 #include <map>
 #include <optional>
@@ -14,6 +15,11 @@ namespace VTX::App::PythonBinding::Topology
 	 * @brief Get the topology from entity.
 	 */
 	const Core::Struct::Topology & getTopology( Entity p_entity );
+
+	/**
+	 * @brief Get the molecules from entity.
+	 */
+	const Core::Struct::Molecules & getMolecules( Entity p_entity );
 
 	/**
 	 *  @brief Throw exception if invalid.

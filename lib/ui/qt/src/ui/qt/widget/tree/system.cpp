@@ -367,10 +367,16 @@ namespace VTX::UI::QT::Widget::Tree
 
 	void System::_toggleViewMode()
 	{
-		const auto & model	  = getSystemModel();
-		const auto	 nextMode = model.getViewMode() == Model::SystemModel::ViewMode::ByChain
-									? Model::SystemModel::ViewMode::ByCategory
-									: Model::SystemModel::ViewMode::ByChain;
+		using ViewMode = Model::SystemModel::ViewMode;
+
+		// Cycle: chain -> category -> molecule -> chain.
+		ViewMode nextMode = ViewMode::ByChain;
+		switch ( getSystemModel().getViewMode() )
+		{
+		case ViewMode::ByChain: nextMode = ViewMode::ByCategory; break;
+		case ViewMode::ByCategory: nextMode = ViewMode::ByMolecule; break;
+		case ViewMode::ByMolecule: nextMode = ViewMode::ByChain; break;
+		}
 		setViewMode( nextMode );
 	}
 

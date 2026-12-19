@@ -23,19 +23,26 @@ namespace VTX::UI::QT::Menu
 
 			if ( p_selected.index )
 			{
-				params.emplace( std::string( Action::Selection::PARAM_COLOR_INDEX ),
-								static_cast<int>( *p_selected.index ) );
+				params.emplace(
+					std::string( Action::Selection::PARAM_COLOR_INDEX ), static_cast<int>( *p_selected.index )
+				);
 			}
 
 			if ( p_selected.property )
 			{
 				params.emplace( std::string( Action::Selection::PARAM_PROPERTY ), p_selected.property->property );
-				params.emplace( std::string( Action::Selection::PARAM_PROPERTY_SCOPE ),
-								static_cast<int>( toUnderlying( p_selected.property->scope ) ) );
-				params.emplace( std::string( Action::Selection::PARAM_GRADIENT ),
-								static_cast<int>( toUnderlying( p_selected.property->gradient ) ) );
-				params.emplace( std::string( Action::Selection::PARAM_GRADIENT_SCALE ),
-								static_cast<int>( toUnderlying( p_selected.property->scale ) ) );
+				params.emplace(
+					std::string( Action::Selection::PARAM_PROPERTY_SCOPE ),
+					static_cast<int>( toUnderlying( p_selected.property->scope ) )
+				);
+				params.emplace(
+					std::string( Action::Selection::PARAM_GRADIENT ),
+					static_cast<int>( toUnderlying( p_selected.property->gradient ) )
+				);
+				params.emplace(
+					std::string( Action::Selection::PARAM_GRADIENT_SCALE ),
+					static_cast<int>( toUnderlying( p_selected.property->scale ) )
+				);
 			}
 
 			return params;
@@ -75,22 +82,23 @@ namespace VTX::UI::QT::Menu
 		_colorSchemeMenu = Helper::makeQObject<ColorScheme>(
 			this, std::nullopt, std::nullopt, App::Helper::Property::getSelectedNumericProperties(), std::nullopt
 		);
-		connect( _colorSchemeMenu,
-				 &ColorScheme::selected,
-				 this,
-				 []( const ColorScheme::Selected & p_selected )
-				 { UI_ACTIONS().trigger( Action::Selection::SET_COLOR_SCHEME, colorSchemeParams( p_selected ) ); } );
+		connect(
+			_colorSchemeMenu,
+			&ColorScheme::selected,
+			this,
+			[]( const ColorScheme::Selected & p_selected )
+			{ UI_ACTIONS().trigger( Action::Selection::SET_COLOR_SCHEME, colorSchemeParams( p_selected ) ); }
+		);
 		addMenu( _colorSchemeMenu );
 
 		_representationMenu = Helper::makeQObject<Representation>( this );
-		connect( _representationMenu,
-				 &Representation::selected,
-				 this,
-				 []( const Entity p_representation )
-				 {
-					 UI_ACTIONS().trigger( Action::Selection::SET_REPRESENTATION,
-										   representationParams( p_representation ) );
-				 } );
+		connect(
+			_representationMenu,
+			&Representation::selected,
+			this,
+			[]( const Entity p_representation )
+			{ UI_ACTIONS().trigger( Action::Selection::SET_REPRESENTATION, representationParams( p_representation ) ); }
+		);
 		addMenu( _representationMenu );
 		addSeparator();
 
@@ -99,6 +107,7 @@ namespace VTX::UI::QT::Menu
 		_extendMenu = Helper::makeQObject<QMenu>( this );
 		_extendMenu->setTitle( "Extend" );
 		UI_ACTIONS().addTo( *_extendMenu, Action::Selection::EXTEND_TO_RESIDUE );
+		UI_ACTIONS().addTo( *_extendMenu, Action::Selection::EXTEND_TO_MOLECULE );
 		_extendMenu->addSeparator();
 		for ( const double distance : { 3.0, 5.0, 8.0 } )
 		{

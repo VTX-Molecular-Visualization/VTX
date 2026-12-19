@@ -37,6 +37,7 @@ namespace VTX::App::PythonBinding
 			void						  hide() const;
 			void						  extend( float p_distance ) const;
 			void						  extendToResidue() const;
+			void						  extendToMolecule() const;
 			void						  invert() const;
 			void						  setRepresentation( const std::string & p_name ) const;
 			void						  setRepresentation( const Preset::RepresentationHandle & p_preset ) const;
@@ -156,6 +157,9 @@ namespace VTX::App::PythonBinding
 		void SelectionView::extendToResidue() const
 		{ executeAction<App::Action::Selection::ExtendSelectionToResidue>(); }
 
+		void SelectionView::extendToMolecule() const
+		{ executeAction<App::Action::Selection::ExtendSelectionToMolecule>(); }
+
 		void SelectionView::invert() const { executeAction<App::Action::Selection::InvertSelection>(); }
 
 		void SelectionView::setRepresentation( const std::string & p_name ) const
@@ -197,9 +201,8 @@ namespace VTX::App::PythonBinding
 		) const
 		{
 			Topology::validatePropertyScope( p_scope );
-			executeAction<App::Action::Color::AddSelected>(
-				App::System::PropertyColor { p_property, p_scope, p_gradient, p_scale }
-			);
+			executeAction<App::Action::Color::AddSelected>( App::System::PropertyColor {
+				p_property, p_scope, p_gradient, p_scale } );
 		}
 	} // namespace
 
@@ -260,6 +263,12 @@ namespace VTX::App::PythonBinding
 				"extendToResidue",
 				&SelectionView::extendToResidue,
 				"Add to the selection all visible atoms of the residues containing a selected atom. Hidden selected "
+				"atoms are unselected first and only visible selected atoms are used as seeds."
+			)
+			.def(
+				"extendToMolecule",
+				&SelectionView::extendToMolecule,
+				"Add to the selection all visible atoms of the molecules containing a selected atom. Hidden selected "
 				"atoms are unselected first and only visible selected atoms are used as seeds."
 			)
 			.def(

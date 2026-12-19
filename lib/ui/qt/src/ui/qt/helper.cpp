@@ -11,6 +11,7 @@
 #include <app/helper/script.hpp>
 #include <app/helper/trajectory.hpp>
 #include <app/services.hpp>
+#include <cassert>
 #include <exception>
 #include <io/file_format.hpp>
 #include <io/metadata.hpp>
@@ -98,6 +99,20 @@ namespace VTX::UI::QT::Helper
 		}
 	}
 
+	QString moleculeLabel( const Core::Struct::Topology & p_topology, const Core::Struct::IndexRangeList & p_molecule )
+	{
+		const QString atomCount	   = formatNumber( p_molecule.count() );
+		const Index	  firstResidue = p_topology.getAtomResidueIndex( p_molecule.getFirst() );
+
+		const size_t category = toUnderlying( p_topology.getResidueCategory( firstResidue ) );
+		assert( category < Core::ChemDB::Category::TYPE_STR.size() );
+		const std::string_view categoryName = Core::ChemDB::Category::TYPE_STR[ category ];
+		return QString( "%1 (%3, %2 atoms)" )
+			.arg( QString::fromUtf8( categoryName.data(), static_cast<qsizetype>( categoryName.size() ) ) )
+			.arg( atomCount )
+			.arg( p_topology.getChainName( p_topology.getAtomChainIndex( firstResidue ) ) );
+	}
+
 	QString toQString( const Core::Struct::PropertyValue & p_value )
 	{
 		return std::visit(
@@ -123,7 +138,7 @@ namespace VTX::UI::QT::Helper
 	}
 
 	std::optional<Core::Struct::PropertyValue> toPropertyValue(
-		const QString &					   p_text,
+		const QString &						p_text,
 		const Core::Struct::PropertyValue & p_reference
 	)
 	{
@@ -152,7 +167,7 @@ namespace VTX::UI::QT::Helper
 
 	QPushButton * makeActionButton( QAction & p_action, QWidget * const p_parent )
 	{
-		QPushButton * const button = makeQObject<QPushButton>( p_parent );
+		QPushButton * const		button = makeQObject<QPushButton>( p_parent );
 		const QPointer<QAction> action( &p_action );
 
 		const auto sync = [ button, action ]()

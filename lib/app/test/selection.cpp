@@ -8,6 +8,7 @@
 #include <app/services.hpp>
 #include <bitset>
 #include <catch2/catch_test_macros.hpp>
+#include <core/struct/molecule.hpp>
 #include <core/struct/topology.hpp>
 #include <optional>
 #include <util/action_manager.hpp>
@@ -461,4 +462,115 @@ TEST_CASE( "VTX_APP - Selection - Clear handles this system / others / all syste
 
 	CHECK( REG().get<System::Selection>( firstSystem ).atoms.none() );
 	CHECK( REG().get<System::Selection>( secondSystem ).atoms.none() );
+}
+
+namespace
+{
+	/**
+	 * @brief Get the atom in the middle of a molecule, so the test never relies on the first atom of a range.
+	 */
+	VTX::Index _middleAtom( const IndexRangeList & p_molecule )
+	{
+		// RangeList iterators have no iterator_traits: std::advance does not apply.
+		auto it = p_molecule.begin();
+		for ( size_t i = 0; i < p_molecule.count() / 2; ++i )
+		{
+			++it;
+		}
+		return *it;
+	}
+
+	VTX::Util::Math::BitSet _toBitSet(
+		const size_t								p_atomCount,
+		const std::vector<const IndexRangeList *> & p_molecules
+	)
+	{
+		VTX::Util::Math::BitSet bitSet( p_atomCount, false );
+		for ( const IndexRangeList * const molecule : p_molecules )
+		{
+			bitSet.set( *molecule );
+		}
+		return bitSet;
+	}
+} // namespace
+
+TEST_CASE( "VTX_APP - Selection - Extend selection to molecules", "[extendSelectionMolecule][selection][molecule]" )
+{
+	using namespace VTX;
+	App::Fixture app;
+	app.loadSystem( VTX::FilePath( Util::Filesystem::getExecutableDir() / "data" / "1AGA.mmtf" ) );
+	const Entity system = getSystemByFileName( "1AGA.mmtf" );
+
+	const auto & topology  = App::REG().get<Topology>( system );
+	const auto & selection = App::REG().get<App::System::Selection>( system );
+	const auto & molecules = App::REG().get<Molecules>( system );
+	const size_t atomCount = topology.getAtomCount();
+	REQUIRE( not molecules.noBonds );
+	REQUIRE( molecules.molecules.size() >= 2 );
+
+	const IndexRangeList & moleculeA = molecules.molecules.front();
+	const IndexRangeList & moleculeB = *std::next( molecules.molecules.begin() );
+	REQUIRE( moleculeA.count() >= 3 );
+	REQUIRE( not moleculeA.intersects( moleculeB ) );
+
+	// Each SECTION reruns the test case from the top, on a freshly loaded system.
+	SECTION( "One selected atom selects its whole molecule only" )
+	{
+		ACTION().execute<SetSelected>( system, E_SYSTEM_ITEM::ATOM, IndexRangeList( _middleAtom( moleculeA ) ) );
+		ACTION().execute<ExtendSelectionToMolecule>();
+
+		CHECK( selection.atoms == _toBitSet( atomCount, { &moleculeA } ) );
+	}
+
+	SECTION( "Atoms in two molecules select both molecules" )
+	{
+		IndexRangeList atoms( _middleAtom( moleculeA ) );
+		atoms.addValue( _middleAtom( moleculeB ) );
+		ACTION().execute<SetSelected>( system, E_SYSTEM_ITEM::ATOM, atoms );
+		ACTION().execute<ExtendSelectionToMolecule>();
+
+		CHECK( selection.atoms == _toBitSet( atomCount, { &moleculeA, &moleculeB } ) );
+	}
+
+	SECTION( "A fully selected molecule is left unchanged" )
+	{
+		ACTION().execute<SetSelected>( system, E_SYSTEM_ITEM::ATOM, moleculeA );
+		ACTION().execute<ExtendSelectionToMolecule>();
+
+		CHECK( selection.atoms == _toBitSet( atomCount, { &moleculeA } ) );
+	}
+
+	SECTION( "Extending twice gives the same selection" )
+	{
+		ACTION().execute<SetSelected>( system, E_SYSTEM_ITEM::ATOM, IndexRangeList( _middleAtom( moleculeB ) ) );
+		ACTION().execute<ExtendSelectionToMolecule>();
+		const VTX::Util::Math::BitSet once = selection.atoms;
+		ACTION().execute<ExtendSelectionToMolecule>();
+
+		CHECK( selection.atoms == once );
+	}
+
+	SECTION( "An empty selection stays empty" )
+	{
+		ACTION().execute<ExtendSelectionToMolecule>();
+
+		CHECK( selection.atoms.none() );
+	}
+
+	SECTION( "Hidden atoms of the molecule are not selected" )
+	{
+		// Hide the first atom of molecule A, select another one of its atoms.
+		const Index hiddenAtom	 = *moleculeA.begin();
+		const Index selectedAtom = _middleAtom( moleculeA );
+		REQUIRE( hiddenAtom != selectedAtom );
+
+		ACTION().execute<SetVisible>( system, E_SYSTEM_ITEM::ATOM, IndexRangeList( hiddenAtom ), false );
+		ACTION().execute<SetSelected>( system, E_SYSTEM_ITEM::ATOM, IndexRangeList( selectedAtom ) );
+		ACTION().execute<ExtendSelectionToMolecule>();
+
+		VTX::Util::Math::BitSet expected = _toBitSet( atomCount, { &moleculeA } );
+		expected.reset( hiddenAtom );
+		CHECK( selection.atoms == expected );
+		CHECK_FALSE( selection.atoms.test( hiddenAtom ) );
+	}
 }

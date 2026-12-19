@@ -2,6 +2,7 @@
 #include "util/filesystem.hpp"
 #include "util/logger.hpp"
 #include <app/action/io.hpp>
+#include <app/action/property.hpp>
 #include <app/action/scene.hpp>
 #include <app/fixture.hpp>
 #include <app/python_binding/interpretor.hpp>
@@ -9,6 +10,8 @@
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
+#include <core/struct/molecule.hpp>
+#include <core/struct/property.hpp>
 #include <future>
 #include <python_binding/interpretor.hpp>
 #include <source_location>
@@ -526,6 +529,152 @@ TEST_CASE( "VTX_PYTHON_BINDING - Python trajectory binding smoke test", "[python
 
 	REQUIRE( app.runUntilReady( future, App::Fixture::SCRIPT_TIMEOUT ) );
 	const AsyncJobResult result = future.get();
+	INFO( result.resultStr );
+	CHECK( result.success == true );
+}
+
+TEST_CASE( "VTX_PYTHON_BINDING - Molecule properties", "[python][binding][property][molecule]" )
+{
+	/**
+	 * @brief We make sure properties on molecule can be red an written back and forth between python and c++
+	 */
+
+	using namespace VTX;
+	using namespace VTX::App;
+	using Core::Struct::E_SYSTEM_ITEM;
+
+	App::Fixture app( Test::pythonArguments() );
+	app.loadSystem( std::string_view( "2qwo.pdb" ) );
+
+	const auto systems = REG().view<Core::Struct::Topology, Core::Struct::Molecules>();
+	REQUIRE( std::distance( systems.begin(), systems.end() ) == 1 );
+	const Entity					system	  = *systems.begin();
+	const Core::Struct::Molecules & molecules = REG().get<Core::Struct::Molecules>( system );
+	const Core::Struct::Topology &	topology  = REG().get<Core::Struct::Topology>( system );
+	REQUIRE( not molecules.noBonds );
+	REQUIRE( molecules.molecules.size() >= 2 );
+
+	// Seed one property of each value type at molecule scope, plus one residue property to check isolation.
+	const size_t			 moleculeCount = molecules.molecules.size();
+	std::vector<double>		 charges( moleculeCount );
+	std::vector<int64_t>	 counts( moleculeCount );
+	std::vector<std::string> labels( moleculeCount );
+	for ( size_t i = 0; i < moleculeCount; ++i )
+	{
+		charges[ i ] = static_cast<double>( i ) * 0.5;
+		counts[ i ]	 = static_cast<int64_t>( i ) * 10;
+		labels[ i ]	 = fmt::format( "m{}", i );
+	}
+	Action::Property::Set().execute( system, "charge", E_SYSTEM_ITEM::MOLECULE, charges );
+	Action::Property::Set().execute( system, "count", E_SYSTEM_ITEM::MOLECULE, counts );
+	Action::Property::Set().execute( system, "label", E_SYSTEM_ITEM::MOLECULE, labels );
+	Action::Property::Set().execute(
+		system, "residueScore", E_SYSTEM_ITEM::RESIDUE, std::vector<double>( topology.getOriginalResidueCount(), 1.0 )
+	);
+
+	const FilePath scriptPath = Util::Filesystem::getExecutableDir() / "data" / "python_binding_molecule_properties.py";
+	std::shared_ptr<std::promise<AsyncJobResult>> promise = std::make_shared<std::promise<AsyncJobResult>>();
+	std::future<AsyncJobResult>					  future  = promise->get_future();
+	App::INTERPRETOR().runScript( scriptPath, promise );
+
+	REQUIRE( app.runUntilReady( future, App::Fixture::SCRIPT_TIMEOUT ) );
+	const AsyncJobResult result = future.get();
+	INFO( result.resultStr );
+	REQUIRE( result.success == true );
+
+	// The edits made from Python must land in the molecule storage, at the right index only.
+	const Core::Struct::Property & property = REG().get<Core::Struct::Property>( system );
+	REQUIRE( property.molecules.contains( "charge" ) );
+	REQUIRE( property.molecules.contains( "count" ) );
+	REQUIRE( property.molecules.contains( "label" ) );
+	CHECK( property.molecules.size() == 3 );
+	CHECK( property.atoms.empty() );
+	CHECK( property.residues.size() == 1 );
+
+	const auto & storedCharges = std::get<std::vector<double>>( property.molecules.at( "charge" ) );
+	const auto & storedCounts  = std::get<std::vector<int64_t>>( property.molecules.at( "count" ) );
+	const auto & storedLabels  = std::get<std::vector<std::string>>( property.molecules.at( "label" ) );
+	REQUIRE( storedCharges.size() == moleculeCount );
+	CHECK( storedCharges[ 0 ] == 0.0 );
+	CHECK( storedCharges[ 1 ] == 2.0 );
+	CHECK( storedCounts[ 1 ] == 3 );
+	CHECK( storedLabels[ 1 ] == "edited" );
+	for ( size_t i = 2; i < moleculeCount; ++i )
+	{
+		CHECK( storedCharges[ i ] == charges[ i ] );
+		CHECK( storedCounts[ i ] == counts[ i ] );
+		CHECK( storedLabels[ i ] == labels[ i ] );
+	}
+}
+
+namespace Test
+{
+	AsyncJobResult runDataScript( VTX::App::Fixture & p_app, const char * p_scriptName )
+	{
+		const VTX::FilePath scriptPath = VTX::Util::Filesystem::getExecutableDir() / "data" / p_scriptName;
+		std::shared_ptr<std::promise<AsyncJobResult>> promise = std::make_shared<std::promise<AsyncJobResult>>();
+		std::future<AsyncJobResult>					  future  = promise->get_future();
+		VTX::App::INTERPRETOR().runScript( scriptPath, promise );
+
+		REQUIRE( p_app.runUntilReady( future, VTX::App::Fixture::SCRIPT_TIMEOUT ) );
+		return future.get();
+	}
+} // namespace Test
+
+TEST_CASE( "VTX_PYTHON_BINDING - Molecule API without bonds", "[python][binding][molecule][consistency]" )
+{
+	/**
+	 * @brief Without bonds, the Python API exposes one molecule per atom (molecule index == atom index).
+	 * Every molecule action must then act on that atom, like getAtoms() reports.
+	 */
+	using namespace VTX;
+	using namespace VTX::App;
+
+	App::Fixture app( Test::pythonArguments() );
+	app.loadSystem( std::string_view( "no_bonds_ions.pdb" ) );
+
+	const auto systems = REG().view<Core::Struct::Topology, Core::Struct::Molecules>();
+	REQUIRE( std::distance( systems.begin(), systems.end() ) == 1 );
+	const Entity system = *systems.begin();
+	REQUIRE( REG().get<Core::Struct::Topology>( system ).getAtomCount() == 3 );
+	REQUIRE( REG().get<Core::Struct::Molecules>( system ).noBonds );
+
+	const AsyncJobResult result = Test::runDataScript( app, "python_binding_molecule_no_bonds.py" );
+	INFO( result.resultStr );
+	CHECK( result.success == true );
+}
+
+TEST_CASE( "VTX_PYTHON_BINDING - Molecule API with lone atoms", "[python][binding][molecule][consistency]" )
+{
+	/**
+	 * @brief In a bonded system, lone atoms (e.g. oxygen-only waters) are bonded to nothing.
+	 * They are not stored as molecules to save memory, so getMolecule() on them raises IndexError,
+	 * while atoms of a molecule resolve to the molecule that holds them.
+	 */
+	using namespace VTX;
+	using namespace VTX::App;
+
+	App::Fixture app( Test::pythonArguments() );
+	app.loadSystem( std::string_view( "2qwo.pdb" ) );
+
+	const auto systems = REG().view<Core::Struct::Topology, Core::Struct::Molecules>();
+	REQUIRE( std::distance( systems.begin(), systems.end() ) == 1 );
+	const Entity					system	  = *systems.begin();
+	const Core::Struct::Molecules & molecules = REG().get<Core::Struct::Molecules>( system );
+	const Core::Struct::Topology &	topology  = REG().get<Core::Struct::Topology>( system );
+	REQUIRE( not molecules.noBonds );
+	REQUIRE( topology.bondPairAtomIndexes.size() >= 2 );
+
+	// Sanity on the data: 2qwo does hold atoms that no molecule contains.
+	size_t moleculeAtomCount = 0;
+	for ( const Core::Struct::IndexRangeList & it_molecule : molecules.molecules )
+	{
+		moleculeAtomCount += it_molecule.count();
+	}
+	INFO( "Atoms: " << topology.getAtomCount() << ", atoms in molecules: " << moleculeAtomCount );
+	REQUIRE( moleculeAtomCount < topology.getAtomCount() );
+
+	const AsyncJobResult result = Test::runDataScript( app, "python_binding_molecule_lone_atoms.py" );
 	INFO( result.resultStr );
 	CHECK( result.success == true );
 }

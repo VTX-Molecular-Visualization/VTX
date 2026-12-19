@@ -39,6 +39,29 @@ namespace VTX::App::PythonBinding::Topology
 		return { entity, static_cast<Index>( getTopology( entity ).getResidueFirstAtom( index ) + p_index ) };
 	}
 
+	Molecule Residue::getMolecule() const
+	{
+		const Core::Struct::Topology &	topology  = getTopology( entity );
+		const Index &					firstAtom = topology.getResidueFirstAtom( index );
+		const Core::Struct::Molecules & molecules = getMolecules( entity );
+
+		if ( molecules.noBonds )
+		{
+			return Molecule { entity, firstAtom };
+		}
+
+		Index moleculeIdx = 0;
+		for ( const auto & it_molecule : molecules.molecules )
+		{
+			if ( it_molecule.contains( firstAtom ) )
+			{
+				return Molecule { entity, moleculeIdx };
+			}
+			moleculeIdx++;
+		}
+		throw py::index_error( "No molecular data on this residue" );
+	}
+
 	void bindResidue( pybind11::module_ & p_module )
 	{
 		py::class_<Residue> binding( p_module, "Residue", "Handle to a residue of a system.", py::module_local() );
@@ -122,6 +145,7 @@ namespace VTX::App::PythonBinding::Topology
 			.def( "getChain", synchronized( &Residue::getChain ), "Return the parent chain." )
 			.def( "getCategory", synchronized( &Residue::getCategory ), "Return the residue category." )
 			.def( "getAtoms", synchronized( &Residue::getAtoms ), "Return the atoms." )
+			.def( "getMolecule", synchronized( &Residue::getMolecule ), "Return the molecule the residue belongs to." )
 			.def(
 				"getAtom",
 				synchronized( &Residue::getAtom ),

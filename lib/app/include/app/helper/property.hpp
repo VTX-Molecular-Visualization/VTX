@@ -88,4 +88,5 @@ namespace VTX::App::Helper::Property
 	 * @briel List all selected numeric property names.
 	 */
 	std::vector<PropertyName> getSelectedNumericProperties();
+
 } // namespace VTX::App::Helper::Property
