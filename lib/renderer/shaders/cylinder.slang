@@ -6,6 +6,7 @@ import impostor;
 import model;
 import packed_data;
 import representation;
+import transparency;
 
 //#define SHOW_IMPOSTORS
 
@@ -29,6 +30,7 @@ struct VertexOutput
 	nointerpolation uint	selected;
 	nointerpolation float	radius;
 	nointerpolation uint	colorBlendingMode;
+	nointerpolation float	opacity;
 };
 
 struct FragmentOutput
@@ -39,11 +41,11 @@ struct FragmentOutput
 	float  depth : SV_Depth;
 };
 
-[shader( "vertex" )]
-VertexOutput vertexMain(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
+VertexOutput primitiveVertex(
+	const uint p_vertexId,
+	const uint p_firstVertex,
+	const uint p_drawId,
+	const bool p_transparentPass
 )
 {
 	const uint			 vertex			 = p_firstVertex + p_vertexId;
@@ -64,6 +66,7 @@ VertexOutput vertexMain(
 	output.selected			 = isSelected( atom0 ) & isSelected( atom1 );
 	output.radius			 = representation.radiusCylinder;
 	output.colorBlendingMode = representation.cylinderColorBlendingMode;
+	output.opacity			 = representation.cylinderOpacity;
 
 	const bool	 flip		   = output.viewPosition0.z < output.viewPosition1.z;
 	const float3 viewImpostor0 = flip ? output.viewPosition1 : output.viewPosition0;
@@ -90,7 +93,31 @@ VertexOutput vertexMain(
 
 	output.viewImpostorPosition = corner < 2u ? viewImpostor0 + side * x2 + y2 : viewImpostor1 + side * x3 + y1;
 	output.position				= mul( camera.matrixProjection, float4( output.viewImpostorPosition, 1.f ) );
+	if ( !isInPass( output.opacity, p_transparentPass ) )
+	{
+		output.position = CULLED_POSITION;
+	}
 	return output;
+}
+
+[shader( "vertex" )]
+VertexOutput vertexMain(
+	const uint p_vertexId : SV_VertexID,
+	const uint p_firstVertex : SV_StartVertexLocation,
+	const uint p_drawId : SV_StartInstanceLocation
+)
+{
+	return primitiveVertex( p_vertexId, p_firstVertex, p_drawId, false );
+}
+
+[shader( "vertex" )]
+VertexOutput vertexTransparent(
+	const uint p_vertexId : SV_VertexID,
+	const uint p_firstVertex : SV_StartVertexLocation,
+	const uint p_drawId : SV_StartInstanceLocation
+)
+{
+	return primitiveVertex( p_vertexId, p_firstVertex, p_drawId, true );
 }
 
 #ifdef SHOW_IMPOSTORS
@@ -105,27 +132,38 @@ FragmentOutput impostorOutput( const float3 p_viewImpostorPosition, const float3
 }
 #endif
 
-FragmentOutput shade( const VertexOutput p_input, const float3 p_origin, const float3 p_direction )
+struct CylinderHit
 {
+	float3 position;
+	float3 normal;
+	float  ratio;
+};
+
+float3 rayDirection( const VertexOutput p_input )
+{
+	return camera.isPerspective == 1u ? normalize( p_input.viewImpostorPosition ) : float3( 0.f, 0.f, -1.f );
+}
+
+bool intersectCylinder( const VertexOutput p_input, out CylinderHit p_hit )
+{
+	const float3 origin	   = camera.isPerspective == 1u ? float3( 0.f ) : p_input.viewImpostorPosition;
+	const float3 direction = rayDirection( p_input );
+
 	const float3 v1v0 = p_input.viewPosition1 - p_input.viewPosition0;
-	const float3 v0	  = p_origin - p_input.viewPosition0;
+	const float3 v0	  = origin - p_input.viewPosition0;
 
 	const float d0 = dot( v1v0, v1v0 );
-	const float d1 = dot( v1v0, p_direction );
+	const float d1 = dot( v1v0, direction );
 	const float d2 = dot( v1v0, v0 );
 
 	const float a = d0 - d1 * d1;
-	const float b = d0 * dot( v0, p_direction ) - d2 * d1;
+	const float b = d0 * dot( v0, direction ) - d2 * d1;
 	const float c = d0 * dot( v0, v0 ) - d2 * d2 - p_input.radius * p_input.radius * d0;
 	const float h = b * b - a * c;
 
 	if ( h < 0.f )
 	{
-#ifdef SHOW_IMPOSTORS
-		return impostorOutput( p_input.viewImpostorPosition, -p_direction, p_input.selected );
-#else
-		discard;
-#endif
+		return false;
 	}
 
 	const float t = ( -b - sqrt( h ) ) / a;
@@ -133,36 +171,68 @@ FragmentOutput shade( const VertexOutput p_input, const float3 p_origin, const f
 
 	if ( y < 0.f || y > d0 )
 	{
-#ifdef SHOW_IMPOSTORS
-		return impostorOutput( p_input.viewImpostorPosition, -p_direction, p_input.selected );
-#else
-		discard;
-#endif
+		return false;
 	}
 
-	const float	 ratio	= y / d0;
-	const float3 hit	= p_origin + p_direction * t;
-	const float3 normal = ( hit - p_input.viewPosition0 - v1v0 * ratio ) / p_input.radius;
+	p_hit.ratio	   = y / d0;
+	p_hit.position = origin + direction * t;
+	p_hit.normal   = ( p_hit.position - p_input.viewPosition0 - v1v0 * p_hit.ratio ) / p_input.radius;
+	return true;
+}
 
-	FragmentOutput output;
-	output.packedData = packData( hit, normal, p_input.selected );
-	output.color	  = p_input.colorBlendingMode == COLOR_BLENDING_GRADIENT
-							? lerp( p_input.color0, p_input.color1, ratio )
-							: ( ratio > 0.5f ? p_input.color1 : p_input.color0 );
-	output.id		  = ratio < ID_EXTREMITY_RATIO			? uint2( p_input.id0, 0u )
-					  : ratio > 1.f - ID_EXTREMITY_RATIO ? uint2( p_input.id1, 0u )
-														: uint2( p_input.id0, p_input.id1 );
-	output.depth	  = computeDepth( hit );
-	return output;
+float4 cylinderColor( const VertexOutput p_input, const float p_ratio )
+{
+	return p_input.colorBlendingMode == COLOR_BLENDING_GRADIENT ? lerp( p_input.color0, p_input.color1, p_ratio )
+																: ( p_ratio > 0.5f ? p_input.color1 : p_input.color0 );
 }
 
 [shader( "fragment" )]
 FragmentOutput fragmentMain( const VertexOutput p_input )
 {
-	if ( camera.isPerspective == 1u )
+	CylinderHit hit;
+	if ( !intersectCylinder( p_input, hit ) )
 	{
-		return shade( p_input, float3( 0.f ), normalize( p_input.viewImpostorPosition ) );
+#ifdef SHOW_IMPOSTORS
+		return impostorOutput( p_input.viewImpostorPosition, -rayDirection( p_input ), p_input.selected );
+#else
+		discard;
+#endif
 	}
 
-	return shade( p_input, p_input.viewImpostorPosition, float3( 0.f, 0.f, -1.f ) );
+	const float ratio = hit.ratio;
+
+	FragmentOutput output;
+	output.packedData = packData( hit.position, hit.normal, p_input.selected );
+	output.color	  = cylinderColor( p_input, ratio );
+	output.id		  = ratio < ID_EXTREMITY_RATIO			? uint2( p_input.id0, 0u )
+					  : ratio > 1.f - ID_EXTREMITY_RATIO ? uint2( p_input.id1, 0u )
+														: uint2( p_input.id0, p_input.id1 );
+	output.depth	  = computeDepth( hit.position );
+	return output;
+}
+
+[shader( "fragment" )]
+TransparentOutput fragmentTransparent( const VertexOutput p_input )
+{
+	CylinderHit hit;
+	if ( !intersectCylinder( p_input, hit ) || isBehindOpaque( hit.position, p_input.position.xy ) )
+	{
+		discard;
+	}
+
+	return transparentOutput(
+		hit.position, hit.normal, cylinderColor( p_input, hit.ratio ).rgb, p_input.opacity, p_input.position.xy
+	);
+}
+
+[shader( "fragment" )]
+FrontOutput fragmentFront( const VertexOutput p_input )
+{
+	CylinderHit hit;
+	if ( !intersectCylinder( p_input, hit ) || isBehindOpaque( hit.position, p_input.position.xy ) )
+	{
+		discard;
+	}
+
+	return frontOutput( hit.position );
 }

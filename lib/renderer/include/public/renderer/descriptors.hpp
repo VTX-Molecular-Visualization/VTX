@@ -485,6 +485,7 @@ namespace VTX::Renderer::Desc
 	{
 		Key								name;
 		FilePath						shader;
+		std::vector<Key>				entryPoints;
 		std::vector<UniformValue>		uniforms;
 		std::optional<DrawCall>			drawCall;
 		std::optional<Dispatch>			dispatch;

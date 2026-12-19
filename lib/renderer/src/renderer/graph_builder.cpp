@@ -126,6 +126,12 @@ namespace VTX::Renderer
 		return *this;
 	}
 
+	ProgramBuilder & ProgramBuilder::entryPoints( const std::initializer_list<Desc::Key> p_entryPoints )
+	{
+		program.entryPoints.assign( p_entryPoints.begin(), p_entryPoints.end() );
+		return *this;
+	}
+
 	ProgramBuilder & ProgramBuilder::uniform( const Desc::UniformValue & p_u )
 	{
 		program.uniforms.push_back( p_u );

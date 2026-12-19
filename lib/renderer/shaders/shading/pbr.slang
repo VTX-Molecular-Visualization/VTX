@@ -2,6 +2,7 @@ import camera;
 import constant;
 import packed_data;
 import shading.common;
+import shading.config;
 
 static const float TRIPLANAR_SHARPNESS	  = 4.f;
 static const float TRIPLANAR_SCALE_FACTOR = 0.1f;
@@ -38,12 +39,12 @@ struct SampledMaterial
 [shader( "vertex" )]
 ShadingVertex vertexMain( const uint p_vertexId : SV_VertexID ) { return shadingVertex( p_vertexId ); }
 
-bool hasMaterialTexture( const uint p_texture ) { return ( uniforms.materialTextureMask & p_texture ) != 0u; }
+bool hasMaterialTexture( const uint p_texture ) { return ( shading.materialTextureMask & p_texture ) != 0u; }
 
 // Triplanar projection for texture UV mapping.
 TriplanarData buildTriplanarData( const float3 p_worldPosition, const float3 p_worldNormal )
 {
-	const float	  scale = uniforms.materialTextureScale * TRIPLANAR_SCALE_FACTOR;
+	const float	  scale = shading.materialTextureScale * TRIPLANAR_SCALE_FACTOR;
 	TriplanarData data;
 	data.signs	 = step( float3( 0.f ), p_worldNormal ) * 2.f - 1.f;
 	data.uvX	 = float2( -data.signs.x * p_worldPosition.z, p_worldPosition.y ) * scale;
@@ -86,14 +87,14 @@ SampledMaterial sampleMaterial( const UnpackedData p_data, const float3 p_baseAl
 	SampledMaterial material;
 	material.albedo			  = p_baseAlbedo;
 	material.normal			  = normalize( p_data.normal );
-	material.metallic		  = clamp( uniforms.materialMetallic, 0.f, 1.f );
-	material.roughness		  = clamp( uniforms.materialRoughness, 0.04f, 1.f );
+	material.metallic		  = clamp( shading.materialMetallic, 0.f, 1.f );
+	material.roughness		  = clamp( shading.materialRoughness, 0.04f, 1.f );
 	material.ambientOcclusion = 1.f;
 	material.emissive		  = float3( 0.f );
 
-	if ( uniforms.materialTextureMask == 0u )
+	if ( shading.materialTextureMask == 0u )
 	{
-		material.emissive = material.albedo * uniforms.materialEmissive.a;
+		material.emissive = material.albedo * shading.materialEmissive.a;
 		return material;
 	}
 
@@ -123,10 +124,10 @@ SampledMaterial sampleMaterial( const UnpackedData p_data, const float3 p_baseAl
 		material.ambientOcclusion = sampleTriplanar( materialAmbientOcclusion, triplanar ).r;
 	}
 
-	material.emissive = material.albedo * uniforms.materialEmissive.a;
+	material.emissive = material.albedo * shading.materialEmissive.a;
 	if ( hasMaterialTexture( MATERIAL_TEXTURE_EMISSIVE ) )
 	{
-		material.emissive = sampleTriplanar( materialEmissive, triplanar ).rgb * uniforms.materialEmissive.a;
+		material.emissive = sampleTriplanar( materialEmissive, triplanar ).rgb * shading.materialEmissive.a;
 	}
 
 	// Clamp.
@@ -199,9 +200,9 @@ float3 computePBR( const float3 p_viewPosition, const float3 p_lightDirection, c
 float3 computeEnvironmentLighting( const float3 p_viewPosition, const SampledMaterial p_material )
 {
 	// Use ambient if no env map.
-	if ( uniforms.environmentEnabled == 0u )
+	if ( shading.environmentEnabled == 0u )
 	{
-		return p_material.albedo * uniforms.ambientIntensity;
+		return p_material.albedo * shading.ambientIntensity;
 	}
 
 	// Approximated IBL, using the reflection vector to sample the environment map.
@@ -220,7 +221,7 @@ float3 computeEnvironmentLighting( const float3 p_viewPosition, const SampledMat
 	const float	 maxMipLevel	  = float( max( int( levels ) - 1, 0 ) );
 	const float3 environmentColor = environment.SampleLevel( reflectionDirection, roughness * maxMipLevel ).rgb;
 
-	return environmentColor * uniforms.iblIntensity * fresnel;
+	return environmentColor * shading.iblIntensity * fresnel;
 }
 
 [shader( "fragment" )]
@@ -251,7 +252,7 @@ float4 fragmentMain( const ShadingVertex p_input ) : SV_Target0
 	const float ao = sampleAmbientOcclusion( texCoord, data.viewPosition.z ) * material.ambientOcclusion;
 
 	// Light.
-	const float3 lightRadiance = uniforms.colorLight.rgb * uniforms.lightIntensity;
+	const float3 lightRadiance = shading.colorLight.rgb * shading.lightIntensity;
 
 	// Compute direct lighting.
 	const float3 directLighting = computePBR( data.viewPosition, lightDirection, material ) * lightRadiance;
@@ -269,7 +270,7 @@ float4 fragmentMain( const ShadingVertex p_input ) : SV_Target0
 	float3 sceneColor = directLighting + indirectLighting + material.emissive;
 
 	// Apply fog.
-	sceneColor = lerp( sceneColor, uniforms.colorFog.rgb, fogFactor );
+	sceneColor = lerp( sceneColor, shading.colorFog.rgb, fogFactor );
 
 	return float4( sceneColor, 1.0f );
 }

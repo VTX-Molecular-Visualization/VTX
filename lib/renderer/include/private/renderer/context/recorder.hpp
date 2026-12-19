@@ -96,7 +96,8 @@ namespace VTX::Renderer::Context
 
 					if ( not _backend.findProgram( program ) )
 					{
-						Shader::CompiledProgram compiled = _compiler.compile( program.shader, B::SHADER_TARGET );
+						Shader::CompiledProgram compiled
+							= _compiler.compile( program.shader, B::SHADER_TARGET, program.entryPoints );
 						ParameterBinding::checkProgramUniforms( program, compiled.parameters );
 						_backend.createProgram( program, std::move( compiled ) );
 					}
