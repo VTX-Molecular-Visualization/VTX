@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -)",
+      "Bash(git -C /home/sguionni/Documents/VTX diff --stat)",
+      "Bash(git -C /home/sguionni/Documents/VTX diff lib/renderer/include/public/renderer/caches.hpp lib/renderer/include/public/renderer/builder/system_build.hpp)",
+      "Bash(awk -F/ '{print $2\"/\"$3}')",
+      "WebFetch(domain:www.kennethmoreland.com)"
+    ]
+  }
+}
