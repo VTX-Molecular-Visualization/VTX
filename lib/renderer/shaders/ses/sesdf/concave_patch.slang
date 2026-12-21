@@ -3,7 +3,6 @@ import draw_record;
 import model;
 import representation;
 import ses.sesdf.common;
-import transparency;
 
 //#define SHOW_IMPOSTORS
 
@@ -25,7 +24,6 @@ struct VertexOutput
 	nointerpolation float	probeRadius;
 	nointerpolation float3	color;
 	nointerpolation uint	selected;
-	nointerpolation float	opacity;
 };
 
 float4 computePlane( const float3 p_point, float3 p_normal, const float3 p_direction )
@@ -34,11 +32,11 @@ float4 computePlane( const float3 p_point, float3 p_normal, const float3 p_direc
 	return float4( p_normal, dot( p_point, p_normal ) );
 }
 
-VertexOutput patchVertex(
-	const uint p_vertexId,
-	const uint p_firstVertex,
-	const uint p_drawId,
-	const bool p_transparentPass
+[shader( "vertex" )]
+VertexOutput vertexMain(
+	const uint p_vertexId : SV_VertexID,
+	const uint p_firstVertex : SV_StartVertexLocation,
+	const uint p_drawId : SV_StartInstanceLocation
 )
 {
 	const uint			 vertex			= p_firstVertex + p_vertexId;
@@ -56,7 +54,6 @@ VertexOutput patchVertex(
 	output.probeRadius	 = representation.sesProbeRadius;
 	output.color = ( sesAtomColor( atoms.x ) + sesAtomColor( atoms.y ) + sesAtomColor( atoms.z ) ) / 3.f;
 	output.selected = sesAtomSelection( atoms.x ) | sesAtomSelection( atoms.y ) | sesAtomSelection( atoms.z );
-	output.opacity  = representation.sesOpacity;
 
 	const float3 p1 = output.probe;
 	const float3 p2 = mul( modelView, float4( sesAtoms[ atoms.x ].xyz, 1.f ) ).xyz;
@@ -74,31 +71,7 @@ VertexOutput patchVertex(
 
 	output.viewImpostorPosition = impostorPosition( output.probe, output.probeRadius, vertex );
 	output.position				= mul( camera.matrixProjection, float4( output.viewImpostorPosition, 1.f ) );
-	if ( !isInPass( output.opacity, p_transparentPass ) )
-	{
-		output.position = CULLED_POSITION;
-	}
 	return output;
-}
-
-[shader( "vertex" )]
-VertexOutput vertexMain(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
-)
-{
-	return patchVertex( p_vertexId, p_firstVertex, p_drawId, false );
-}
-
-[shader( "vertex" )]
-VertexOutput vertexTransparent(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
-)
-{
-	return patchVertex( p_vertexId, p_firstVertex, p_drawId, true );
 }
 
 bool isInFrustum( const VertexOutput p_input, const float3 p_point )
@@ -127,7 +100,8 @@ bool isInPatch( const VertexOutput p_input, const float3 p_point )
 	return isInFrustum( p_input, p_point ) && isOutsideNeighbors( p_input, p_point );
 }
 
-bool intersectPatch( const VertexOutput p_input, out float3 p_hit, out float3 p_normal )
+[shader( "fragment" )]
+FragmentOutput fragmentMain( const VertexOutput p_input )
 {
 	const float3 origin	   = p_input.viewImpostorPosition;
 	const float3 direction = rayDirection( origin );
@@ -155,24 +129,6 @@ bool intersectPatch( const VertexOutput p_input, out float3 p_hit, out float3 p_
 
 	if ( t < 0.f )
 	{
-		return false;
-	}
-
-	float3 normal = normalize( hit - p_input.probe );
-	normal *= -sign( dot( normal, direction ) );
-
-	p_hit	 = hit;
-	p_normal = normal;
-	return true;
-}
-
-[shader( "fragment" )]
-FragmentOutput fragmentMain( const VertexOutput p_input )
-{
-	float3 hit;
-	float3 normal;
-	if ( !intersectPatch( p_input, hit, normal ) )
-	{
 #ifdef SHOW_IMPOSTORS
 		return impostorOutput( p_input.viewImpostorPosition, p_input.selected );
 #else
@@ -180,31 +136,7 @@ FragmentOutput fragmentMain( const VertexOutput p_input )
 #endif
 	}
 
+	float3 normal = normalize( hit - p_input.probe );
+	normal *= -sign( dot( normal, direction ) );
 	return patchOutput( hit, normal, p_input.color, p_input.selected );
-}
-
-[shader( "fragment" )]
-TransparentOutput fragmentTransparent( const VertexOutput p_input )
-{
-	float3 hit;
-	float3 normal;
-	if ( !intersectPatch( p_input, hit, normal ) || isBehindOpaque( hit, p_input.position.xy ) )
-	{
-		discard;
-	}
-
-	return transparentOutput( hit, normal, p_input.color, p_input.opacity, p_input.position.xy );
-}
-
-[shader( "fragment" )]
-FrontOutput fragmentFront( const VertexOutput p_input )
-{
-	float3 hit;
-	float3 normal;
-	if ( !intersectPatch( p_input, hit, normal ) || isBehindOpaque( hit, p_input.position.xy ) )
-	{
-		discard;
-	}
-
-	return frontOutput( hit );
 }

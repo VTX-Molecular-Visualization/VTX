@@ -10,7 +10,6 @@
 #include "renderer/builder/post_process/shading.hpp"
 #include "renderer/builder/post_process/ssao.hpp"
 #include "renderer/builder/post_process/tone_mapping.hpp"
-#include "renderer/builder/transparency.hpp"
 #include "renderer/color.hpp"
 #include "renderer/graphics_config.hpp"
 #include <utility>
@@ -447,17 +446,14 @@ namespace VTX::Renderer::Builder
 			.out( "DepthRaw" )
 			.program( "Sphere" )
 			.shader( "sphere.slang" )
-			.entryPoints( { "vertexMain", "fragmentMain" } )
 			.draw( Desc::Key { SphereGeometry::GEOMETRY_SPHERES }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "Cylinder" )
 			.shader( "cylinder.slang" )
-			.entryPoints( { "vertexMain", "fragmentMain" } )
 			.draw( Desc::Key { CylinderGeometry::GEOMETRY_CYLINDERS }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "Ribbon" )
 			.shader( "ribbon.slang" )
-			.entryPoints( { "vertexMain", "fragmentMain" } )
 			.draw( Desc::Key { RibbonGeometry::GEOMETRY_RIBBONS }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "Voxel" )
@@ -470,22 +466,18 @@ namespace VTX::Renderer::Builder
 			.endProgram()
 			.program( "SES.ConvexPatch" )
 			.shader( "ses/sesdf/convex_patch.slang" )
-			.entryPoints( { "vertexMain", "fragmentMain" } )
 			.draw( Desc::Key { SESGeometry::GEOMETRY_CONVEX_PATCHES }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "SES.CirclePatch" )
 			.shader( "ses/sesdf/circle_patch.slang" )
-			.entryPoints( { "vertexMain", "fragmentMain" } )
 			.draw( Desc::Key { SESGeometry::GEOMETRY_CIRCLE_PATCHES }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "SES.SegmentPatch" )
 			.shader( "ses/sesdf/segment_patch.slang" )
-			.entryPoints( { "vertexMain", "fragmentMain" } )
 			.draw( Desc::Key { SESGeometry::GEOMETRY_SEGMENT_PATCHES }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.program( "SES.ConcavePatch" )
 			.shader( "ses/sesdf/concave_patch.slang" )
-			.entryPoints( { "vertexMain", "fragmentMain" } )
 			.draw( Desc::Key { SESGeometry::GEOMETRY_CONCAVE_PATCHES }, E_PRIMITIVE::TRIANGLES )
 			.endProgram()
 			.endPass();
@@ -501,15 +493,13 @@ namespace VTX::Renderer::Builder
 
 		PostProcess::Shading::build( g, p_config.enableSSAO, p_config.shadingMode );
 
-		const Desc::Key postTransparency = Transparency::build( g, Desc::Key { PostProcess::Shading::OUTPUT } );
-
 		const Desc::Key postChromatic = p_config.enableChromaticAberration
 											? Desc::Key { PostProcess::ChromaticAberration::PASS }
-											: postTransparency;
+											: Desc::Key { PostProcess::Shading::OUTPUT };
 
 		if ( p_config.enableChromaticAberration )
 		{
-			PostProcess::ChromaticAberration::build( g, postTransparency );
+			PostProcess::ChromaticAberration::build( g, Desc::Key { PostProcess::Shading::OUTPUT } );
 		}
 
 		const Desc::Key postEffects

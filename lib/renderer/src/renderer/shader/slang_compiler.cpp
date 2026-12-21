@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <array>
 #include <regex>
-#include <span>
 #include <slang-com-ptr.h>
 #include <slang.h>
 #include <string_view>
@@ -117,50 +116,15 @@ namespace VTX::Renderer::Shader
 			return fields;
 		}
 
-		bool _isUsed(
-			slang::VariableLayoutReflection * const			 p_parameter,
-			std::span<const Slang::ComPtr<slang::IMetadata>> p_metadata
-		)
-		{
-			if ( p_metadata.empty() )
-			{
-				return true;
-			}
-
-			const SlangParameterCategory category = static_cast<SlangParameterCategory>( p_parameter->getCategory() );
-			for ( const Slang::ComPtr<slang::IMetadata> & metadata : p_metadata )
-			{
-				bool used = false;
-				if ( SLANG_FAILED( metadata->isParameterLocationUsed(
-						 category, p_parameter->getBindingSpace(), p_parameter->getBindingIndex(), used
-					 ) )
-					 || used )
-				{
-					return true;
-				}
-			}
-
-			return false;
-		}
-
-		std::vector<Parameter> _reflectParameters(
-			slang::ProgramLayout * const					 p_layout,
-			const FilePath &								 p_path,
-			std::span<const Slang::ComPtr<slang::IMetadata>> p_metadata
-		)
+		std::vector<Parameter> _reflectParameters( slang::ProgramLayout * const p_layout, const FilePath & p_path )
 		{
 			std::vector<Parameter> parameters;
 			const unsigned int	   count = p_layout->getParameterCount();
 			parameters.reserve( count );
 			for ( unsigned int i = 0; i < count; ++i )
 			{
-				slang::VariableLayoutReflection * const parameter = p_layout->getParameterByIndex( i );
-				if ( not _isUsed( parameter, p_metadata ) )
-				{
-					continue;
-				}
-
-				slang::TypeLayoutReflection * const typeLayout = parameter->getTypeLayout();
+				slang::VariableLayoutReflection * const parameter  = p_layout->getParameterByIndex( i );
+				slang::TypeLayoutReflection * const		typeLayout = parameter->getTypeLayout();
 				const E_PARAMETER_KIND kind = _toParameterKind( typeLayout, parameter->getName(), p_path );
 
 				if ( parameter->getBindingSpace() != 0 )
@@ -200,11 +164,7 @@ namespace VTX::Renderer::Shader
 
 	SlangCompiler::~SlangCompiler() = default;
 
-	CompiledProgram SlangCompiler::compile(
-		const FilePath &			 p_path,
-		const E_TARGET				 p_target,
-		std::span<const std::string> p_entryPoints
-	) const
+	CompiledProgram SlangCompiler::compile( const FilePath & p_path, const E_TARGET p_target ) const
 	{
 		const FilePath path = FilePath( _impl->searchPath ) / p_path;
 
@@ -240,27 +200,15 @@ namespace VTX::Renderer::Shader
 		}
 
 		// Compile the module to the target language.
-		const SlangInt32 count = p_entryPoints.empty() ? slangModule->getDefinedEntryPointCount()
-													   : static_cast<SlangInt32>( p_entryPoints.size() );
+		const SlangInt32								count = slangModule->getDefinedEntryPointCount();
 		std::vector<Slang::ComPtr<slang::IEntryPoint>> slangEntryPoints( static_cast<size_t>( count ) );
 		std::vector<slang::IComponentType *>			components { slangModule };
 		for ( SlangInt32 i = 0; i < count; ++i )
 		{
 			Slang::ComPtr<slang::IEntryPoint> & entryPoint = slangEntryPoints[ static_cast<size_t>( i ) ];
-			if ( p_entryPoints.empty() )
+			if ( SLANG_FAILED( slangModule->getDefinedEntryPoint( i, entryPoint.writeRef() ) ) )
 			{
-				if ( SLANG_FAILED( slangModule->getDefinedEntryPoint( i, entryPoint.writeRef() ) ) )
-				{
-					throw GraphicException( "Slang failed to get entry point {} of {}", i, path.string() );
-				}
-			}
-			else
-			{
-				const std::string & name = p_entryPoints[ static_cast<size_t>( i ) ];
-				if ( SLANG_FAILED( slangModule->findEntryPointByName( name.c_str(), entryPoint.writeRef() ) ) )
-				{
-					throw GraphicException( "Slang failed to find entry point '{}' of {}", name, path.string() );
-				}
+				throw GraphicException( "Slang failed to get entry point {} of {}", i, path.string() );
 			}
 			components.push_back( entryPoint.get() );
 		}
@@ -306,24 +254,7 @@ namespace VTX::Renderer::Shader
 			);
 		}
 
-		std::vector<Slang::ComPtr<slang::IMetadata>> metadata;
-		if ( not p_entryPoints.empty() )
-		{
-			metadata.resize( static_cast<size_t>( count ) );
-			for ( SlangInt32 i = 0; i < count; ++i )
-			{
-				if ( SLANG_FAILED( linked->getEntryPointMetadata(
-						 i, 0, metadata[ static_cast<size_t>( i ) ].writeRef(), diagnostics.writeRef()
-					 ) ) )
-				{
-					throw GraphicException(
-						"Slang failed to get metadata of {}:\n{}", path.string(), _toString( diagnostics )
-					);
-				}
-			}
-		}
-
-		program.parameters = _reflectParameters( layout, path, metadata );
+		program.parameters = _reflectParameters( layout, path );
 
 		return program;
 	}

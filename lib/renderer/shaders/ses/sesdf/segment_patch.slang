@@ -3,7 +3,6 @@ import draw_record;
 import model;
 import representation;
 import ses.sesdf.common;
-import transparency;
 
 //#define SHOW_IMPOSTORS
 
@@ -29,7 +28,6 @@ struct VertexOutput
 	nointerpolation float	probeRadius;
 	nointerpolation float3	color;
 	nointerpolation uint	selected;
-	nointerpolation float	opacity;
 };
 
 struct Bound
@@ -61,11 +59,11 @@ Bound getArcBoundingBox( const float3 p_v1, const float3 p_v2, const float3 p_no
 	return bound;
 }
 
-VertexOutput patchVertex(
-	const uint p_vertexId,
-	const uint p_firstVertex,
-	const uint p_drawId,
-	const bool p_transparentPass
+[shader( "vertex" )]
+VertexOutput vertexMain(
+	const uint p_vertexId : SV_VertexID,
+	const uint p_firstVertex : SV_StartVertexLocation,
+	const uint p_drawId : SV_StartInstanceLocation
 )
 {
 	const uint		 vertex		 = p_firstVertex + p_vertexId;
@@ -92,7 +90,6 @@ VertexOutput patchVertex(
 	output.probeRadius = probeRadius;
 	output.color	   = ( sesAtomColor( ids.x ) + sesAtomColor( ids.y ) ) * 0.5f;
 	output.selected	   = sesAtomSelection( ids.x ) | sesAtomSelection( ids.y );
-	output.opacity 	   = representations[ draw.data0 ].sesOpacity;
 
 	const float4 smallCircle1 = computeSmallCircle( start, output.normal, point1 );
 	const float4 smallCircle2 = computeSmallCircle( end, output.normal, point1 );
@@ -122,31 +119,7 @@ VertexOutput patchVertex(
 
 	output.viewImpostorPosition = impostorPosition( impostorCenter, impostorRadius, vertex );
 	output.position				= mul( camera.matrixProjection, float4( output.viewImpostorPosition, 1.f ) );
-	if ( !isInPass( output.opacity, p_transparentPass ) )
-	{
-		output.position = CULLED_POSITION;
-	}
 	return output;
-}
-
-[shader( "vertex" )]
-VertexOutput vertexMain(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
-)
-{
-	return patchVertex( p_vertexId, p_firstVertex, p_drawId, false );
-}
-
-[shader( "vertex" )]
-VertexOutput vertexTransparent(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
-)
-{
-	return patchVertex( p_vertexId, p_firstVertex, p_drawId, true );
 }
 
 float sdCircle( const float3 p_point, const float4 p_circle, const float3 p_normal )
@@ -209,7 +182,8 @@ bool sphereTracing(
 	return false;
 }
 
-bool intersectPatch( const VertexOutput p_input, out float3 p_hit, out float3 p_normal )
+[shader( "fragment" )]
+FragmentOutput fragmentMain( const VertexOutput p_input )
 {
 	const float3 origin	   = p_input.viewImpostorPosition;
 	const float3 direction = rayDirection( origin );
@@ -224,24 +198,6 @@ bool intersectPatch( const VertexOutput p_input, out float3 p_hit, out float3 p_
 	if ( box.x == -1.f || sphere.x == -1.f
 		 || !sphereTracing( p_input, origin, direction, min( box.y, sphere.y ), closestPoint, t ) )
 	{
-		return false;
-	}
-
-	const float3 hit	= origin + direction * t;
-	const float3 normal = faceCamera( normalize( closestPoint - hit ), origin );
-
-	p_hit	 = hit;
-	p_normal = normal;
-	return true;
-}
-
-[shader( "fragment" )]
-FragmentOutput fragmentMain( const VertexOutput p_input )
-{
-	float3 hit;
-	float3 normal;
-	if ( !intersectPatch( p_input, hit, normal ) )
-	{
 #ifdef SHOW_IMPOSTORS
 		return impostorOutput( p_input.viewImpostorPosition, p_input.selected );
 #else
@@ -249,31 +205,7 @@ FragmentOutput fragmentMain( const VertexOutput p_input )
 #endif
 	}
 
+	const float3 hit	= origin + direction * t;
+	const float3 normal = faceCamera( normalize( closestPoint - hit ), origin );
 	return patchOutput( hit, normal, p_input.color, p_input.selected );
-}
-
-[shader( "fragment" )]
-TransparentOutput fragmentTransparent( const VertexOutput p_input )
-{
-	float3 hit;
-	float3 normal;
-	if ( !intersectPatch( p_input, hit, normal ) || isBehindOpaque( hit, p_input.position.xy ) )
-	{
-		discard;
-	}
-
-	return transparentOutput( hit, normal, p_input.color, p_input.opacity, p_input.position.xy );
-}
-
-[shader( "fragment" )]
-FrontOutput fragmentFront( const VertexOutput p_input )
-{
-	float3 hit;
-	float3 normal;
-	if ( !intersectPatch( p_input, hit, normal ) || isBehindOpaque( hit, p_input.position.xy ) )
-	{
-		discard;
-	}
-
-	return frontOutput( hit );
 }

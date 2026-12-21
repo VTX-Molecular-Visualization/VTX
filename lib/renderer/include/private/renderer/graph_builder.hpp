@@ -224,8 +224,6 @@ namespace VTX::Renderer
 		 */
 		ProgramBuilder & shader( const FilePath & );
 
-		ProgramBuilder & entryPoints( std::initializer_list<Desc::Key> );
-
 		/**
 		 * @brief uniform().
 		 */

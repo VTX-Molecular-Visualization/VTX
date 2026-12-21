@@ -7,7 +7,6 @@ import impostor;
 import model;
 import packed_data;
 import representation;
-import transparency;
 
 //#define SHOW_IMPOSTORS
 
@@ -27,7 +26,6 @@ struct VertexOutput
 	nointerpolation float4	color;
 	nointerpolation uint	id;
 	nointerpolation uint	selected;
-	nointerpolation float	opacity;
 };
 
 struct FragmentOutput
@@ -38,11 +36,11 @@ struct FragmentOutput
 	float  depth : SV_DepthGreaterEqual;
 };
 
-VertexOutput primitiveVertex(
-	const uint p_vertexId,
-	const uint p_firstVertex,
-	const uint p_drawId,
-	const bool p_transparentPass
+[shader( "vertex" )]
+VertexOutput vertexMain(
+	const uint p_vertexId : SV_VertexID,
+	const uint p_firstVertex : SV_StartVertexLocation,
+	const uint p_drawId : SV_StartInstanceLocation
 )
 {
 	const uint			 vertex			= p_firstVertex + p_vertexId;
@@ -58,7 +56,6 @@ VertexOutput primitiveVertex(
 	output.color			  = colorLayout[ atom.color ];
 	output.id				  = atom.id;
 	output.selected			  = isSelected( atom );
-	output.opacity			  = representation.sphereOpacity;
 
 	const float2 corner = QUAD_CORNERS[ vertex % VERTICES_PER_SPHERE ];
 	if ( camera.isPerspective == 1u )
@@ -78,31 +75,7 @@ VertexOutput primitiveVertex(
 	}
 
 	output.position = mul( camera.matrixProjection, float4( output.viewImpostorPosition, 1.f ) );
-	if ( !isInPass( output.opacity, p_transparentPass ) )
-	{
-		output.position = CULLED_POSITION;
-	}
 	return output;
-}
-
-[shader( "vertex" )]
-VertexOutput vertexMain(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
-)
-{
-	return primitiveVertex( p_vertexId, p_firstVertex, p_drawId, false );
-}
-
-[shader( "vertex" )]
-VertexOutput vertexTransparent(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
-)
-{
-	return primitiveVertex( p_vertexId, p_firstVertex, p_drawId, true );
 }
 
 #ifdef SHOW_IMPOSTORS
@@ -127,69 +100,39 @@ FragmentOutput shade( const VertexOutput p_input, const float3 p_hit )
 	return output;
 }
 
-bool intersectSphere( const VertexOutput p_input, out float3 p_hit )
+[shader( "fragment" )]
+FragmentOutput fragmentMain( const VertexOutput p_input )
 {
 	const float3 impostor = p_input.viewImpostorPosition;
 	const float3 sphere	  = p_input.viewSpherePosition;
 	const float	 radius2  = p_input.radius * p_input.radius;
 
-	float delta;
+	float  delta;
+	float3 hit;
 	if ( camera.isPerspective == 1u )
 	{
 		const float a = dot( impostor, impostor );
 		const float b = dot( impostor, sphere );
 
 		delta = b * b - a * ( dot( sphere, sphere ) - radius2 );
-		p_hit = impostor * ( ( b - sqrt( delta ) ) / a );
+		hit	  = impostor * ( ( b - sqrt( delta ) ) / a );
 	}
 	else
 	{
 		const float2 offset = impostor.xy - sphere.xy;
 
 		delta = radius2 - dot( offset, offset );
-		p_hit = float3( impostor.xy, sphere.z + sqrt( delta ) );
+		hit	  = float3( impostor.xy, sphere.z + sqrt( delta ) );
 	}
 
-	return delta >= 0.f;
-}
-
-[shader( "fragment" )]
-FragmentOutput fragmentMain( const VertexOutput p_input )
-{
-	float3 hit;
-	if ( !intersectSphere( p_input, hit ) )
+	if ( delta < 0.f )
 	{
 #ifdef SHOW_IMPOSTORS
-		return impostorOutput( p_input.viewImpostorPosition, -p_input.viewSpherePosition, p_input.selected );
+		return impostorOutput( impostor, -sphere, p_input.selected );
 #else
 		discard;
 #endif
 	}
 
 	return shade( p_input, hit );
-}
-
-[shader( "fragment" )]
-TransparentOutput fragmentTransparent( const VertexOutput p_input )
-{
-	float3 hit;
-	if ( !intersectSphere( p_input, hit ) || isBehindOpaque( hit, p_input.position.xy ) )
-	{
-		discard;
-	}
-
-	const float3 normal = ( hit - p_input.viewSpherePosition ) / p_input.radius;
-	return transparentOutput( hit, normal, p_input.color.rgb, p_input.opacity, p_input.position.xy );
-}
-
-[shader( "fragment" )]
-FrontOutput fragmentFront( const VertexOutput p_input )
-{
-	float3 hit;
-	if ( !intersectSphere( p_input, hit ) || isBehindOpaque( hit, p_input.position.xy ) )
-	{
-		discard;
-	}
-
-	return frontOutput( hit );
 }

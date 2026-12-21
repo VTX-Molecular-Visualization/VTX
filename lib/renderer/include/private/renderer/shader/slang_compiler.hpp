@@ -3,8 +3,6 @@
 #include "renderer/shader/compiled_program.hpp"
 #include <cstdint>
 #include <memory>
-#include <span>
-#include <string>
 #include <util/filesystem.hpp>
 #include <vector>
 
@@ -36,11 +34,7 @@ namespace VTX::Renderer::Shader
 		/**
 		 * @brief Compile a .slang file to the given target language.
 		 */
-		CompiledProgram compile(
-			const FilePath &			 p_path,
-			const E_TARGET				 p_target,
-			std::span<const std::string> p_entryPoints = {}
-		) const;
+		CompiledProgram compile( const FilePath & p_path, const E_TARGET p_target ) const;
 
 	  private:
 		/**

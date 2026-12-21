@@ -1,9 +1,7 @@
 import camera;
 import draw_record;
 import model;
-import representation;
 import ses.sesdf.common;
-import transparency;
 
 //#define SHOW_IMPOSTORS
 
@@ -19,14 +17,13 @@ struct VertexOutput
 	nointerpolation uint	model;
 	nointerpolation float3	color;
 	nointerpolation uint	selected;
-	nointerpolation float	opacity;
 };
 
-VertexOutput patchVertex(
-	const uint p_vertexId,
-	const uint p_firstVertex,
-	const uint p_drawId,
-	const bool p_transparentPass
+[shader( "vertex" )]
+VertexOutput vertexMain(
+	const uint p_vertexId : SV_VertexID,
+	const uint p_firstVertex : SV_StartVertexLocation,
+	const uint p_drawId : SV_StartInstanceLocation
 )
 {
 	const uint		 vertex = p_firstVertex + p_vertexId;
@@ -40,35 +37,10 @@ VertexOutput patchVertex(
 	output.model	= draw.idModel;
 	output.color	= sesAtomColor( atom );
 	output.selected = sesAtomSelection( atom );
-	output.opacity  = representations[ draw.data0 ].sesOpacity;
 
 	output.viewImpostorPosition = impostorPosition( output.viewAtom.xyz, output.viewAtom.w, vertex );
 	output.position				= mul( camera.matrixProjection, float4( output.viewImpostorPosition, 1.f ) );
-	if ( !isInPass( output.opacity, p_transparentPass ) )
-	{
-		output.position = CULLED_POSITION;
-	}
 	return output;
-}
-
-[shader( "vertex" )]
-VertexOutput vertexMain(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
-)
-{
-	return patchVertex( p_vertexId, p_firstVertex, p_drawId, false );
-}
-
-[shader( "vertex" )]
-VertexOutput vertexTransparent(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
-)
-{
-	return patchVertex( p_vertexId, p_firstVertex, p_drawId, true );
 }
 
 bool isInPatch( const VertexOutput p_input, const float3 p_hit )
@@ -89,7 +61,8 @@ bool isInPatch( const VertexOutput p_input, const float3 p_hit )
 	return true;
 }
 
-bool intersectPatch( const VertexOutput p_input, out float3 p_hit, out float3 p_normal )
+[shader( "fragment" )]
+FragmentOutput fragmentMain( const VertexOutput p_input )
 {
 	const float3 origin	   = p_input.viewImpostorPosition;
 	const float3 direction = rayDirection( origin );
@@ -110,24 +83,6 @@ bool intersectPatch( const VertexOutput p_input, out float3 p_hit, out float3 p_
 
 	if ( !inside )
 	{
-		return false;
-	}
-
-	float3 normal = normalize( p_input.viewAtom.xyz - hit );
-	normal		  = dot( normal, direction ) < 0.f ? normal : -normal;
-
-	p_hit	 = hit;
-	p_normal = normal;
-	return true;
-}
-
-[shader( "fragment" )]
-FragmentOutput fragmentMain( const VertexOutput p_input )
-{
-	float3 hit;
-	float3 normal;
-	if ( !intersectPatch( p_input, hit, normal ) )
-	{
 #ifdef SHOW_IMPOSTORS
 		return impostorOutput( p_input.viewImpostorPosition, p_input.selected );
 #else
@@ -135,31 +90,7 @@ FragmentOutput fragmentMain( const VertexOutput p_input )
 #endif
 	}
 
+	float3 normal = normalize( p_input.viewAtom.xyz - hit );
+	normal		  = dot( normal, direction ) < 0.f ? normal : -normal;
 	return patchOutput( hit, normal, p_input.color, p_input.selected );
-}
-
-[shader( "fragment" )]
-TransparentOutput fragmentTransparent( const VertexOutput p_input )
-{
-	float3 hit;
-	float3 normal;
-	if ( !intersectPatch( p_input, hit, normal ) || isBehindOpaque( hit, p_input.position.xy ) )
-	{
-		discard;
-	}
-
-	return transparentOutput( hit, normal, p_input.color, p_input.opacity, p_input.position.xy );
-}
-
-[shader( "fragment" )]
-FrontOutput fragmentFront( const VertexOutput p_input )
-{
-	float3 hit;
-	float3 normal;
-	if ( !intersectPatch( p_input, hit, normal ) || isBehindOpaque( hit, p_input.position.xy ) )
-	{
-		discard;
-	}
-
-	return frontOutput( hit );
 }
