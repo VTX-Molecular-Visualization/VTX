@@ -137,7 +137,7 @@ namespace VTX::App::Action::Property
 		case Core::Struct::E_SYSTEM_ITEM::MOLECULE:
 		{
 			const Core::Struct::Molecules & molecules = REG().get<Core::Struct::Molecules>( p_system );
-			count									  = molecules.molecules.size();
+			count = molecules.noBonds ? topology.getAtomCount() : molecules.molecules.size();
 			break;
 		}
 
@@ -184,7 +184,10 @@ namespace VTX::App::Action::Property
 		REG().patch<Core::Struct::Property>(
 			p_system,
 			[ & ]( Core::Struct::Property & p_property )
-			{ ( Core::Struct::selectProperty( p_scope, p_property ) )[ std::string( p_name ) ] = std::move( p_values ); }
+			{
+				( Core::Struct::selectProperty( p_scope, p_property ) )[ std::string( p_name ) ]
+					= std::move( p_values );
+			}
 		);
 	}
 

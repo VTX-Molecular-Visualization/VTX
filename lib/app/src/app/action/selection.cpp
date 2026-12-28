@@ -257,8 +257,27 @@ namespace VTX::App::Action::Selection
 				toSelect.addRange( system.getResidueChainIndex( residueIndex ) );
 				break;
 			case E_GRANULARITY::SYSTEM: item = Core::Struct::E_SYSTEM_ITEM::SYSTEM; break;
-			case E_GRANULARITY::MOLECULE: item = Core::Struct::E_SYSTEM_ITEM::ATOM; break;
-
+			case E_GRANULARITY::MOLECULE:
+			{
+				const auto & molecules = REG().get<Core::Struct::Molecules>( firstEnt );
+				if ( molecules.noBonds )
+				{
+					item = Core::Struct::E_SYSTEM_ITEM::CHAIN;
+					toSelect.addRange( system.getResidueChainIndex( residueIndex ) );
+					break;
+				}
+				item										= Core::Struct::E_SYSTEM_ITEM::ATOM;
+				const Core::Struct::IndexRange residueAtoms = system.getResidueAtomRange( residueIndex );
+				for ( const auto & it_mol : molecules.molecules )
+				{
+					if ( it_mol.intersects( residueAtoms ) )
+					{
+						toSelect.mergeInPlace( it_mol );
+						break;
+					}
+				}
+				break;
+			}
 			default: assert( false ); return;
 			}
 		}
