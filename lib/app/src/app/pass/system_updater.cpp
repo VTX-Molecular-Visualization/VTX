@@ -137,7 +137,10 @@ namespace VTX::App::Pass
 					{ return static_cast<size_t>( p_topology.atomResidueIndexes[ p_atom ] ); };
 					break;
 				case Core::Struct::E_SYSTEM_ITEM::MOLECULE:
-					atomIndexToPropertyIndex = AtomIndexToMoleculeIndex( p_molecules );
+					if ( not p_molecules.noBonds )
+					{
+						atomIndexToPropertyIndex = AtomIndexToMoleculeIndex( p_molecules );
+					}
 					break;
 				default: break;
 				}
