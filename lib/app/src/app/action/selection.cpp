@@ -649,9 +649,7 @@ namespace VTX::App::Action::Selection
 
 		for ( const Entity system : REG().view<Core::Struct::Topology>() )
 		{
-			auto &						 topology		  = REG().get<Core::Struct::Topology>( system );
 			auto &						 currentSelection = REG().get<App::System::Selection>( system );
-			auto &						 visibility		  = REG().get<App::System::Visibility>( system );
 			auto &						 molecules		  = REG().get<Core::Struct::Molecules>( system );
 			Core::Struct::IndexRangeList toSelect;
 			if ( molecules.noBonds )
