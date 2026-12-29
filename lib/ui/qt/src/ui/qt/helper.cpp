@@ -118,7 +118,7 @@ namespace VTX::UI::QT::Helper
 		return QString( "%1 (%3, %2 atoms)" )
 			.arg( QString::fromUtf8( moleculeName.data(), static_cast<qsizetype>( moleculeName.size() ) ) )
 			.arg( atomCount )
-			.arg( p_topology.getChainName( p_topology.getAtomChainIndex( firstResidue ) ) );
+			.arg( p_topology.getChainName( p_topology.getAtomChainIndex( p_molecule.getFirst() ) ) );
 	}
 
 	QString toQString( const Core::Struct::PropertyValue & p_value )

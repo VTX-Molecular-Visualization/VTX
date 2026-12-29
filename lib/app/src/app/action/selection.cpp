@@ -646,7 +646,7 @@ namespace VTX::App::Action::Selection
 	void ExtendSelectionToMolecule::execute()
 	{
 		unselectMaskedItems();
-		// systems loop
+
 		for ( const Entity system : REG().view<Core::Struct::Topology>() )
 		{
 			auto &						 topology		  = REG().get<Core::Struct::Topology>( system );
@@ -659,24 +659,14 @@ namespace VTX::App::Action::Selection
 				continue;
 			}
 
-			// selected atoms loop
-			for ( const size_t selectedAtom : currentSelection.atoms )
+			for ( const auto & it_molecule : molecules.molecules )
 			{
-				for ( const auto & it_molecule : molecules.molecules )
+				for ( const size_t selectedAtom : currentSelection.atoms )
 				{
 					if ( it_molecule.contains( static_cast<Index>( selectedAtom ) ) )
 					{
 						toSelect.mergeInPlace( it_molecule );
 						break;
-					}
-				}
-				const Index resIndex = topology.getAtomResidueIndex( static_cast<Index>( selectedAtom ) );
-				const Core::Struct::IndexRange range = topology.getResidueAtomRange( resIndex );
-				for ( const Index residueAtom : range )
-				{
-					if ( visibility.atoms.test( residueAtom ) )
-					{
-						toSelect.addRange( residueAtom );
 					}
 				}
 			}

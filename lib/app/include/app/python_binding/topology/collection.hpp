@@ -65,6 +65,11 @@ namespace VTX::App::PythonBinding::Topology
 			throw pybind11::error_already_set();
 		}
 
+		if ( step <= 0 )
+		{
+			throw pybind11::index_error( "Negative step unsupported" );
+		}
+
 		// Fast path for simple slices.
 		if ( step == 1 && p_ranges.rangeCount() == 1 )
 		{
