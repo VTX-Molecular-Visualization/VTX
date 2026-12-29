@@ -141,6 +141,11 @@ namespace VTX::UI::QT::Widget
 
 	void Selection::_addMoleculeGroup()
 	{
+		/*
+		For now, the job is being done synchronously, as data from the register shouldn't be red and copies are
+		expensive.
+		*/
+
 		// Collect every molecule with at least one selected atom, system by system (_entities is in display order).
 		Entity firstSystem = InvalidEntity;
 		for ( const Entity entity : _entities )
@@ -149,6 +154,17 @@ namespace VTX::UI::QT::Widget
 			const auto * const selection = App::REG().try_get<App::System::Selection>( entity );
 			if ( molecules == nullptr || selection == nullptr || molecules->noBonds )
 			{
+				continue;
+			}
+
+			// An optmization if the system is fully selected
+			if ( selection->atoms.all() )
+			{
+				for ( size_t it_molIndex = 0; it_molIndex < molecules->molecules.size(); it_molIndex++ )
+				{
+					_moleculeEntries.push_back( MoleculeEntry { entity, it_molIndex } );
+				}
+
 				continue;
 			}
 
@@ -517,10 +533,11 @@ namespace VTX::UI::QT::Widget
 			_layout->addWidget( groupBoxTransform );
 		}
 
-		Index countSystem  = 0;
-		Index countChain   = 0;
-		Index countResidue = 0;
-		Index countAtom	   = 0;
+		bool  onlySystemsFullySelected = true;
+		Index countSystem			   = 0;
+		Index countChain			   = 0;
+		Index countResidue			   = 0;
+		Index countAtom				   = 0;
 
 		// Add selected items.
 		// TODO: optimize.
@@ -540,6 +557,7 @@ namespace VTX::UI::QT::Widget
 			const QString systemName = QString::fromStdString( App::Helper::Scene::getSystemName( metadata ) );
 
 			const auto systemState = App::Helper::System::getSelectionState( { entity, E_SYSTEM_ITEM::SYSTEM } );
+			onlySystemsFullySelected &= systemState == App::System::E_SELECTION_STATE::FULL;
 			if ( systemState == App::System::E_SELECTION_STATE::FULL )
 			{
 				countSystem++;
@@ -643,8 +661,13 @@ namespace VTX::UI::QT::Widget
 			)
 		);
 
-		// Molecules touched by the selection, in every selected system.
-		_addMoleculeGroup();
+		if ( onlySystemsFullySelected
+			 or countAtom < 10000 ) // Arbitrarily deactivating molecule data gathering for
+									// big selections to avoid main loop freeze. Maybe this should be made a setting ?
+		{
+			// Molecules touched by the selection, in every selected system.
+			_addMoleculeGroup();
+		}
 
 		// Properties.
 		if ( selectedSystemCount == 1 && reg.all_of<Core::Struct::Property>( selectedSystemEntity ) )
