@@ -25,7 +25,8 @@ namespace VTX::Core::Struct
 		CHAIN,
 		RESIDUE,
 		ATOM,
-		BOND
+		BOND,
+		MOLECULE
 	};
 	/**
 	 * @brief Element index ranges.

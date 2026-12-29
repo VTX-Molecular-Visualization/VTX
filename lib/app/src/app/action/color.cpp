@@ -27,7 +27,9 @@ namespace VTX::App::Action::Color
 			_eraseEmptyRangeLists( p_color.colorSchemeAtoms );
 			_eraseEmptyRangeLists( p_color.customColorAtoms );
 			_eraseEmptyRangeLists( p_color.carbonCustomColorAtoms );
-			_eraseEmptyRangeLists( p_color.propertyColorAtoms );
+			_eraseEmptyRangeLists(
+				p_color.propertyColorAtoms
+			);
 		}
 
 		void _add(
@@ -231,6 +233,7 @@ namespace VTX::App::Action::Color
 		assert(
 			p_propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::ATOM
 			|| p_propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::RESIDUE
+			|| p_propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::MOLECULE
 		);
 
 		reg.patch<App::System::Color>(

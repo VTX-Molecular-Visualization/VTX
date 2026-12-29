@@ -1,4 +1,7 @@
+#include <app/action/property.hpp>
+#include <app/fixture.hpp>
 #include <app/helper/property.hpp>
+#include <app/helper/scene.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <io/json.hpp>
 #include <string>
@@ -73,4 +76,40 @@ TEST_CASE( "VTX_APP - Property - Detect type", "[property]" )
 	CHECK( not detect( "/booleans" ).has_value() );
 	CHECK( not detect( "/nulls" ).has_value() );
 	CHECK( not detect( "/mixed" ).has_value() );
+}
+
+TEST_CASE( "VTX_PYTHON_BINDING - atom property remap", "[property]" )
+{
+	using namespace VTX;
+	App::Fixture app;
+	app.loadSystem( std::string_view( "2qwo.pdb" ) );
+	const Entity system	  = App::Helper::Scene::getSystemByFileName( "2qwo.pdb" );
+	const auto & topology = App::REG().get<Core::Struct::Topology>( system );
+	REQUIRE( topology.atomIndexesFromOriginal.has_value() );
+
+	size_t nonIdentity = 0;
+	for ( Index o = 0; o < topology.atomIndexesFromOriginal->size(); ++o )
+	{
+		nonIdentity += ( *topology.atomIndexesFromOriginal )[ o ] != o;
+	}
+
+	std::vector<int64_t> values( topology.getAtomCount() );
+	for ( size_t o = 0; o < values.size(); ++o )
+	{
+		values[ o ] = static_cast<int64_t>( o ); // value = original index
+	}
+	App::Action::Property::Set().execute( system, "orig", Core::Struct::E_SYSTEM_ITEM::ATOM, values );
+
+	const auto & stored
+		= std::get<std::vector<int64_t>>( App::REG().get<Core::Struct::Property>( system ).atoms.at( "orig" ) );
+	size_t misplaced = 0;
+	for ( Index i = 0; i < topology.getAtomCount(); ++i )
+	{
+		misplaced += stored[ i ] != static_cast<int64_t>( topology.getAtomOriginalIndex( i ).value_or( i ) );
+	}
+	WARN(
+		"atoms=" << topology.getAtomCount() << " nonIdentityMappings=" << nonIdentity
+				 << " misplacedValues=" << misplaced
+	);
+	CHECK( misplaced == 0 );
 }

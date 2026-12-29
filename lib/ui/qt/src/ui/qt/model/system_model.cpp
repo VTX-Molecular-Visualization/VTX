@@ -1,4 +1,5 @@
 #include "ui/qt/model/system_model.hpp"
+#include "ui/qt/helper.hpp"
 #include "ui/qt/services.hpp"
 #include "ui/qt/settings.hpp"
 #include "ui/qt/style/icons.hpp"
@@ -6,6 +7,7 @@
 #include <algorithm>
 #include <app/helper/scene.hpp>
 #include <app/helper/system.hpp>
+#include <core/struct/molecule.hpp>
 #include <io/reader.hpp>
 #include <iterator>
 #include <string_view>
@@ -17,7 +19,13 @@ namespace VTX::UI::QT::Model
 		QAbstractItemModel( p_parent ), _system( p_system )
 	{
 		_viewMode = static_cast<ViewMode>(
-			SETTINGS().value( SETTING_KEY_TREE_VIEW_MODE, VTX::toUnderlying( ViewMode::ByChain ) ).toInt() );
+			SETTINGS().value( SETTING_KEY_TREE_VIEW_MODE, VTX::toUnderlying( ViewMode::ByChain ) ).toInt()
+		);
+
+		if ( _viewMode == ViewMode::ByMolecule )
+		{
+			_buildMoleculeTree();
+		}
 	}
 
 	int SystemModel::columnCount( const QModelIndex & p_parent ) const { return 1; }
@@ -55,7 +63,21 @@ namespace VTX::UI::QT::Model
 				return count;
 			}
 
+			if ( _viewMode == ViewMode::ByMolecule )
+			{
+				return static_cast<int>( _moleculeTree->systemRows.size() );
+			}
+
 			return data.getChainCount();
+		}
+		case E_SYSTEM_ITEM::MOLECULE:
+		{
+			if ( index >= _moleculeTree->moleculeResidues.size() )
+			{
+				return 0;
+			}
+
+			return static_cast<int>( _moleculeTree->moleculeResidues[ index ].size() );
 		}
 		case E_SYSTEM_ITEM::CATEGORY:
 		{
@@ -134,9 +156,25 @@ namespace VTX::UI::QT::Model
 				const std::string_view name = Core::ChemDB::Category::TYPE_STR[ index ];
 				return QString::fromUtf8( name.data(), static_cast<int>( name.size() ) );
 			}
+			case E_SYSTEM_ITEM::MOLECULE:
+			{
+				if ( std::cmp_greater_equal( index, _moleculeTree->moleculeLabels.size() ) )
+				{
+					return {};
+				}
+
+				return _moleculeTree->moleculeLabels[ index ];
+			}
 			case E_SYSTEM_ITEM::RESIDUE:
 			{
 				assert( index < data.getResidueCount() );
+
+				// Residue without molecule, displayed under the system: label it as a (single residue) molecule.
+				if ( _viewMode == ViewMode::ByMolecule && index < _moleculeTree->residueMolecule.size()
+					 && _moleculeTree->residueMolecule[ index ] == MoleculeTree::NO_MOLECULE )
+				{
+					return Helper::moleculeLabel( data, IndexRangeList( data.getResidueAtomRange( index ) ) );
+				}
 
 				const std::string & residueName = data.getResidueName( index );
 				if ( not residueName.empty() )
@@ -185,6 +223,10 @@ namespace VTX::UI::QT::Model
 			case E_SYSTEM_ITEM::CATEGORY:
 			{
 				return STYLE().iconFromCodepoint( Icons::CATEGORY );
+			}
+			case E_SYSTEM_ITEM::MOLECULE:
+			{
+				return STYLE().iconFromCodepoint( Icons::MOLECULE );
 			}
 			case E_SYSTEM_ITEM::RESIDUE:
 			{
@@ -246,6 +288,17 @@ namespace VTX::UI::QT::Model
 				return createIndex( p_row, p_column, pack( E_SYSTEM_ITEM::CATEGORY, category ) );
 			}
 
+			if ( _viewMode == ViewMode::ByMolecule )
+			{
+				if ( std::cmp_greater_equal( p_row, _moleculeTree->systemRows.size() ) )
+				{
+					return {};
+				}
+
+				const auto & [ rowItem, rowIndex ] = _moleculeTree->systemRows[ p_row ];
+				return createIndex( p_row, p_column, pack( rowItem, rowIndex ) );
+			}
+
 			if ( std::cmp_greater_equal( p_row, data.getChainCount() ) )
 			{
 				return {};
@@ -262,7 +315,20 @@ namespace VTX::UI::QT::Model
 			}
 
 			return createIndex(
-				p_row, p_column, pack( E_SYSTEM_ITEM::RESIDUE, data.categoryResidues[ index ][ p_row ] ) );
+				p_row, p_column, pack( E_SYSTEM_ITEM::RESIDUE, data.categoryResidues[ index ][ p_row ] )
+			);
+		}
+		case E_SYSTEM_ITEM::MOLECULE:
+		{
+			if ( index >= _moleculeTree->moleculeResidues.size()
+				 || std::cmp_greater_equal( p_row, _moleculeTree->moleculeResidues[ index ].size() ) )
+			{
+				return {};
+			}
+
+			return createIndex(
+				p_row, p_column, pack( E_SYSTEM_ITEM::RESIDUE, _moleculeTree->moleculeResidues[ index ][ p_row ] )
+			);
 		}
 		// Residue.
 		case E_SYSTEM_ITEM::CHAIN:
@@ -273,7 +339,8 @@ namespace VTX::UI::QT::Model
 			}
 
 			return createIndex(
-				p_row, p_column, pack( E_SYSTEM_ITEM::RESIDUE, data.chainFirstResidues[ index ] + p_row ) );
+				p_row, p_column, pack( E_SYSTEM_ITEM::RESIDUE, data.chainFirstResidues[ index ] + p_row )
+			);
 		}
 		// Atom.
 		case E_SYSTEM_ITEM::RESIDUE:
@@ -284,7 +351,8 @@ namespace VTX::UI::QT::Model
 			}
 
 			return createIndex(
-				p_row, p_column, pack( E_SYSTEM_ITEM::ATOM, data.residueFirstAtomIndexes[ index ] + p_row ) );
+				p_row, p_column, pack( E_SYSTEM_ITEM::ATOM, data.residueFirstAtomIndexes[ index ] + p_row )
+			);
 		}
 		default: return {};
 		}
@@ -331,6 +399,15 @@ namespace VTX::UI::QT::Model
 
 			return createIndex( 0, 0, pack( E_SYSTEM_ITEM::SYSTEM, 0 ) );
 		}
+		case E_SYSTEM_ITEM::MOLECULE:
+		{
+			if ( index >= _moleculeTree->moleculeRow.size() )
+			{
+				return {};
+			}
+
+			return createIndex( 0, 0, pack( E_SYSTEM_ITEM::SYSTEM, 0 ) );
+		}
 		case E_SYSTEM_ITEM::RESIDUE:
 		{
 			if ( index >= data.getResidueCount() )
@@ -348,6 +425,24 @@ namespace VTX::UI::QT::Model
 				}
 
 				return createIndex( row, 0, pack( E_SYSTEM_ITEM::CATEGORY, category ) );
+			}
+
+			if ( _viewMode == ViewMode::ByMolecule )
+			{
+				if ( index >= _moleculeTree->residueMolecule.size() )
+				{
+					return {};
+				}
+
+				const Index molecule = _moleculeTree->residueMolecule[ index ];
+				if ( molecule == MoleculeTree::NO_MOLECULE )
+				{
+					return createIndex( 0, 0, pack( E_SYSTEM_ITEM::SYSTEM, 0 ) );
+				}
+
+				return createIndex(
+					_moleculeTree->moleculeRow[ molecule ], 0, pack( E_SYSTEM_ITEM::MOLECULE, molecule )
+				);
 			}
 
 			const Index chain		= data.residueChainIndexes[ index ];
@@ -377,9 +472,21 @@ namespace VTX::UI::QT::Model
 					return {};
 				}
 
-				return createIndex( static_cast<int>( std::distance( residues.begin(), it ) ),
-									0,
-									pack( E_SYSTEM_ITEM::RESIDUE, residue ) );
+				return createIndex(
+					static_cast<int>( std::distance( residues.begin(), it ) ),
+					0,
+					pack( E_SYSTEM_ITEM::RESIDUE, residue )
+				);
+			}
+
+			if ( _viewMode == ViewMode::ByMolecule )
+			{
+				if ( residue >= _moleculeTree->residueRow.size() )
+				{
+					return {};
+				}
+
+				return createIndex( _moleculeTree->residueRow[ residue ], 0, pack( E_SYSTEM_ITEM::RESIDUE, residue ) );
 			}
 
 			const Index chain	   = data.residueChainIndexes[ residue ];
@@ -399,7 +506,116 @@ namespace VTX::UI::QT::Model
 
 		beginResetModel();
 		_viewMode = p_mode;
+		if ( _viewMode == ViewMode::ByMolecule )
+		{
+			_buildMoleculeTree();
+		}
 		endResetModel();
+	}
+
+	void SystemModel::_buildMoleculeTree()
+	{
+		using namespace Core::Struct;
+
+		if ( _moleculeTree.has_value() )
+		{
+			return;
+		}
+
+		MoleculeTree tree;
+		const auto & topology	  = App::REG().get<Topology>( _system );
+		const auto * molecules	  = App::REG().try_get<Molecules>( _system );
+		const bool	 useMolecules = molecules != nullptr && not molecules->noBonds;
+		const Index	 residueCount = static_cast<Index>( topology.getResidueCount() );
+
+		tree.residueMolecule.assign( residueCount, MoleculeTree::NO_MOLECULE );
+		tree.residueRow.assign( residueCount, -1 );
+
+		// Top level rows, sorted afterwards by first atom: { first atom, item, index }.
+		struct SystemRow
+		{
+			Index		  firstAtom;
+			E_SYSTEM_ITEM item;
+			Index		  index;
+		};
+
+		std::vector<SystemRow> systemRows;
+
+		// Residue -> molecule: a residue belongs to the molecule containing its first atom.
+		if ( useMolecules )
+		{
+			const size_t moleculeCount = molecules->molecules.size();
+			tree.moleculeResidues.resize( moleculeCount );
+			tree.moleculeRow.resize( moleculeCount, -1 );
+			tree.moleculeLabels.reserve( static_cast<qsizetype>( moleculeCount ) );
+
+			Index molecule = 0;
+			for ( const IndexRangeList & it_molecule : molecules->molecules )
+			{
+				if ( it_molecule.isEmpty() )
+				{
+					tree.moleculeLabels.append( QString() );
+					++molecule;
+					continue;
+				}
+
+				for ( auto it = it_molecule.rangeBegin(); it != it_molecule.rangeEnd(); ++it )
+				{
+					const Index lastResidue = topology.getAtomResidueIndex( it->last - 1 );
+					for ( Index residue = topology.getAtomResidueIndex( it->first ); residue <= lastResidue; ++residue )
+					{
+						const Index firstAtom = topology.getResidueAtomRange( residue ).first;
+						if ( firstAtom >= it->first && firstAtom < it->last )
+						{
+							tree.residueMolecule[ residue ] = molecule;
+						}
+					}
+				}
+
+				tree.moleculeLabels.append( Helper::moleculeLabel( topology, it_molecule ) );
+				systemRows.push_back( { it_molecule.getFirst(), E_SYSTEM_ITEM::MOLECULE, molecule } );
+				++molecule;
+			}
+		}
+
+		// Molecule -> residues (ascending), and residues without molecule as system rows.
+		for ( Index residue = 0; residue < residueCount; ++residue )
+		{
+			const Index molecule = tree.residueMolecule[ residue ];
+			if ( molecule == MoleculeTree::NO_MOLECULE )
+			{
+				systemRows.push_back(
+					{ topology.getResidueAtomRange( residue ).first, E_SYSTEM_ITEM::RESIDUE, residue }
+				);
+				continue;
+			}
+
+			tree.residueRow[ residue ] = static_cast<int>( tree.moleculeResidues[ molecule ].size() );
+			tree.moleculeResidues[ molecule ].push_back( residue );
+		}
+
+		// If there is no molecules, we sort the list by atom ID. Else, the molecule list order is used.
+		if ( molecules->noBonds )
+		{
+			std::ranges::stable_sort( systemRows, {}, &SystemRow::firstAtom );
+		}
+
+		tree.systemRows.reserve( systemRows.size() );
+		for ( const SystemRow & it_row : systemRows )
+		{
+			const int rowIndex = static_cast<int>( tree.systemRows.size() );
+			if ( it_row.item == E_SYSTEM_ITEM::MOLECULE )
+			{
+				tree.moleculeRow[ it_row.index ] = rowIndex;
+			}
+			else
+			{
+				tree.residueRow[ it_row.index ] = rowIndex;
+			}
+			tree.systemRows.emplace_back( it_row.item, it_row.index );
+		}
+
+		_moleculeTree = std::move( tree );
 	}
 
 	Index SystemModel::_categoryFromRow( const int p_row ) const
@@ -445,9 +661,11 @@ namespace VTX::UI::QT::Model
 		return row;
 	}
 
-	QModelIndex SystemModel::makeIndex( const int						  p_row,
-										const Core::Struct::E_SYSTEM_ITEM p_type,
-										const Index						  p_index ) const
+	QModelIndex SystemModel::makeIndex(
+		const int						  p_row,
+		const Core::Struct::E_SYSTEM_ITEM p_type,
+		const Index						  p_index
+	) const
 	{
 		const quintptr id = pack( p_type, p_index );
 		return createIndex( p_row, 0, id );

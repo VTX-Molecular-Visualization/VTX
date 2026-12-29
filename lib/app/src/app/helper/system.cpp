@@ -4,7 +4,9 @@
 #include "app/system/color.hpp"
 #include "app/system/representation.hpp"
 #include <algorithm>
+#include <core/struct/molecule.hpp>
 #include <core/struct/topology.hpp>
+#include <iterator>
 #include <stdexcept>
 #include <util/exceptions.hpp>
 #include <utility>
@@ -66,6 +68,7 @@ namespace
 		switch ( p_system.item )
 		{
 		case E_SYSTEM_ITEM::CATEGORY:
+		case E_SYSTEM_ITEM::MOLECULE:
 		case E_SYSTEM_ITEM::CHAIN: parentRange = p_topology.getAtomRange(); break;
 		case E_SYSTEM_ITEM::RESIDUE:
 			parentRange = p_topology.getChainAtomRange( p_topology.getResidueChainIndex( _getIndex( p_system ) ) );
@@ -96,6 +99,7 @@ namespace
 		switch ( p_system.item )
 		{
 		case E_SYSTEM_ITEM::CATEGORY:
+		case E_SYSTEM_ITEM::MOLECULE:
 		case E_SYSTEM_ITEM::CHAIN: parentRange = IndexRange::fromFirstCount( 0, p_topology.getResidueCount() ); break;
 		case E_SYSTEM_ITEM::RESIDUE:
 			parentRange = p_topology.getChainResidueRange( p_topology.getResidueChainIndex( _getIndex( p_system ) ) );
@@ -146,6 +150,30 @@ namespace VTX::App::Helper::System
 				atoms.addRange( topology.getResidueAtomRange( index ) );
 			}
 			break;
+		case E_SYSTEM_ITEM::MOLECULE:
+		{
+			const auto * const molecules = REG().try_get<Core::Struct::Molecules>( p_ent );
+			if ( molecules == nullptr )
+			{
+				break;
+			}
+			if ( molecules->noBonds )
+			{
+				atoms.mergeInPlace( p_ranges );
+			}
+			else
+			{
+				for ( const Index it_molIdx : p_ranges )
+				{
+					if ( it_molIdx >= molecules->molecules.size() )
+					{
+						break;
+					}
+					atoms.mergeInPlace( molecules->molecules[ it_molIdx ] );
+				}
+			}
+			break;
+		}
 		case E_SYSTEM_ITEM::ATOM: return p_ranges;
 		default: throw std::invalid_argument( "Unsupported system item." );
 		}
@@ -184,6 +212,19 @@ namespace VTX::App::Helper::System
 				residues.addRange( topology.getChainResidueRange( index ) );
 			}
 			break;
+		case E_SYSTEM_ITEM::MOLECULE:
+		{
+			// Residue atoms are contiguous: each atom range maps to a contiguous residue range.
+			const IndexRangeList atoms = getAtomRangeList( p_ent, p_item, p_ranges );
+			for ( auto it = atoms.rangeBegin(); it != atoms.rangeEnd(); ++it )
+			{
+				residues.addRange(
+					IndexRange { topology.getAtomResidueIndex( it->getFirst() ),
+								 topology.getAtomResidueIndex( it->getLast() - 1 ) + 1 }
+				);
+			}
+			break;
+		}
 		case E_SYSTEM_ITEM::RESIDUE: return p_ranges;
 		case E_SYSTEM_ITEM::ATOM:
 			for ( const auto & index : p_ranges )

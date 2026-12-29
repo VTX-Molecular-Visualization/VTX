@@ -2,6 +2,7 @@
 
 #include "io/constants.hpp"
 #include "io/metadata.hpp"
+#include <core/struct/molecule.hpp>
 #include <core/struct/trajectory.hpp>
 #include <memory>
 #include <string>
@@ -72,7 +73,9 @@ namespace VTX::IO
 		struct Impl;
 
 		struct Del
-		{ void operator()( Impl * ) noexcept; };
+		{
+			void operator()( Impl * ) noexcept;
+		};
 
 		std::unique_ptr<Impl, Del> _impl = nullptr;
 	};
