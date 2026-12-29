@@ -156,6 +156,7 @@ namespace VTX::UI::QT::Widget
 			{
 				continue;
 			}
+			const size_t entryCountBefore = _moleculeEntries.size();
 
 			// An optmization if the system is fully selected
 			if ( selection->atoms.all() )
@@ -164,20 +165,19 @@ namespace VTX::UI::QT::Widget
 				{
 					_moleculeEntries.push_back( MoleculeEntry { entity, it_molIndex } );
 				}
-
-				continue;
 			}
-
-			const size_t entryCountBefore = _moleculeEntries.size();
-			size_t		 index			  = 0;
-			for ( const Core::Struct::IndexRangeList & it_molecule : molecules->molecules )
+			else
 			{
-				// Word-level bit test: cheap even for large water boxes.
-				if ( selection->atoms.any( it_molecule ) )
+				size_t index = 0;
+				for ( const Core::Struct::IndexRangeList & it_molecule : molecules->molecules )
 				{
-					_moleculeEntries.push_back( MoleculeEntry { entity, index } );
+					// Word-level bit test: cheap even for large water boxes.
+					if ( selection->atoms.any( it_molecule ) )
+					{
+						_moleculeEntries.push_back( MoleculeEntry { entity, index } );
+					}
+					++index;
 				}
-				++index;
 			}
 
 			if ( _moleculeEntries.size() > entryCountBefore )

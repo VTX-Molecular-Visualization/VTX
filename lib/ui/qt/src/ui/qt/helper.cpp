@@ -104,7 +104,7 @@ namespace VTX::UI::QT::Helper
 		const QString atomCount	   = formatNumber( p_molecule.count() );
 		const Index	  firstResidue = p_topology.getAtomResidueIndex( p_molecule.getFirst() );
 		std::string	  moleculeName;
-		if ( firstResidue == p_topology.getAtomResidueIndex( p_molecule.getLast() ) )
+		if ( firstResidue == p_topology.getAtomResidueIndex( p_molecule.getLast() - 1 ) )
 		{
 			moleculeName = p_topology.getResidueName( firstResidue );
 		}
