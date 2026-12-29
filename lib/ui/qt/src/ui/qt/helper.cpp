@@ -103,12 +103,20 @@ namespace VTX::UI::QT::Helper
 	{
 		const QString atomCount	   = formatNumber( p_molecule.count() );
 		const Index	  firstResidue = p_topology.getAtomResidueIndex( p_molecule.getFirst() );
+		std::string	  moleculeName;
+		if ( firstResidue == p_topology.getAtomResidueIndex( p_molecule.getLast() ) )
+		{
+			moleculeName = p_topology.getResidueName( firstResidue );
+		}
+		else
+		{
+			const size_t category = toUnderlying( p_topology.getResidueCategory( firstResidue ) );
+			assert( category < Core::ChemDB::Category::TYPE_STR.size() );
+			moleculeName = Core::ChemDB::Category::TYPE_STR[ category ];
+		}
 
-		const size_t category = toUnderlying( p_topology.getResidueCategory( firstResidue ) );
-		assert( category < Core::ChemDB::Category::TYPE_STR.size() );
-		const std::string_view categoryName = Core::ChemDB::Category::TYPE_STR[ category ];
 		return QString( "%1 (%3, %2 atoms)" )
-			.arg( QString::fromUtf8( categoryName.data(), static_cast<qsizetype>( categoryName.size() ) ) )
+			.arg( QString::fromUtf8( moleculeName.data(), static_cast<qsizetype>( moleculeName.size() ) ) )
 			.arg( atomCount )
 			.arg( p_topology.getChainName( p_topology.getAtomChainIndex( firstResidue ) ) );
 	}
