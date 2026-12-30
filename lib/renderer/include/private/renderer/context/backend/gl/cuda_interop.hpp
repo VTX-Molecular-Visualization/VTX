@@ -1,5 +1,6 @@
 #pragma once
 
+#include "renderer/context/interop.hpp"
 #include "renderer/descriptors.hpp"
 #include <cstdint>
 #include <memory>
@@ -23,8 +24,8 @@ namespace VTX::Renderer::Context::Backend::GL
 		/**
 		 * @brief Availability.
 		 */
-		void					  refreshAvailability( uint32_t p_probeBuffer );
-		Desc::InteropAvailability availability() const;
+		void				refreshAvailability( uint32_t p_probeBuffer );
+		InteropAvailability availability() const;
 
 		/**
 		 * @brief Clear all registered buffers.
@@ -41,8 +42,8 @@ namespace VTX::Renderer::Context::Backend::GL
 			Desc::E_BUFFER_USAGE usage			  = Desc::E_BUFFER_USAGE::NONE;
 		};
 
-		std::vector<Desc::InteropBufferMapping> mapBuffers( std::span<const BufferRequest> );
-		void									unmapBuffer( const Desc::Key & );
+		std::vector<InteropBufferMapping> mapBuffers( std::span<const BufferRequest> );
+		void							  unmapBuffer( const Desc::Key & );
 
 		/**
 		 * @brief Unregister a buffer when a buffer is invalidated (resized for example).

@@ -5,8 +5,11 @@
 #include "renderer/context/parameter_binding.hpp"
 #include "renderer/descriptors.hpp"
 #include "renderer/shader/slang_compiler.hpp"
+#include <cassert>
+#include <memory>
 #include <optional>
 #include <util/enum.hpp>
+#include <util/exceptions.hpp>
 #include <utility>
 #include <vector>
 
@@ -60,6 +63,20 @@ namespace VTX::Renderer::Context
 			_backend.endBuild();
 		}
 
+		/**
+		 * @brief Compile all programs in the given passes.
+		 */
+		void compilePrograms( const Desc::PassList & p_passes )
+		{
+			for ( const std::unique_ptr<Desc::Pass> & pass : p_passes )
+			{
+				for ( const Desc::Program & program : pass->programs )
+				{
+					_createProgram( program );
+				}
+			}
+		}
+
 	  private:
 		B &							  _backend;
 		const Shader::SlangCompiler & _compiler;
@@ -94,14 +111,25 @@ namespace VTX::Renderer::Context
 						_backend.getOrCreateBuffer( uniformBuffer->name, *uniformBuffer );
 					}
 
-					if ( not _backend.findProgram( program ) )
-					{
-						Shader::CompiledProgram compiled = _compiler.compile( program.shader, B::SHADER_TARGET );
-						ParameterBinding::checkProgramUniforms( program, compiled.parameters );
-						_backend.createProgram( program, std::move( compiled ) );
-					}
+					_createProgram( program );
 				}
 			}
+		}
+
+		/**
+		 * @brief Create a program in the given backend.
+		 */
+		void _createProgram( const Desc::Program & p_program )
+		{
+			if ( _backend.findProgram( p_program ) )
+			{
+				return;
+			}
+
+			Shader::CompiledProgram compiled
+				= _compiler.compile( p_program.shader, B::SHADER_TARGET, p_program.entryPoints );
+			ParameterBinding::checkProgramUniforms( p_program, compiled.parameters );
+			_backend.createProgram( p_program, std::move( compiled ) );
 		}
 
 		/**
@@ -119,12 +147,12 @@ namespace VTX::Renderer::Context
 			const Handle framebuffer = _backend.getOrCreateFramebuffer( p_pass, p_resources.textures, p_isLast );
 
 			const Size2DAbsolute size	= _passSize( p_pass, p_isLast, p_resources );
-			const uint32_t		 flags	= _settingFlags( p_pass.settings );
+			const E_SETTING		 flags	= _settingFlags( p_pass.settings );
 			const Handle		 target = p_isLast ? _backend.targetFramebuffer() : framebuffer;
 
-			p_commands.push<E_COMMAND::BEGIN_PASS>(
-				PayloadBeginPass { target, flags, size.width, size.height, p_pass.clearColor }
-			);
+			PayloadBeginPass beginPass { target, flags, size.width, size.height, p_pass.clearColor };
+			_setColorOutputs( p_pass, p_resources, beginPass );
+			p_commands.push<E_COMMAND::BEGIN_PASS>( beginPass );
 
 			for ( const Program & program : p_pass.programs )
 			{
@@ -158,7 +186,7 @@ namespace VTX::Renderer::Context
 				if ( program.dispatch )
 				{
 					PayloadDispatch pDispatch { { .program = hProgram } };
-					pDispatch.barriers = toUnderlying( program.dispatch->barriers );
+					pDispatch.barriers = program.dispatch->barriers;
 					pDispatch.groupX   = program.dispatch->groupX;
 					pDispatch.groupY   = program.dispatch->groupY;
 					pDispatch.groupZ   = program.dispatch->groupZ;
@@ -167,7 +195,7 @@ namespace VTX::Renderer::Context
 				else if ( program.dispatchIndirect )
 				{
 					PayloadDispatchIndirect pDispatch { { .program = hProgram } };
-					pDispatch.barriers		 = toUnderlying( program.dispatchIndirect->barriers );
+					pDispatch.barriers		 = program.dispatchIndirect->barriers;
 					pDispatch.indirectBuffer = _backend.bufferHandle( program.dispatchIndirect->indirectBuffer );
 					pDispatch.offset		 = program.dispatchIndirect->offset;
 					p_commands.push<E_COMMAND::DISPATCH_INDIRECT>( pDispatch );
@@ -211,7 +239,7 @@ namespace VTX::Renderer::Context
 
 			if ( not p_program.drawCall )
 			{
-				PayloadDraw pDraw { { .program = p_hProgram, .primitive = toUnderlying( E_PRIMITIVE::TRIANGLES ) } };
+				PayloadDraw pDraw { { .program = p_hProgram, .primitive = E_PRIMITIVE::TRIANGLES } };
 				pDraw.first = 0;
 				pDraw.count = 3;
 				p_commands.push<E_COMMAND::DRAW>( pDraw );
@@ -221,9 +249,9 @@ namespace VTX::Renderer::Context
 			const DrawCall & drawCall = *p_program.drawCall;
 			const auto		 it		  = p_resources.geometries.find( drawCall.geometry );
 			assert( it != p_resources.geometries.end() );
-			const Geometry & geometry  = it->second;
-			const bool		 indexed   = geometry.indiceBuffer.has_value() && geometry.verticesPerIndex == 0;
-			const uint32_t	 primitive = toUnderlying( drawCall.primitive );
+			const Geometry &  geometry	= it->second;
+			const bool		  indexed	= geometry.indiceBuffer.has_value() && geometry.verticesPerIndex == 0;
+			const E_PRIMITIVE primitive = drawCall.primitive;
 
 			if ( not geometry.indirectBuffer )
 			{
@@ -298,15 +326,49 @@ namespace VTX::Renderer::Context
 			return { _backend.width(), _backend.height() };
 		}
 
+		static void _setColorOutputs(
+			const Desc::Pass &		p_pass,
+			const Desc::Resources & p_resources,
+			PayloadBeginPass &		p_payload
+		)
+		{
+			using namespace Desc;
+
+			for ( const ResourceBinding & output : p_pass.outputs )
+			{
+				if ( output.type != E_RESOURCE_TYPE::TEXTURE )
+				{
+					continue;
+				}
+
+				const auto it = p_resources.textures.find( output.primary );
+				assert( it != p_resources.textures.end() );
+				if ( isDepth( it->second.format ) )
+				{
+					continue;
+				}
+
+				if ( p_payload.colorOutputCount >= MAX_COLOR_OUTPUTS )
+				{
+					throw GraphicException(
+						"Pass '{}' has too many color outputs, at most {} are supported", p_pass.name, MAX_COLOR_OUTPUTS
+					);
+				}
+
+				p_payload.colorOutputs[ p_payload.colorOutputCount++ ]
+					= PayloadBeginPass::ColorOutput { output.blend, isInteger( it->second.format ) };
+			}
+		}
+
 		/**
 		 * @brief Get the flags of a pass.
 		 */
-		static uint32_t _settingFlags( const std::vector<Desc::E_SETTING> & p_settings )
+		static Desc::E_SETTING _settingFlags( const std::vector<Desc::E_SETTING> & p_settings )
 		{
-			uint32_t flags = 0;
+			Desc::E_SETTING flags {};
 			for ( const Desc::E_SETTING setting : p_settings )
 			{
-				flags |= toUnderlying( setting );
+				flags |= setting;
 			}
 			return flags;
 		}

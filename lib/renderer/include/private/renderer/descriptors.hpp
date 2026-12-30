@@ -218,15 +218,6 @@ namespace VTX::Renderer::Desc
 	};
 
 	/**
-	 * @brief External compute APIs that can interop with renderer-owned resources.
-	 */
-	enum struct E_INTEROP_API : uint8_t
-	{
-		CUDA,
-		OPTIX
-	};
-
-	/**
 	 * @brief All pass types.
 	 */
 	enum struct E_PASS_TYPE : uint8_t
@@ -235,24 +226,6 @@ namespace VTX::Renderer::Desc
 		GRAPHICS,
 		// Produces dispatch commands for compute pipelines.
 		COMPUTE
-	};
-
-	/**
-	 * @brief Set render target for the graphics pipeline.
-	 */
-	enum struct E_RENDER_TARGET : uint8_t
-	{
-		SCREEN,
-		OFFSCREEN
-	};
-
-	/**
-	 * @brief All options.
-	 */
-	enum struct E_OPTION : uint8_t
-	{
-		VSYNC,
-		GPU_TIMING
 	};
 
 	/**
@@ -611,45 +584,5 @@ namespace VTX::Renderer::Desc
 
 		return hash;
 	}
-
-	/**
-	 * @brief Information about the availability of interop with other backends.
-	 */
-	struct InteropAvailability
-	{
-		/**
-		 * @brief Shipped with this build.
-		 */
-		bool compiled = false;
-		/**
-		 * @brief Initlialized at runtime.
-		 */
-		bool runtime = false;
-
-		/**
-		 * @brief Availability.
-		 */
-		bool available() const noexcept { return compiled && runtime; }
-	};
-
-	/**
-	 * @brief Buffer mapping for interop with external compute backends.
-	 */
-	struct InteropBufferMapping
-	{
-		/**
-		 * @brief Key of the mapped buffer.
-		 */
-		Key key;
-		/**
-		 * @brief Generic device pointer.
-		 */
-		void * devicePtr = nullptr;
-
-		/**
-		 * @brief Size of the mapped buffer.
-		 */
-		size_t size = 0;
-	};
 
 } // namespace VTX::Renderer::Desc

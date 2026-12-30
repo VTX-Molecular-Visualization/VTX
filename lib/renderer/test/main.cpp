@@ -229,7 +229,7 @@ TEST_CASE( "RenderGraph: transparency passes and textures only exist when enable
 	CHECK_FALSE( graph.getResources().textures.contains( "TransparencyAccumulation" ) );
 	CHECK( std::holds_alternative<Size2DAbsolute>( graph.getResources().textures.at( "TransparencySelection" ).size ) );
 
-	cfg.enableTransparency = true;
+	cfg.transparency.sphere = true;
 	graph.set( Builder::DefaultRenderGraph::build( cfg, Layouts {}, Geometries {} ) );
 	REQUIRE_NOTHROW( queue = graph.build() );
 
@@ -237,6 +237,15 @@ TEST_CASE( "RenderGraph: transparency passes and textures only exist when enable
 	CHECK( hasPass( queue, "Transparency" ) );
 	CHECK( hasPass( queue, "TransparencyComposite" ) );
 	CHECK( graph.getResources().textures.contains( "TransparencyAccumulation" ) );
+
+	for ( const Pass * const pass : queue )
+	{
+		if ( pass->name == "TransparencyFront" || pass->name == "Transparency" )
+		{
+			REQUIRE( pass->programs.size() == 1 );
+			CHECK( pass->programs.front().name == pass->name + ".Sphere" );
+		}
+	}
 }
 
 TEST_CASE( "GraphBuilder: compute dispatch pass builds", "[renderer][graph]" )
@@ -379,7 +388,12 @@ TEST_CASE( "CommandBuffer: push command with payload stores bytes and is readabl
 	CommandBuffer cb;
 
 	PayloadBeginPass bp {};
-	bp.flags = 1;
+	bp.framebuffer		 = 3;
+	bp.flags			 = E_SETTING::CLEAR_COLOR | E_SETTING::ENABLE_DEPTH;
+	bp.width			 = 640;
+	bp.height			 = 480;
+	bp.colorOutputCount	 = 2;
+	bp.colorOutputs[ 1 ] = PayloadBeginPass::ColorOutput { E_BLEND::MAX, true };
 	cb.push<E_COMMAND::BEGIN_PASS>( bp );
 
 	REQUIRE( cb.commands.size() == 1 );
@@ -391,7 +405,13 @@ TEST_CASE( "CommandBuffer: push command with payload stores bytes and is readabl
 	REQUIRE( off + sizeof( PayloadBeginPass ) <= cb.payload.size() );
 
 	const auto & back = cb.getPayload<PayloadBeginPass>( off );
-	REQUIRE( bytesEqual( &back, &bp, sizeof( PayloadBeginPass ) ) );
+	CHECK( back.framebuffer == bp.framebuffer );
+	CHECK( back.flags == bp.flags );
+	CHECK( back.width == bp.width );
+	CHECK( back.height == bp.height );
+	CHECK( back.colorOutputCount == bp.colorOutputCount );
+	CHECK( back.colorOutputs[ 1 ].blend == bp.colorOutputs[ 1 ].blend );
+	CHECK( back.colorOutputs[ 1 ].isInteger == bp.colorOutputs[ 1 ].isInteger );
 }
 
 struct alignas( 16 ) A16

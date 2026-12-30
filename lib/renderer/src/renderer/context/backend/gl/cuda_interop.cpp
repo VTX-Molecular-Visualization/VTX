@@ -37,13 +37,13 @@ namespace VTX::Renderer::Context::Backend::GL
 			bool				   mapped	 = false;
 		};
 
-		Desc::InteropAvailability					availability { true, false };
+		InteropAvailability							availability { true, false };
 		std::unordered_map<Desc::Key, Registration> registrations;
 	};
 #else
 	struct CudaInterop::Impl
 	{
-		Desc::InteropAvailability availability {};
+		InteropAvailability availability {};
 	};
 #endif
 
@@ -90,7 +90,7 @@ namespace VTX::Renderer::Context::Backend::GL
 #endif
 	}
 
-	Desc::InteropAvailability CudaInterop::availability() const { return _impl->availability; }
+	InteropAvailability CudaInterop::availability() const { return _impl->availability; }
 
 	void CudaInterop::clear()
 	{
@@ -111,7 +111,7 @@ namespace VTX::Renderer::Context::Backend::GL
 #endif
 	}
 
-	std::vector<Desc::InteropBufferMapping> CudaInterop::mapBuffers( std::span<const BufferRequest> p_requests )
+	std::vector<InteropBufferMapping> CudaInterop::mapBuffers( std::span<const BufferRequest> p_requests )
 	{
 #ifdef VTX_CUDA_ENABLED
 		if ( not _impl->availability.available() )
@@ -175,7 +175,7 @@ namespace VTX::Renderer::Context::Backend::GL
 			);
 		}
 
-		std::vector<Desc::InteropBufferMapping> result;
+		std::vector<InteropBufferMapping> result;
 		result.reserve( p_requests.size() );
 
 		for ( const BufferRequest & request : p_requests )

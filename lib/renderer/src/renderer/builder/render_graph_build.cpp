@@ -662,7 +662,7 @@ namespace VTX::Renderer::Builder
 			Desc::Key { PostProcess::Shading::OUTPUT },
 			Cache::Transparency { .sphere = true, .cylinder = true, .ribbon = true, .ses = true }
 		);
-		p_context.compile( builder.passes );
+		p_context.compilePrograms( builder.passes );
 	}
 
 	void RenderGraphRuntime::rebuildCommandBuffer(

@@ -47,7 +47,7 @@ namespace VTX::Renderer::Context
 		/**
 		 * @brief Registered options.
 		 */
-		std::map<Desc::E_OPTION, bool> options;
+		std::map<E_OPTION, bool> options;
 	};
 
 	// Helpers.
@@ -73,7 +73,7 @@ namespace VTX::Renderer::Context
 		/**
 		 * @brief Apply options to a backend.
 		 */
-		void _applyOptions( BackendVariant & p_backend, const std::map<Desc::E_OPTION, bool> & p_options )
+		void _applyOptions( BackendVariant & p_backend, const std::map<E_OPTION, bool> & p_options )
 		{
 			for ( const auto & [ option, value ] : p_options )
 			{
@@ -196,10 +196,7 @@ namespace VTX::Renderer::Context
 		/**
 		 * @brief Log the availability of a given interop.
 		 */
-		void _logInteropAvailability(
-			const Desc::E_INTEROP_API		  p_api,
-			const Desc::InteropAvailability & p_availability
-		)
+		void _logInteropAvailability( const E_INTEROP_API p_api, const InteropAvailability & p_availability )
 		{
 			const std::string_view apiName = Util::Enum::enumName( p_api );
 
@@ -240,8 +237,8 @@ namespace VTX::Renderer::Context
 
 		_impl->compiler = std::make_unique<Shader::SlangCompiler>( p_shaderDir );
 
-		_logInteropAvailability( Desc::E_INTEROP_API::CUDA, interopAvailability( Desc::E_INTEROP_API::CUDA ) );
-		_logInteropAvailability( Desc::E_INTEROP_API::OPTIX, interopAvailability( Desc::E_INTEROP_API::OPTIX ) );
+		_logInteropAvailability( E_INTEROP_API::CUDA, interopAvailability( E_INTEROP_API::CUDA ) );
+		_logInteropAvailability( E_INTEROP_API::OPTIX, interopAvailability( E_INTEROP_API::OPTIX ) );
 	}
 
 	void ContextWrapper::setBackend(
@@ -270,8 +267,8 @@ namespace VTX::Renderer::Context
 
 		_impl->compiler = std::make_unique<Shader::SlangCompiler>( p_shaderDir );
 
-		_logInteropAvailability( Desc::E_INTEROP_API::CUDA, interopAvailability( Desc::E_INTEROP_API::CUDA ) );
-		_logInteropAvailability( Desc::E_INTEROP_API::OPTIX, interopAvailability( Desc::E_INTEROP_API::OPTIX ) );
+		_logInteropAvailability( E_INTEROP_API::CUDA, interopAvailability( E_INTEROP_API::CUDA ) );
+		_logInteropAvailability( E_INTEROP_API::OPTIX, interopAvailability( E_INTEROP_API::OPTIX ) );
 	}
 
 	void ContextWrapper::setNullBackend() { _impl->backend.emplace<Backend::Null>(); }
@@ -321,6 +318,23 @@ namespace VTX::Renderer::Context
 		);
 	}
 
+	void ContextWrapper::compilePrograms( const Desc::PassList & p_passes )
+	{
+		std::visit(
+			[ & ]( auto & p_backend )
+			{
+				using B = std::remove_cvref_t<decltype( p_backend )>;
+				if constexpr ( Backend::CommandBackend<B> )
+				{
+					assert( _impl->compiler != nullptr );
+
+					Recorder<B>( p_backend, *_impl->compiler ).compilePrograms( p_passes );
+				}
+			},
+			_impl->backend
+		);
+	}
+
 	void ContextWrapper::resize(
 		const uint32_t										 p_width,
 		const uint32_t										 p_height,
@@ -345,8 +359,8 @@ namespace VTX::Renderer::Context
 		);
 	}
 
-	std::vector<Desc::InteropBufferMapping> ContextWrapper::mapInteropBuffers(
-		const Desc::E_INTEROP_API  p_api,
+	std::vector<InteropBufferMapping> ContextWrapper::mapInteropBuffers(
+		const E_INTEROP_API		   p_api,
 		std::span<const Desc::Key> p_keys
 	)
 	{
@@ -356,26 +370,26 @@ namespace VTX::Renderer::Context
 	}
 
 	void ContextWrapper::unmapInteropBuffers(
-		const Desc::E_INTEROP_API					p_api,
-		std::span<const Desc::InteropBufferMapping> p_mappings
+		const E_INTEROP_API					  p_api,
+		std::span<const InteropBufferMapping> p_mappings
 	)
 	{
 		std::visit( [ & ]( auto & p_backend ) { p_backend.unmapInteropBuffers( p_api, p_mappings ); }, _impl->backend );
 	}
 
-	void ContextWrapper::unregisterInteropBuffer( const Desc::E_INTEROP_API p_api, const Desc::Key & p_key )
+	void ContextWrapper::unregisterInteropBuffer( const E_INTEROP_API p_api, const Desc::Key & p_key )
 	{
 		std::visit( [ & ]( auto & p_backend ) { p_backend.unregisterInteropBuffer( p_api, p_key ); }, _impl->backend );
 	}
 
-	Desc::InteropAvailability ContextWrapper::interopAvailability( const Desc::E_INTEROP_API p_api ) const
+	InteropAvailability ContextWrapper::interopAvailability( const E_INTEROP_API p_api ) const
 	{
 		return std::visit(
 			[ & ]( auto & p_backend ) { return p_backend.interopAvailability( p_api ); }, _impl->backend
 		);
 	}
 
-	bool ContextWrapper::isInteropAvailable( const Desc::E_INTEROP_API p_api ) const
+	bool ContextWrapper::isInteropAvailable( const E_INTEROP_API p_api ) const
 	{ return interopAvailability( p_api ).available(); }
 
 	std::vector<std::byte> ContextWrapper::getTextureData(
@@ -402,7 +416,7 @@ namespace VTX::Renderer::Context
 		);
 	}
 
-	void ContextWrapper::setRenderTarget( const Desc::E_RENDER_TARGET p_target )
+	void ContextWrapper::setRenderTarget( const E_RENDER_TARGET p_target )
 	{
 		std::visit( [ & ]( auto & p_backend ) { p_backend.setRenderTarget( p_target ); }, _impl->backend );
 	}
@@ -415,7 +429,7 @@ namespace VTX::Renderer::Context
 		}
 	}
 
-	void ContextWrapper::setOption( const Desc::E_OPTION p_option, const bool p_value )
+	void ContextWrapper::setOption( const E_OPTION p_option, const bool p_value )
 	{
 		_impl->options[ p_option ] = p_value;
 		std::visit( [ & ]( auto & p_backend ) { p_backend.setOption( p_option, p_value ); }, _impl->backend );

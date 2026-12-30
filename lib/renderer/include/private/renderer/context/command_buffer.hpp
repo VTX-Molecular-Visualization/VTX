@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer/descriptors.hpp"
+#include <array>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -45,20 +46,31 @@ namespace VTX::Renderer::Context
 	 */
 	struct PayloadBeginPass
 	{
-		uint32_t framebuffer {};
-		uint32_t flags	= 0;
-		uint32_t width	= 0;
-		uint32_t height = 0;
-		Vec4f	 clearColor {};
+		struct ColorOutput
+		{
+			Desc::E_BLEND blend		= Desc::E_BLEND::NONE;
+			bool		  isInteger = false;
+		};
+
+		uint32_t		framebuffer {};
+		Desc::E_SETTING flags  = {};
+		uint32_t		width  = 0;
+		uint32_t		height = 0;
+		Vec4f			clearColor {};
+		uint32_t		colorOutputCount = 0;
+
+		std::array<ColorOutput, Desc::MAX_COLOR_OUTPUTS> colorOutputs {};
 	};
 
 	struct PayloadBindResources
-	{ uint32_t resourceTable; };
+	{
+		uint32_t resourceTable;
+	};
 
 	struct BasePayloadDraw
 	{
-		uint32_t program;
-		uint32_t primitive;
+		uint32_t		  program;
+		Desc::E_PRIMITIVE primitive;
 	};
 
 	struct PayloadDraw : BasePayloadDraw
@@ -93,8 +105,8 @@ namespace VTX::Renderer::Context
 
 	struct BasePayloadDispatch
 	{
-		uint32_t program;
-		uint32_t barriers;
+		uint32_t			   program;
+		Desc::E_MEMORY_BARRIER barriers;
 	};
 
 	struct PayloadDispatch : BasePayloadDispatch
@@ -112,8 +124,8 @@ namespace VTX::Renderer::Context
 
 	struct PayloadEndPass
 	{
-		uint32_t framebuffer {};
-		uint32_t flags = 0;
+		uint32_t		framebuffer {};
+		Desc::E_SETTING flags = {};
 	};
 
 	struct PayloadPresent
