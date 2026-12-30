@@ -1,25 +1,5 @@
 import shading.surface;
 
-[shader( "vertex" )]
-VertexOutput vertexMain(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
-)
-{
-	return patchVertex( p_vertexId, p_firstVertex, p_drawId, false );
-}
-
-[shader( "vertex" )]
-VertexOutput vertexTransparent(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
-)
-{
-	return patchVertex( p_vertexId, p_firstVertex, p_drawId, true );
-}
-
 [shader( "fragment" )]
 FragmentOutput fragmentMain( const VertexOutput p_input )
 {
@@ -63,3 +43,4 @@ FrontOutput fragmentFront( const VertexOutput p_input )
 }
 
 #include "transparent_fragments.slangh"
+#include "vertex_entry_points.slangh"

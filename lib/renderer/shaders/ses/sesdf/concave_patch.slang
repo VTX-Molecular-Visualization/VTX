@@ -34,7 +34,7 @@ float4 computePlane( const float3 p_point, float3 p_normal, const float3 p_direc
 	return float4( p_normal, dot( p_point, p_normal ) );
 }
 
-VertexOutput patchVertex(
+VertexOutput primitiveVertex(
 	const uint p_vertexId,
 	const uint p_firstVertex,
 	const uint p_drawId,

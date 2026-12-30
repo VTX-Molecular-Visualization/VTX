@@ -1,12 +1,13 @@
 import atom_attribute;
 import camera;
-import chemdb.atom;
 import color_layout;
 import draw_record;
 import impostor;
 import model;
 import packed_data;
 import representation;
+import shading.surface;
+import transparency;
 
 //#define SHOW_IMPOSTORS
 
@@ -26,6 +27,7 @@ struct VertexOutput
 	nointerpolation float4	color;
 	nointerpolation uint	id;
 	nointerpolation uint	selected;
+	nointerpolation float	opacity;
 };
 
 struct FragmentOutput
@@ -36,11 +38,11 @@ struct FragmentOutput
 	float  depth : SV_DepthGreaterEqual;
 };
 
-[shader( "vertex" )]
-VertexOutput vertexMain(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
+VertexOutput primitiveVertex(
+	const uint p_vertexId,
+	const uint p_firstVertex,
+	const uint p_drawId,
+	const bool p_transparentPass
 )
 {
 	const uint			 vertex			= p_firstVertex + p_vertexId;
@@ -50,12 +52,11 @@ VertexOutput vertexMain(
 
 	VertexOutput output;
 	output.viewSpherePosition = mul( loadModel( draw.idModel ).matrixModelView, float4( atom.position, 1.f ) ).xyz;
-	output.radius			  = representation.isRadiusSphereFixed != 0u
-									? representation.radiusSphereFixed
-									: getVdwRadius( atom.symbol ) + representation.radiusSphereAdd;
+	output.radius			  = sphereRadius( representation, atom.symbol );
 	output.color			  = colorLayout[ atom.color ];
 	output.id				  = atom.id;
 	output.selected			  = isSelected( atom );
+	output.opacity			  = representation.sphereOpacity;
 
 	const float2 corner = QUAD_CORNERS[ vertex % VERTICES_PER_SPHERE ];
 	if ( camera.isPerspective == 1u )
@@ -75,6 +76,10 @@ VertexOutput vertexMain(
 	}
 
 	output.position = mul( camera.matrixProjection, float4( output.viewImpostorPosition, 1.f ) );
+	if ( !isInPass( output.opacity, p_transparentPass ) )
+	{
+		output.position = CULLED_POSITION;
+	}
 	return output;
 }
 
@@ -100,35 +105,40 @@ FragmentOutput shade( const VertexOutput p_input, const float3 p_hit )
 	return output;
 }
 
-[shader( "fragment" )]
-FragmentOutput fragmentMain( const VertexOutput p_input )
+bool intersectSphere( const VertexOutput p_input, out float3 p_hit )
 {
 	const float3 impostor = p_input.viewImpostorPosition;
 	const float3 sphere	  = p_input.viewSpherePosition;
 	const float	 radius2  = p_input.radius * p_input.radius;
 
-	float  delta;
-	float3 hit;
+	float delta;
 	if ( camera.isPerspective == 1u )
 	{
 		const float a = dot( impostor, impostor );
 		const float b = dot( impostor, sphere );
 
 		delta = b * b - a * ( dot( sphere, sphere ) - radius2 );
-		hit	  = impostor * ( ( b - sqrt( delta ) ) / a );
+		p_hit = impostor * ( ( b - sqrt( delta ) ) / a );
 	}
 	else
 	{
 		const float2 offset = impostor.xy - sphere.xy;
 
 		delta = radius2 - dot( offset, offset );
-		hit	  = float3( impostor.xy, sphere.z + sqrt( delta ) );
+		p_hit = float3( impostor.xy, sphere.z + sqrt( delta ) );
 	}
 
-	if ( delta < 0.f )
+	return delta >= 0.f;
+}
+
+[shader( "fragment" )]
+FragmentOutput fragmentMain( const VertexOutput p_input )
+{
+	float3 hit;
+	if ( !intersectSphere( p_input, hit ) )
 	{
 #ifdef SHOW_IMPOSTORS
-		return impostorOutput( impostor, -sphere, p_input.selected );
+		return impostorOutput( p_input.viewImpostorPosition, -p_input.viewSpherePosition, p_input.selected );
 #else
 		discard;
 #endif
@@ -136,3 +146,30 @@ FragmentOutput fragmentMain( const VertexOutput p_input )
 
 	return shade( p_input, hit );
 }
+
+TransparentOutput transparentFragment<S : ISurface>( const VertexOutput p_input )
+{
+	float3 hit;
+	if ( !intersectSphere( p_input, hit ) || isBehindOpaque( hit, p_input.position.xy ) )
+	{
+		discard;
+	}
+
+	const float3 normal = ( hit - p_input.viewSpherePosition ) / p_input.radius;
+	return transparentOutput<S>( hit, normal, p_input.color.rgb, p_input.opacity, p_input.selected, p_input.position.xy );
+}
+
+[shader( "fragment" )]
+FrontOutput fragmentFront( const VertexOutput p_input )
+{
+	float3 hit;
+	if ( !intersectSphere( p_input, hit ) || isBehindOpaque( hit, p_input.position.xy ) )
+	{
+		discard;
+	}
+
+	return frontOutput( hit, uint2( p_input.id, 0u ) );
+}
+
+#include "transparent_fragments.slangh"
+#include "vertex_entry_points.slangh"

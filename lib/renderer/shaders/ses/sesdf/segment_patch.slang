@@ -61,7 +61,7 @@ Bound getArcBoundingBox( const float3 p_v1, const float3 p_v2, const float3 p_no
 	return bound;
 }
 
-VertexOutput patchVertex(
+VertexOutput primitiveVertex(
 	const uint p_vertexId,
 	const uint p_firstVertex,
 	const uint p_drawId,

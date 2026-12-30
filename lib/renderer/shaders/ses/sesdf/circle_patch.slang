@@ -28,7 +28,7 @@ struct VertexOutput
 	nointerpolation float	opacity;
 };
 
-VertexOutput patchVertex(
+VertexOutput primitiveVertex(
 	const uint p_vertexId,
 	const uint p_firstVertex,
 	const uint p_drawId,

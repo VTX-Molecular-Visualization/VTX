@@ -10,6 +10,8 @@ import model;
 import packed_data;
 import representation;
 import residue_attribute;
+import shading.surface;
+import transparency;
 
 static const uint CONTROL_POINTS_PER_SEGMENT		= 4u;
 static const uint SUBDIVISIONS						= 8u;
@@ -32,6 +34,7 @@ struct VertexOutput
 	float4					color;
 	nointerpolation uint	selected;
 	nointerpolation uint	id;
+	nointerpolation float	opacity;
 };
 
 struct FragmentOutput
@@ -48,11 +51,11 @@ float3 controlPointNormal( const Residue p_previous, const Residue p_current, co
 	return normalize( cross( chord, direction ) );
 }
 
-[shader( "vertex" )]
-VertexOutput vertexMain(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
+VertexOutput primitiveVertex(
+	const uint p_vertexId,
+	const uint p_firstVertex,
+	const uint p_drawId,
+	const bool p_transparentPass
 )
 {
 	const uint		 vertex	 = p_firstVertex + p_vertexId;
@@ -103,18 +106,29 @@ VertexOutput vertexMain(
 							  : color1;
 	output.selected		= isSelected( residues[ 1 ] );
 	output.id			= residues[ 1 ].id;
+	output.opacity		= representation.ribbonOpacity;
 	output.position		= mul( camera.matrixProjection, float4( output.viewPosition, 1.f ) );
+	if ( !isInPass( output.opacity, p_transparentPass ) )
+	{
+		output.position = CULLED_POSITION;
+	}
 	return output;
 }
 
-[shader( "fragment" )]
-FragmentOutput fragmentMain( const VertexOutput p_input )
+float3 ribbonNormal( const VertexOutput p_input )
 {
 	float3 normal = normalize( p_input.normal );
 	if ( dot( normal, p_input.viewPosition ) > 0.f )
 	{
 		normal = -normal;
 	}
+	return normal;
+}
+
+[shader( "fragment" )]
+FragmentOutput fragmentMain( const VertexOutput p_input )
+{
+	const float3 normal = ribbonNormal( p_input );
 
 	FragmentOutput output;
 	output.packedData = packData( p_input.viewPosition, normal, p_input.selected );
@@ -122,3 +136,34 @@ FragmentOutput fragmentMain( const VertexOutput p_input )
 	output.id		  = uint2( p_input.id, 0u );
 	return output;
 }
+
+TransparentOutput transparentFragment<S : ISurface>( const VertexOutput p_input )
+{
+	if ( isBehindOpaque( p_input.viewPosition, p_input.position.xy ) )
+	{
+		discard;
+	}
+
+	return transparentOutput<S>(
+		p_input.viewPosition,
+		ribbonNormal( p_input ),
+		p_input.color.rgb,
+		p_input.opacity,
+		p_input.selected,
+		p_input.position.xy
+	);
+}
+
+[shader( "fragment" )]
+FrontOutput fragmentFront( const VertexOutput p_input )
+{
+	if ( isBehindOpaque( p_input.viewPosition, p_input.position.xy ) )
+	{
+		discard;
+	}
+
+	return frontOutput( p_input.viewPosition, uint2( p_input.id, 0u ) );
+}
+
+#include "transparent_fragments.slangh"
+#include "vertex_entry_points.slangh"
