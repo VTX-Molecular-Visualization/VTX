@@ -7,6 +7,7 @@ import texture_size;
 Sampler2D<uint4> packedData;
 Sampler2D		 color;
 Sampler2D		 depth;
+Sampler2D		 transparentSelection;
 
 struct Uniforms
 {
@@ -21,25 +22,39 @@ float4 vertexMain( const uint p_vertexId : SV_VertexID ) : SV_Position
 	return fullscreenPosition( p_vertexId );
 }
 
+float selectedDepth( const int2 p_texCoord )
+{
+	const int3	texel			 = int3( clamp( p_texCoord, int2( 0 ), textureSize( depth ) - 1 ), 0 );
+	const int2	transparentTexel = min( texel.xy, textureSize( transparentSelection ) - 1 );
+	const float inverseDistance	 = transparentSelection.Load( int3( transparentTexel, 0 ) ).x;
+	if ( inverseDistance > 0.f )
+	{
+		return 1.f / inverseDistance;
+	}
+
+	return unpackData( packedData, texel.xy ).selected != 0u ? depth.Load( texel ).x : 0.f;
+}
+
 [shader( "fragment" )]
 float4 fragmentMain( float4 p_fragCoord : SV_Position ) : SV_Target0
 {
 	const int2 texPos = int2( p_fragCoord.xy );
 
-	const UnpackedData data = unpackData( packedData, texPos );
+	// Get current pixel depth.
+	const float depthCenter = selectedDepth( texPos );
 
 	const float2 texCoord = p_fragCoord.xy / float2( textureSize( depth ) );
-	if ( data.selected == 0 )
+	if ( depthCenter == 0.f )
 	{
 		return color.Sample( texCoord );
 	}
 	else
 	{
-		// Get current pixel depth.
-		const float depthCenter = depth.SampleBias( texCoord, 0.f ).x;
 		// Get cross neighbor depth
-		const float4 depthNeighbours
-			= depth.GatherRed( texCoord, int2( -1, -1 ), int2( -1, 1 ), int2( 1, 1 ), int2( 1, -1 ) );
+		const float4 depthNeighbours = float4( selectedDepth( texPos + int2( -1, -1 ) ),
+											   selectedDepth( texPos + int2( -1, 1 ) ),
+											   selectedDepth( texPos + int2( 1, 1 ) ),
+											   selectedDepth( texPos + int2( 1, -1 ) ) );
 
 		// Compute threshold wrt depth
 		// TODO: allow the user to control it
