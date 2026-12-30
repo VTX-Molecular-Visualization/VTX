@@ -1,0 +1,63 @@
+[shader( "vertex" )]
+VertexOutput vertexMain(
+	const uint p_vertexId : SV_VertexID,
+	const uint p_firstVertex : SV_StartVertexLocation,
+	const uint p_drawId : SV_StartInstanceLocation
+)
+{
+	return patchVertex( p_vertexId, p_firstVertex, p_drawId, false );
+}
+
+[shader( "vertex" )]
+VertexOutput vertexTransparent(
+	const uint p_vertexId : SV_VertexID,
+	const uint p_firstVertex : SV_StartVertexLocation,
+	const uint p_drawId : SV_StartInstanceLocation
+)
+{
+	return patchVertex( p_vertexId, p_firstVertex, p_drawId, true );
+}
+
+[shader( "fragment" )]
+FragmentOutput fragmentMain( const VertexOutput p_input )
+{
+	float3 hit;
+	float3 normal;
+	if ( !intersectPatch( p_input, hit, normal ) )
+	{
+#ifdef SHOW_IMPOSTORS
+		return impostorOutput( p_input.viewImpostorPosition, p_input.selected );
+#else
+		discard;
+#endif
+	}
+
+	return patchOutput( hit, normal, p_input.color, p_input.selected );
+}
+
+TransparentOutput transparentFragment<S : ISurface>( const VertexOutput p_input )
+{
+	float3 hit;
+	float3 normal;
+	if ( !intersectPatch( p_input, hit, normal ) || isBehindOpaque( hit, p_input.position.xy ) )
+	{
+		discard;
+	}
+
+	return transparentOutput<S>( hit, normal, p_input.color, p_input.opacity, p_input.selected, p_input.position.xy );
+}
+
+[shader( "fragment" )]
+FrontOutput fragmentFront( const VertexOutput p_input )
+{
+	float3 hit;
+	float3 normal;
+	if ( !intersectPatch( p_input, hit, normal ) || isBehindOpaque( hit, p_input.position.xy ) )
+	{
+		discard;
+	}
+
+	return frontOutput( hit, uint2( 0u ) );
+}
+
+#include "transparent_fragments.slangh"

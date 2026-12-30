@@ -3,6 +3,7 @@ import draw_record;
 import model;
 import representation;
 import ses.sesdf.common;
+import transparency;
 
 //#define SHOW_IMPOSTORS
 
@@ -28,6 +29,7 @@ struct VertexOutput
 	nointerpolation float	probeRadius;
 	nointerpolation float3	color;
 	nointerpolation uint	selected;
+	nointerpolation float	opacity;
 };
 
 struct Bound
@@ -59,11 +61,11 @@ Bound getArcBoundingBox( const float3 p_v1, const float3 p_v2, const float3 p_no
 	return bound;
 }
 
-[shader( "vertex" )]
-VertexOutput vertexMain(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
+VertexOutput patchVertex(
+	const uint p_vertexId,
+	const uint p_firstVertex,
+	const uint p_drawId,
+	const bool p_transparentPass
 )
 {
 	const uint		 vertex		 = p_firstVertex + p_vertexId;
@@ -90,6 +92,7 @@ VertexOutput vertexMain(
 	output.probeRadius = probeRadius;
 	output.color	   = ( sesAtomColor( ids.x ) + sesAtomColor( ids.y ) ) * 0.5f;
 	output.selected	   = sesAtomSelection( ids.x ) | sesAtomSelection( ids.y );
+	output.opacity	   = representations[ draw.data1 ].sesOpacity;
 
 	const float4 smallCircle1 = computeSmallCircle( start, output.normal, point1 );
 	const float4 smallCircle2 = computeSmallCircle( end, output.normal, point1 );
@@ -119,6 +122,10 @@ VertexOutput vertexMain(
 
 	output.viewImpostorPosition = impostorPosition( impostorCenter, impostorRadius, vertex );
 	output.position				= mul( camera.matrixProjection, float4( output.viewImpostorPosition, 1.f ) );
+	if ( !isInPass( output.opacity, p_transparentPass ) )
+	{
+		output.position = CULLED_POSITION;
+	}
 	return output;
 }
 
@@ -182,8 +189,7 @@ bool sphereTracing(
 	return false;
 }
 
-[shader( "fragment" )]
-FragmentOutput fragmentMain( const VertexOutput p_input )
+bool intersectPatch( const VertexOutput p_input, out float3 p_hit, out float3 p_normal )
 {
 	const float3 origin	   = p_input.viewImpostorPosition;
 	const float3 direction = rayDirection( origin );
@@ -198,14 +204,15 @@ FragmentOutput fragmentMain( const VertexOutput p_input )
 	if ( box.x == -1.f || sphere.x == -1.f
 		 || !sphereTracing( p_input, origin, direction, min( box.y, sphere.y ), closestPoint, t ) )
 	{
-#ifdef SHOW_IMPOSTORS
-		return impostorOutput( p_input.viewImpostorPosition, p_input.selected );
-#else
-		discard;
-#endif
+		return false;
 	}
 
 	const float3 hit	= origin + direction * t;
 	const float3 normal = faceCamera( normalize( closestPoint - hit ), origin );
-	return patchOutput( hit, normal, p_input.color, p_input.selected );
+
+	p_hit	 = hit;
+	p_normal = normal;
+	return true;
 }
+
+#include "ses/sesdf/patch_entry_points.slangh"

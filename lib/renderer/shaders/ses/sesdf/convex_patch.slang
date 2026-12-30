@@ -1,7 +1,9 @@
 import camera;
 import draw_record;
 import model;
+import representation;
 import ses.sesdf.common;
+import transparency;
 
 //#define SHOW_IMPOSTORS
 
@@ -17,13 +19,14 @@ struct VertexOutput
 	nointerpolation uint	model;
 	nointerpolation float3	color;
 	nointerpolation uint	selected;
+	nointerpolation float	opacity;
 };
 
-[shader( "vertex" )]
-VertexOutput vertexMain(
-	const uint p_vertexId : SV_VertexID,
-	const uint p_firstVertex : SV_StartVertexLocation,
-	const uint p_drawId : SV_StartInstanceLocation
+VertexOutput patchVertex(
+	const uint p_vertexId,
+	const uint p_firstVertex,
+	const uint p_drawId,
+	const bool p_transparentPass
 )
 {
 	const uint		 vertex = p_firstVertex + p_vertexId;
@@ -37,9 +40,14 @@ VertexOutput vertexMain(
 	output.model	= draw.idModel;
 	output.color	= sesAtomColor( atom );
 	output.selected = sesAtomSelection( atom );
+	output.opacity  = representations[ draw.data1 ].sesOpacity;
 
 	output.viewImpostorPosition = impostorPosition( output.viewAtom.xyz, output.viewAtom.w, vertex );
 	output.position				= mul( camera.matrixProjection, float4( output.viewImpostorPosition, 1.f ) );
+	if ( !isInPass( output.opacity, p_transparentPass ) )
+	{
+		output.position = CULLED_POSITION;
+	}
 	return output;
 }
 
@@ -61,8 +69,7 @@ bool isInPatch( const VertexOutput p_input, const float3 p_hit )
 	return true;
 }
 
-[shader( "fragment" )]
-FragmentOutput fragmentMain( const VertexOutput p_input )
+bool intersectPatch( const VertexOutput p_input, out float3 p_hit, out float3 p_normal )
 {
 	const float3 origin	   = p_input.viewImpostorPosition;
 	const float3 direction = rayDirection( origin );
@@ -83,14 +90,15 @@ FragmentOutput fragmentMain( const VertexOutput p_input )
 
 	if ( !inside )
 	{
-#ifdef SHOW_IMPOSTORS
-		return impostorOutput( p_input.viewImpostorPosition, p_input.selected );
-#else
-		discard;
-#endif
+		return false;
 	}
 
 	float3 normal = normalize( p_input.viewAtom.xyz - hit );
 	normal		  = dot( normal, direction ) < 0.f ? normal : -normal;
-	return patchOutput( hit, normal, p_input.color, p_input.selected );
+
+	p_hit	 = hit;
+	p_normal = normal;
+	return true;
 }
+
+#include "ses/sesdf/patch_entry_points.slangh"
