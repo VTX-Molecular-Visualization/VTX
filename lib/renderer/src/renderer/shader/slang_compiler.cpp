@@ -4,6 +4,7 @@
 #include <regex>
 #include <slang-com-ptr.h>
 #include <slang.h>
+#include <span>
 #include <string_view>
 #include <util/exceptions.hpp>
 
@@ -18,9 +19,9 @@ namespace VTX::Renderer::Shader
 		std::string searchPath;
 	};
 
-	// Helper functions to convert Slang types to VTX types.
 	namespace
 	{
+		// Slang blob to string.
 		std::string _toString( slang::IBlob * const p_blob )
 		{
 			if ( p_blob == nullptr )
@@ -31,12 +32,14 @@ namespace VTX::Renderer::Shader
 			return std::string( static_cast<const char *>( p_blob->getBufferPointer() ), p_blob->getBufferSize() );
 		}
 
+		// Rename storage blocks in the given code.
 		std::string _renameStorageBlocks( const std::string & p_code )
 		{
 			static const std::regex STORAGE_BLOCK( R"(buffer\s+\w+(\s*\{[^}]*\}\s*)(\w+);)" );
 			return std::regex_replace( p_code, STORAGE_BLOCK, "buffer block_$2$1$2;" );
 		}
 
+		// Convert Slang stage to internal stage.
 		E_STAGE _toStage( const SlangStage p_stage )
 		{
 			switch ( p_stage )
@@ -48,6 +51,7 @@ namespace VTX::Renderer::Shader
 			}
 		}
 
+		// Convert internal target to Slang format.
 		SlangCompileTarget _toFormat( const E_TARGET p_target )
 		{
 			switch ( p_target )
@@ -57,6 +61,7 @@ namespace VTX::Renderer::Shader
 			}
 		}
 
+		// Convert internal target to Slang profile.
 		const char * _toProfile( const E_TARGET p_target )
 		{
 			switch ( p_target )
@@ -66,6 +71,7 @@ namespace VTX::Renderer::Shader
 			}
 		}
 
+		// Convert Slang type layout to internal parameter kind.
 		E_PARAMETER_KIND _toParameterKind(
 			slang::TypeLayoutReflection * const p_typeLayout,
 			const char * const					p_name,
@@ -102,12 +108,13 @@ namespace VTX::Renderer::Shader
 			throw GraphicException( "Unsupported Slang parameter '{}' of {}", p_name, p_path.string() );
 		}
 
+		// Reflect fields of a Slang type layout.
 		std::vector<UniformField> _reflectFields( slang::TypeLayoutReflection * const p_typeLayout )
 		{
 			std::vector<UniformField> fields;
-			const unsigned int		  count = p_typeLayout->getFieldCount();
+			const uint32_t			  count = p_typeLayout->getFieldCount();
 			fields.reserve( count );
-			for ( unsigned int i = 0; i < count; ++i )
+			for ( uint32_t i = 0; i < count; ++i )
 			{
 				slang::VariableLayoutReflection * const field = p_typeLayout->getFieldByIndex( i );
 				fields.emplace_back( UniformField { field->getName(), static_cast<uint32_t>( field->getOffset() ) } );
@@ -116,16 +123,55 @@ namespace VTX::Renderer::Shader
 			return fields;
 		}
 
-		std::vector<Parameter> _reflectParameters( slang::ProgramLayout * const p_layout, const FilePath & p_path )
+		// Check if a Slang parameter is used based on metadata.
+		bool _isUsed(
+			slang::VariableLayoutReflection * const			 p_parameter,
+			std::span<const Slang::ComPtr<slang::IMetadata>> p_metadata
+		)
+		{
+			if ( p_metadata.empty() )
+			{
+				return true;
+			}
+
+			const SlangParameterCategory category = static_cast<SlangParameterCategory>( p_parameter->getCategory() );
+			for ( const Slang::ComPtr<slang::IMetadata> & metadata : p_metadata )
+			{
+				bool			  used	 = false;
+				const SlangResult result = metadata->isParameterLocationUsed(
+					category, p_parameter->getBindingSpace(), p_parameter->getBindingIndex(), used
+				);
+
+				// Keep parameter if failed.
+				if ( SLANG_FAILED( result ) || used )
+				{
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		// Reflect parameters of a Slang program layout.
+		std::vector<Parameter> _reflectParameters(
+			slang::ProgramLayout * const					 p_layout,
+			const FilePath &								 p_path,
+			std::span<const Slang::ComPtr<slang::IMetadata>> p_metadata
+		)
 		{
 			std::vector<Parameter> parameters;
-			const unsigned int	   count = p_layout->getParameterCount();
+			const uint32_t		   count = p_layout->getParameterCount();
 			parameters.reserve( count );
-			for ( unsigned int i = 0; i < count; ++i )
+			for ( uint32_t i = 0; i < count; ++i )
 			{
-				slang::VariableLayoutReflection * const parameter  = p_layout->getParameterByIndex( i );
-				slang::TypeLayoutReflection * const		typeLayout = parameter->getTypeLayout();
-				const E_PARAMETER_KIND kind = _toParameterKind( typeLayout, parameter->getName(), p_path );
+				slang::VariableLayoutReflection * const parameter = p_layout->getParameterByIndex( i );
+				if ( not _isUsed( parameter, p_metadata ) )
+				{
+					continue;
+				}
+
+				slang::TypeLayoutReflection * const typeLayout = parameter->getTypeLayout();
+				const E_PARAMETER_KIND				kind = _toParameterKind( typeLayout, parameter->getName(), p_path );
 
 				if ( parameter->getBindingSpace() != 0 )
 				{
@@ -142,10 +188,12 @@ namespace VTX::Renderer::Shader
 					fields = _reflectFields( typeLayout->getElementTypeLayout() );
 				}
 
-				parameters.emplace_back( Parameter { parameter->getName(),
-													 kind,
-													 static_cast<uint32_t>( parameter->getBindingIndex() ),
-													 std::move( fields ) } );
+				parameters.emplace_back(
+					Parameter { parameter->getName(),
+								kind,
+								static_cast<uint32_t>( parameter->getBindingIndex() ),
+								std::move( fields ) }
+				);
 			}
 
 			return parameters;
@@ -164,7 +212,11 @@ namespace VTX::Renderer::Shader
 
 	SlangCompiler::~SlangCompiler() = default;
 
-	CompiledProgram SlangCompiler::compile( const FilePath & p_path, const E_TARGET p_target ) const
+	CompiledProgram SlangCompiler::compile(
+		const FilePath &			 p_path,
+		const E_TARGET				 p_target,
+		std::span<const std::string> p_entryPoints
+	) const
 	{
 		const FilePath path = FilePath( _impl->searchPath ) / p_path;
 
@@ -175,10 +227,10 @@ namespace VTX::Renderer::Shader
 		const std::array<const char *, 1> searchPaths { _impl->searchPath.c_str() };
 
 		slang::SessionDesc sessionDesc {};
-		sessionDesc.targets			= &target;
-		sessionDesc.targetCount		= 1;
-		sessionDesc.searchPaths		= searchPaths.data();
-		sessionDesc.searchPathCount = static_cast<SlangInt>( searchPaths.size() );
+		sessionDesc.targets					= &target;
+		sessionDesc.targetCount				= 1;
+		sessionDesc.searchPaths				= searchPaths.data();
+		sessionDesc.searchPathCount			= static_cast<SlangInt>( searchPaths.size() );
 		sessionDesc.defaultMatrixLayoutMode = SLANG_MATRIX_LAYOUT_ROW_MAJOR;
 
 		// Create a Slang session.
@@ -200,15 +252,27 @@ namespace VTX::Renderer::Shader
 		}
 
 		// Compile the module to the target language.
-		const SlangInt32								count = slangModule->getDefinedEntryPointCount();
+		const SlangInt32 count = p_entryPoints.empty() ? slangModule->getDefinedEntryPointCount()
+													   : static_cast<SlangInt32>( p_entryPoints.size() );
 		std::vector<Slang::ComPtr<slang::IEntryPoint>> slangEntryPoints( static_cast<size_t>( count ) );
-		std::vector<slang::IComponentType *>			components { slangModule };
+		std::vector<slang::IComponentType *>		   components { slangModule };
 		for ( SlangInt32 i = 0; i < count; ++i )
 		{
 			Slang::ComPtr<slang::IEntryPoint> & entryPoint = slangEntryPoints[ static_cast<size_t>( i ) ];
-			if ( SLANG_FAILED( slangModule->getDefinedEntryPoint( i, entryPoint.writeRef() ) ) )
+			if ( p_entryPoints.empty() )
 			{
-				throw GraphicException( "Slang failed to get entry point {} of {}", i, path.string() );
+				if ( SLANG_FAILED( slangModule->getDefinedEntryPoint( i, entryPoint.writeRef() ) ) )
+				{
+					throw GraphicException( "Slang failed to get entry point {} of {}", i, path.string() );
+				}
+			}
+			else
+			{
+				const std::string & name = p_entryPoints[ static_cast<size_t>( i ) ];
+				if ( SLANG_FAILED( slangModule->findEntryPointByName( name.c_str(), entryPoint.writeRef() ) ) )
+				{
+					throw GraphicException( "Slang failed to find entry point '{}' of {}", name, path.string() );
+				}
 			}
 			components.push_back( entryPoint.get() );
 		}
@@ -245,8 +309,8 @@ namespace VTX::Renderer::Shader
 			}
 
 			// Get the reflection information for the entry point.
-			const std::string source = p_target == E_TARGET::GLSL ? _renameStorageBlocks( _toString( code ) )
-																  : _toString( code );
+			const std::string source
+				= p_target == E_TARGET::GLSL ? _renameStorageBlocks( _toString( code ) ) : _toString( code );
 
 			slang::EntryPointReflection * const reflection = layout->getEntryPointByIndex( i );
 			program.entryPoints.emplace_back(
@@ -254,7 +318,27 @@ namespace VTX::Renderer::Shader
 			);
 		}
 
-		program.parameters = _reflectParameters( layout, path );
+		// Get the metadata.
+		// Shaders can choses to not use all entry points.
+		// Used for transparence, same code compiled for multiple entry points.
+		std::vector<Slang::ComPtr<slang::IMetadata>> metadata;
+		if ( not p_entryPoints.empty() )
+		{
+			metadata.resize( static_cast<size_t>( count ) );
+			for ( SlangInt32 i = 0; i < count; ++i )
+			{
+				if ( SLANG_FAILED( linked->getEntryPointMetadata(
+						 i, 0, metadata[ static_cast<size_t>( i ) ].writeRef(), diagnostics.writeRef()
+					 ) ) )
+				{
+					throw GraphicException(
+						"Slang failed to get metadata of {}:\n{}", path.string(), _toString( diagnostics )
+					);
+				}
+			}
+		}
+
+		program.parameters = _reflectParameters( layout, path, metadata );
 
 		return program;
 	}

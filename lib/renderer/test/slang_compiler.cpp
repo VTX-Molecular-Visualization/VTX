@@ -5,6 +5,9 @@
 #include <renderer/graph_builder.hpp>
 #include <renderer/shader/slang_compiler.hpp>
 #include <set>
+#include <string>
+#include <util/exceptions.hpp>
+#include <vector>
 
 TEST_CASE( "SlangCompiler: every shader compiles to GLSL", "[renderer][shader]" )
 {
@@ -41,6 +44,71 @@ TEST_CASE( "SlangCompiler: every shader compiles to GLSL", "[renderer][shader]" 
 	}
 
 	CHECK( count > 0 );
+}
+
+TEST_CASE( "SlangCompiler: selected entry points only expose the parameters they use", "[renderer][shader]" )
+{
+	using namespace VTX;
+	using namespace VTX::Renderer::Shader;
+
+	const SlangCompiler compiler( VTX_RENDERER_SHADERS_DIR );
+
+	const auto compileSphere = [ & ]( const std::vector<std::string> & p_entryPoints )
+	{ return compiler.compile( "sphere.slang", E_TARGET::GLSL, p_entryPoints ); };
+
+	const auto parameterNames = []( const CompiledProgram & p_program )
+	{
+		std::set<std::string> names;
+		for ( const Parameter & parameter : p_program.parameters )
+		{
+			names.insert( parameter.name );
+		}
+		return names;
+	};
+
+	SECTION( "Opaque" )
+	{
+		CompiledProgram program;
+		REQUIRE_NOTHROW( program = compileSphere( { "vertexMain", "fragmentMain" } ) );
+
+		REQUIRE( program.entryPoints.size() == 2 );
+		CHECK( program.entryPoints[ 0 ].name == "vertexMain" );
+		CHECK( program.entryPoints[ 0 ].stage == E_STAGE::VERTEX );
+		CHECK( program.entryPoints[ 1 ].name == "fragmentMain" );
+		CHECK( program.entryPoints[ 1 ].stage == E_STAGE::FRAGMENT );
+
+		const std::set<std::string> names = parameterNames( program );
+		CHECK( names.contains( "camera" ) );
+		CHECK( names.contains( "indices" ) );
+		CHECK_FALSE( names.contains( "depth" ) );
+		CHECK_FALSE( names.contains( "frontDepth" ) );
+		CHECK_FALSE( names.contains( "shading" ) );
+	}
+
+	SECTION( "Transparent front layer" )
+	{
+		CompiledProgram program;
+		REQUIRE_NOTHROW( program = compileSphere( { "vertexTransparent", "fragmentFront" } ) );
+
+		const std::set<std::string> names = parameterNames( program );
+		CHECK( names.contains( "depth" ) );
+		CHECK_FALSE( names.contains( "frontDepth" ) );
+		CHECK_FALSE( names.contains( "shading" ) );
+	}
+
+	SECTION( "Transparent" )
+	{
+		CompiledProgram program;
+		REQUIRE_NOTHROW( program = compileSphere( { "vertexTransparent", "fragmentTransparent" } ) );
+
+		const std::set<std::string> names = parameterNames( program );
+		CHECK( names.contains( "depth" ) );
+		CHECK( names.contains( "frontDepth" ) );
+		CHECK( names.contains( "shading" ) );
+	}
+
+	SECTION( "Unknown entry point" )
+	{ REQUIRE_THROWS_AS( compileSphere( { "vertexMain", "unknown" } ), GraphicException ); }
 }
 
 TEST_CASE( "SlangCompiler: CPU uniform offsets match the reflected std140 layout", "[renderer][shader]" )
@@ -83,12 +151,9 @@ float4 fragmentMain() : SV_Target0
 
 	Desc::Program program;
 	program.name	 = "Uniforms";
-	program.uniforms = { makeUniformArray( "scalars", 0.f, 2 ),
-						 makeUniform( "tail", 0.f ),
-						 makeUniform( "offset", Vec2f( 0.f ) ),
-						 makeUniformArray( "counts", 0u, 3 ),
-						 makeUniform( "direction", Vec3f( 0.f ) ),
-						 makeUniform( "intensity", 0.f ),
+	program.uniforms = { makeUniformArray( "scalars", 0.f, 2 ),	   makeUniform( "tail", 0.f ),
+						 makeUniform( "offset", Vec2f( 0.f ) ),	   makeUniformArray( "counts", 0u, 3 ),
+						 makeUniform( "direction", Vec3f( 0.f ) ), makeUniform( "intensity", 0.f ),
 						 makeUniform( "color", Vec4f( 0.f ) ) };
 
 	CHECK_NOTHROW( Context::ParameterBinding::checkProgramUniforms( program, compiled.parameters ) );
