@@ -92,9 +92,13 @@ namespace VTX::App::Action::Representation
 					{
 						p_representation.isRadiusSphereFixed = p_value;
 					}
-					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::SPHERE_OPACITY )
+					else if constexpr (
+						S == Renderer::E_REPRESENTATION_VALUES::SPHERE_OPACITY
+						|| S == Renderer::E_REPRESENTATION_VALUES::CYLINDER_OPACITY
+					)
 					{
-						p_representation.sphereOpacity = p_value;
+						p_representation.sphereOpacity	 = p_value;
+						p_representation.cylinderOpacity = p_value;
 					}
 					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::HAS_CYLINDER )
 					{
@@ -107,10 +111,6 @@ namespace VTX::App::Action::Representation
 					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::CYLINDER_COLOR_BLENDING )
 					{
 						p_representation.cylinderColorBlending = p_value;
-					}
-					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::CYLINDER_OPACITY )
-					{
-						p_representation.cylinderOpacity = p_value;
 					}
 					else if constexpr ( S == Renderer::E_REPRESENTATION_VALUES::HAS_RIBBON )
 					{

@@ -27,28 +27,11 @@ namespace
 		g.texture( "B_out", E_FORMAT::RGBA16F );
 		g.texture( "C_out", E_FORMAT::RGBA16F );
 
-		g.pass( "A" )
-			.out( "A_out" )
-			.program( "ProgA" )
-			.shader( "a.slang" )
-			.endProgram()
-			.endPass();
+		g.pass( "A" ).out( "A_out" ).program( "ProgA" ).shader( "a.slang" ).endProgram().endPass();
 
-		g.pass( "B" )
-			.in( "A_out" )
-			.out( "B_out" )
-			.program( "ProgB" )
-			.shader( "b.slang" )
-			.endProgram()
-			.endPass();
+		g.pass( "B" ).in( "A_out" ).out( "B_out" ).program( "ProgB" ).shader( "b.slang" ).endProgram().endPass();
 
-		g.pass( "C" )
-			.in( "B_out" )
-			.out( "C_out" )
-			.program( "ProgC" )
-			.shader( "c.slang" )
-			.endProgram()
-			.endPass();
+		g.pass( "C" ).in( "B_out" ).out( "C_out" ).program( "ProgC" ).shader( "c.slang" ).endProgram().endPass();
 
 		return g;
 	}
@@ -101,13 +84,7 @@ TEST_CASE( "RenderGraph: external texture with data is accepted", "[renderer][gr
 
 	g.texture( "SSAO", E_FORMAT::R8UI );
 
-	g.pass( "SSAO" )
-		.in( "Noise" )
-		.out( "SSAO" )
-		.program( "ProgSSAO" )
-		.shader( "ssao.slang" )
-		.endProgram()
-		.endPass();
+	g.pass( "SSAO" ).in( "Noise" ).out( "SSAO" ).program( "ProgSSAO" ).shader( "ssao.slang" ).endProgram().endPass();
 
 	RenderGraph graph;
 	graph.set( std::move( g ) );
@@ -124,24 +101,13 @@ TEST_CASE( "RenderGraph: add() merges builders and build() still works", "[rende
 	GraphBuilder g1;
 	g1.texture( "A_out", E_FORMAT::RGBA16F );
 
-	g1.pass( "A" )
-		.out( "A_out" )
-		.program( "ProgA" )
-		.shader( "a.slang" )
-		.endProgram()
-		.endPass();
+	g1.pass( "A" ).out( "A_out" ).program( "ProgA" ).shader( "a.slang" ).endProgram().endPass();
 
 	GraphBuilder g2;
 
 	g2.texture( "B_out", E_FORMAT::RGBA16F );
 
-	g2.pass( "B" )
-		.in( "A_out" )
-		.out( "B_out" )
-		.program( "ProgB" )
-		.shader( "b.slang" )
-		.endProgram()
-		.endPass();
+	g2.pass( "B" ).in( "A_out" ).out( "B_out" ).program( "ProgB" ).shader( "b.slang" ).endProgram().endPass();
 
 	RenderGraph graph;
 
@@ -240,6 +206,37 @@ TEST_CASE( "RenderGraph: default pipeline builds with all features enabled", "[r
 	REQUIRE( queue.size() >= 2 );
 	CHECK( queue[ queue.size() - 2 ]->name == "ToneMapping" );
 	CHECK( queue.back()->name == "FXAA" );
+}
+
+TEST_CASE( "RenderGraph: transparency passes and textures only exist when enabled", "[renderer][graph]" )
+{
+	Builder::PipelineConfig cfg;
+	cfg.enableOutline	= true;
+	cfg.enableSelection = true;
+
+	const auto hasPass = []( const RenderQueue & p_queue, const Key & p_name )
+	{ return std::ranges::any_of( p_queue, [ & ]( const Pass * const p_pass ) { return p_pass->name == p_name; } ); };
+
+	RenderGraph graph;
+	RenderQueue queue;
+
+	graph.set( Builder::DefaultRenderGraph::build( cfg, Layouts {}, Geometries {} ) );
+	REQUIRE_NOTHROW( queue = graph.build() );
+
+	CHECK_FALSE( hasPass( queue, "TransparencyFront" ) );
+	CHECK_FALSE( hasPass( queue, "Transparency" ) );
+	CHECK_FALSE( hasPass( queue, "TransparencyComposite" ) );
+	CHECK_FALSE( graph.getResources().textures.contains( "TransparencyAccumulation" ) );
+	CHECK( std::holds_alternative<Size2DAbsolute>( graph.getResources().textures.at( "TransparencySelection" ).size ) );
+
+	cfg.enableTransparency = true;
+	graph.set( Builder::DefaultRenderGraph::build( cfg, Layouts {}, Geometries {} ) );
+	REQUIRE_NOTHROW( queue = graph.build() );
+
+	CHECK( hasPass( queue, "TransparencyFront" ) );
+	CHECK( hasPass( queue, "Transparency" ) );
+	CHECK( hasPass( queue, "TransparencyComposite" ) );
+	CHECK( graph.getResources().textures.contains( "TransparencyAccumulation" ) );
 }
 
 TEST_CASE( "GraphBuilder: compute dispatch pass builds", "[renderer][graph]" )
@@ -398,7 +395,9 @@ TEST_CASE( "CommandBuffer: push command with payload stores bytes and is readabl
 }
 
 struct alignas( 16 ) A16
-{ std::uint32_t a, b, c, d; };
+{
+	std::uint32_t a, b, c, d;
+};
 
 struct Pair
 {
@@ -607,7 +606,7 @@ TEST_CASE( "ResourceHandler: validate(key / desc) matches by hash and clears inv
 
 	h.emplace( k1, d_ok, 10 );
 	h.emplace( k2, d_ok, 20 );
-	
+
 	// Invalidate all existing resources
 	h.invalidate();
 

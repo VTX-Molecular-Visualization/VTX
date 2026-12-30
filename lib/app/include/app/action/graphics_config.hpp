@@ -42,17 +42,16 @@ namespace VTX::App::Action::GraphicsConfig
 				return std::nullopt;
 			}
 
-			// FilePath ktxPath = SESSION().getHdrisDir() / FilePath( p_path.filename() ).replace_extension( ".ktx2" );
-			// if ( ( not std::filesystem::exists( ktxPath )
-			//	   || std::filesystem::last_write_time( p_path ) > std::filesystem::last_write_time( ktxPath ) )
-			//	 && not Renderer::Baker::bakeEnvironmentMapToKtx( p_path, ktxPath, p_faceSize ) )
-			// {
-			//	return std::nullopt;
-			// }
+			const FilePath ktxPath
+				= SESSION().getHdrisDir() / FilePath( p_path.filename() ).replace_extension( ".ktx2" );
+			if ( ( not std::filesystem::exists( ktxPath )
+				   || std::filesystem::last_write_time( p_path ) > std::filesystem::last_write_time( ktxPath ) )
+				 && not Renderer::Baker::bakeEnvironmentMapToKtx( p_path, ktxPath, p_faceSize ) )
+			{
+				return std::nullopt;
+			}
 
-			// return ktxPath;
-
-			return p_path;
+			return ktxPath;
 		}
 	} // namespace Detail
 
@@ -132,9 +131,8 @@ namespace VTX::App::Action::GraphicsConfig
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::ACTIVE_SSAO )
 					{
-						p_config.ssao
-							= p_value ? std::optional<Renderer::Config::SSAO> { Renderer::Config::SSAO {} }
-									  : std::nullopt;
+						p_config.ssao = p_value ? std::optional<Renderer::Config::SSAO> { Renderer::Config::SSAO {} }
+												: std::nullopt;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::SSAO_INTENSITY )
 					{
@@ -155,9 +153,8 @@ namespace VTX::App::Action::GraphicsConfig
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::ACTIVE_FOG )
 					{
-						p_config.fog
-							= p_value ? std::optional<Renderer::Config::Fog> { Renderer::Config::Fog {} }
-									  : std::nullopt;
+						p_config.fog = p_value ? std::optional<Renderer::Config::Fog> { Renderer::Config::Fog {} }
+											   : std::nullopt;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::COLOR_FOG )
 					{
@@ -178,8 +175,7 @@ namespace VTX::App::Action::GraphicsConfig
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::ACTIVE_OUTLINE )
 					{
 						p_config.outline
-							= p_value ? std::optional<
-											Renderer::Config::Outline> { Renderer::Config::Outline {} }
+							= p_value ? std::optional<Renderer::Config::Outline> { Renderer::Config::Outline {} }
 									  : std::nullopt;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::COLOR_OUTLINE )
@@ -188,13 +184,11 @@ namespace VTX::App::Action::GraphicsConfig
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::OUTLINE_SENSITIVITY )
 					{
-						Detail::ensure( p_config.outline, Renderer::Config::Outline {} ).sensitivity
-							= p_value;
+						Detail::ensure( p_config.outline, Renderer::Config::Outline {} ).sensitivity = p_value;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::OUTLINE_THICKNESS )
 					{
-						Detail::ensure( p_config.outline, Renderer::Config::Outline {} ).thickness
-							= p_value;
+						Detail::ensure( p_config.outline, Renderer::Config::Outline {} ).thickness = p_value;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::ACTIVE_CHROMAB )
 					{
@@ -203,27 +197,23 @@ namespace VTX::App::Action::GraphicsConfig
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::CHROMAB_RED )
 					{
-						Detail::ensure( p_config.chromaticAberration,
-										Renderer::Config::ChromaticAberration {} )
-							.red = p_value;
+						Detail::ensure( p_config.chromaticAberration, Renderer::Config::ChromaticAberration {} ).red
+							= p_value;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::CHROMAB_GREEN )
 					{
-						Detail::ensure( p_config.chromaticAberration,
-										Renderer::Config::ChromaticAberration {} )
-							.green = p_value;
+						Detail::ensure( p_config.chromaticAberration, Renderer::Config::ChromaticAberration {} ).green
+							= p_value;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::CHROMAB_BLUE )
 					{
-						Detail::ensure( p_config.chromaticAberration,
-										Renderer::Config::ChromaticAberration {} )
-							.blue = p_value;
+						Detail::ensure( p_config.chromaticAberration, Renderer::Config::ChromaticAberration {} ).blue
+							= p_value;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::ACTIVE_PIXELIZE )
 					{
 						p_config.pixelize
-							= p_value ? std::optional<
-											Renderer::Config::Pixelize> { Renderer::Config::Pixelize {} }
+							= p_value ? std::optional<Renderer::Config::Pixelize> { Renderer::Config::Pixelize {} }
 									  : std::nullopt;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::PIXELIZE_SIZE )
@@ -232,14 +222,12 @@ namespace VTX::App::Action::GraphicsConfig
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::PIXELIZE_BACKGROUND )
 					{
-						Detail::ensure( p_config.pixelize, Renderer::Config::Pixelize {} ).background
-							= p_value;
+						Detail::ensure( p_config.pixelize, Renderer::Config::Pixelize {} ).background = p_value;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::ACTIVE_CRT )
 					{
-						p_config.crt
-							= p_value ? std::optional<Renderer::Config::CRT> { Renderer::Config::CRT {} }
-									  : std::nullopt;
+						p_config.crt = p_value ? std::optional<Renderer::Config::CRT> { Renderer::Config::CRT {} }
+											   : std::nullopt;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::CRT_CURVATURE_X )
 					{
@@ -263,13 +251,11 @@ namespace VTX::App::Action::GraphicsConfig
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::CRT_VIGNETTE_ROUNDNESS )
 					{
-						Detail::ensure( p_config.crt, Renderer::Config::CRT {} ).vignetteRoundness
-							= p_value;
+						Detail::ensure( p_config.crt, Renderer::Config::CRT {} ).vignetteRoundness = p_value;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::CRT_VIGNETTE_INTENSITY )
 					{
-						Detail::ensure( p_config.crt, Renderer::Config::CRT {} ).vignetteIntensity
-							= p_value;
+						Detail::ensure( p_config.crt, Renderer::Config::CRT {} ).vignetteIntensity = p_value;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::CRT_BRIGHTNESS )
 					{
@@ -278,21 +264,20 @@ namespace VTX::App::Action::GraphicsConfig
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::ACTIVE_SELECTION )
 					{
 						p_config.selection
-							= p_value ? std::optional<
-											Renderer::Config::Selection> { Renderer::Config::Selection {} }
+							= p_value ? std::optional<Renderer::Config::Selection> { Renderer::Config::Selection {} }
 									  : std::nullopt;
 					}
 					else if constexpr ( S == Renderer::E_GRAPHICS_CONFIG_VALUES::COLOR_SELECTION )
 					{
-						Detail::ensure( p_config.selection, Renderer::Config::Selection {} ).color
-							= p_value;
+						Detail::ensure( p_config.selection, Renderer::Config::Selection {} ).color = p_value;
 					}
 					else
 					{
 					}
 
 					p_config.clamp();
-				} );
+				}
+			);
 		}
 	};
 

@@ -242,8 +242,20 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 
 	void BackgroundSection::setConfig( const Entity p_preset, const App::Preset::GraphicsConfig & p_config )
 	{
+		const bool presetChanged = p_preset != _getCurrentPreset();
+		const bool environmentMode
+			= p_config.shading.backgroundMode == VTX::Renderer::Config::E_BACKGROUND_MODE::ENVIRONMENT;
+		const QString environmentPath = p_config.shading.environmentPath
+											? QString::fromStdString( p_config.shading.environmentPath->string() )
+											: QString {};
+
 		_setCurrentPreset( p_preset );
-		// _refreshEnvironmentMaps();
+		if ( environmentMode
+			 && ( presetChanged || _listEnvironmentMaps->isHidden()
+				  || environmentPath != _lineEnvironmentPath->text() ) )
+		{
+			_refreshEnvironmentMaps();
+		}
 		const QSignalBlocker blockerBackgroundColor( _radioBackgroundColor );
 		const QSignalBlocker blockerBackgroundEnvironment( _radioBackgroundEnvironment );
 		const QSignalBlocker blockerColor( _colorPicker );
@@ -255,39 +267,32 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		_radioBackgroundColor->setChecked(
 			p_config.shading.backgroundMode == VTX::Renderer::Config::E_BACKGROUND_MODE::COLOR
 		);
-		_radioBackgroundEnvironment->setChecked(
-			p_config.shading.backgroundMode == VTX::Renderer::Config::E_BACKGROUND_MODE::ENVIRONMENT
-		);
+		_radioBackgroundEnvironment->setChecked( environmentMode );
 		_colorPicker->setColor( Helper::toQColor( p_config.shading.colorBackground ) );
-		const QString environmentPath = p_config.shading.environmentPath
-											? QString::fromStdString( p_config.shading.environmentPath->string() )
-											: QString {};
 		_lineEnvironmentPath->setText( environmentPath );
 		_lineEnvironmentPath->setToolTip( environmentPath );
 		_buttonEnvironmentClear->setEnabled( p_config.shading.environmentPath.has_value() );
-		// _listEnvironmentMaps->setCurrentRow( -1 );
-		// if ( p_config.shading.environmentPath )
-		// {
-		// 	const QString currentPath
-		// 		= QString::fromStdString( _normalizedPathString( *p_config.shading.environmentPath ) );
-		// 	for ( int i = 0; i < _listEnvironmentMaps->count(); ++i )
-		// 	{
-		// 		if ( _listEnvironmentMaps->item( i )->data( Qt::UserRole ).toString() == currentPath )
-		// 		{
-		// 			_listEnvironmentMaps->setCurrentRow( i );
-		// 			break;
-		// 		}
-		// 	}
-		// }
+		_listEnvironmentMaps->setCurrentRow( -1 );
+		if ( p_config.shading.environmentPath )
+		{
+			const QString currentPath
+				= QString::fromStdString( _normalizedPathString( *p_config.shading.environmentPath ) );
+			for ( int i = 0; i < _listEnvironmentMaps->count(); ++i )
+			{
+				if ( _listEnvironmentMaps->item( i )->data( Qt::UserRole ).toString() == currentPath )
+				{
+					_listEnvironmentMaps->setCurrentRow( i );
+					break;
+				}
+			}
+		}
 		_sliderSkyboxIntensity->setValue( _exposureEvFromMultiplier( p_config.shading.skyboxIntensity ) );
 		_sliderIblIntensity->setValue( _exposureEvFromMultiplier( p_config.shading.iblIntensity ) );
 		_sliderEnvironmentRotation->setValue( Util::Math::degrees( p_config.shading.environmentRotation ) );
-		const bool environmentMode
-			= p_config.shading.backgroundMode == VTX::Renderer::Config::E_BACKGROUND_MODE::ENVIRONMENT;
 		const bool hasEnvironment = environmentMode && p_config.shading.environmentPath.has_value();
-		const bool pbr			   = p_config.shading.mode == VTX::Renderer::Config::E_SHADING::PBR;
+		const bool pbr			  = p_config.shading.mode == VTX::Renderer::Config::E_SHADING::PBR;
 		_colorPicker->setVisible( p_config.shading.backgroundMode == VTX::Renderer::Config::E_BACKGROUND_MODE::COLOR );
-		_listEnvironmentMaps->setVisible( false );
+		_listEnvironmentMaps->setVisible( environmentMode );
 		_labelExperimental->setVisible( environmentMode );
 		_lineEnvironmentPath->parentWidget()->setVisible( environmentMode );
 		_labelSkyboxIntensity->setVisible( hasEnvironment );

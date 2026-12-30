@@ -12,5 +12,10 @@ namespace VTX::Renderer::Cache
 		bool showCylinder = false;
 		bool showRibbon	  = false;
 		bool showSes	  = false;
+
+		bool isSphereTransparent   = false;
+		bool isCylinderTransparent = false;
+		bool isRibbonTransparent   = false;
+		bool isSesTransparent	   = false;
 	};
 } // namespace VTX::Renderer::Cache

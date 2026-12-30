@@ -102,7 +102,7 @@ TEST_CASE( "VTX_APP - Preset - Builtin presets", "[preset]" )
 		{ "Sticks", "Sticks and Ribbons", "Balls and sticks", "Van der Waals", "Ribbons", "SES" }
 	);
 	checkBuiltinPresets<App::Preset::ColorLayout>( { "JMol", "CPK", "Rasmol" } );
-	checkBuiltinPresets<App::Preset::GraphicsConfig>( { "Default", "Presentation", "Illustration" } );
+	checkBuiltinPresets<App::Preset::GraphicsConfig>( { "Default", "Presentation", "Illustration", "PBR Metallic" } );
 	checkBuiltinPresets<App::Preset::Material>( { "Default", "Matte", "Plastic", "Polished metal", "Brushed metal" } );
 
 	CHECK(
@@ -115,7 +115,7 @@ TEST_CASE( "VTX_APP - Preset - Builtin presets", "[preset]" )
 	const Entity brushedMetal = *Helper::Preset::getByName<App::Preset::Material>( "Brushed metal" );
 	CHECK( REG().get<App::Preset::Material>( brushedMetal ).metallic == 1.f );
 
-	const Entity jmol = *Helper::Preset::getByName<App::Preset::ColorLayout>( "JMol" );
+	const Entity					 jmol	= *Helper::Preset::getByName<App::Preset::ColorLayout>( "JMol" );
 	const App::Preset::ColorLayout & layout = REG().get<App::Preset::ColorLayout>( jmol );
 	CHECK( layout.getAtomColor( 6 ) == Util::Color::Rgba( 144, 144, 144 ) );
 	CHECK( layout.getChainColor( 1 ) == Util::Color::Rgba( 192, 208, 255 ) );
@@ -165,8 +165,10 @@ TEST_CASE( "VTX_APP - Preset - Load directory", "[preset]" )
 	REQUIRE( sticks.size() == 2 );
 	CHECK( REG().all_of<Generic::ReadOnly>( sticks[ 0 ] ) != REG().all_of<Generic::ReadOnly>( sticks[ 1 ] ) );
 	CHECK( not REG().all_of<Generic::ReadOnly>( *Helper::Preset::getByName<App::Preset::Representation>( "Sticks" ) ) );
-	CHECK( REG().get<Generic::File>( *Helper::Preset::getDefault<App::Preset::Representation>() ).path
-		   == directory / "default.vtxpreset" );
+	CHECK(
+		REG().get<Generic::File>( *Helper::Preset::getDefault<App::Preset::Representation>() ).path
+		== directory / "default.vtxpreset"
+	);
 
 	ACTION().execute<Action::Preset::LoadDirectory<App::Preset::Representation>>( directory / "missing", false );
 
@@ -192,10 +194,10 @@ TEST_CASE( "VTX_APP - Preset - Out of range values", "[preset]" )
 	ssao[ "data" ]	  = config;
 	IO::Json::write( directory / "ssao.vtxpreset", ssao );
 
-	IO::Json::Document shading = ssao;
-	shading[ "name" ]							= "Invalid shading";
-	shading[ "data" ][ "ssao" ][ "scale" ]		= Renderer::Config::SSAO_SCALE_DEFAULT;
-	shading[ "data" ][ "shading" ][ "mode" ]	= "COUNT";
+	IO::Json::Document shading				 = ssao;
+	shading[ "name" ]						 = "Invalid shading";
+	shading[ "data" ][ "ssao" ][ "scale" ]	 = Renderer::Config::SSAO_SCALE_DEFAULT;
+	shading[ "data" ][ "shading" ][ "mode" ] = "COUNT";
 	IO::Json::write( directory / "shading.vtxpreset", shading );
 
 	ACTION().execute<Action::Preset::LoadDirectory<App::Preset::GraphicsConfig>>( directory, false );
@@ -288,8 +290,8 @@ TEST_CASE( "VTX_APP - Preset - Color layout entries", "[preset]" )
 		== Util::Color::Rgba( 0xAA, 0xBB, 0xCC )
 	);
 	CHECK(
-		layout.colors[ App::Preset::LAYOUT_OFFSET_RIBBONS
-					   + static_cast<int>( Core::ChemDB::SecondaryStructure::TYPE::STRAND ) ]
+		layout.colors
+			[ App::Preset::LAYOUT_OFFSET_RIBBONS + static_cast<int>( Core::ChemDB::SecondaryStructure::TYPE::STRAND ) ]
 		== Util::Color::Rgba( 255, 200, 0 )
 	);
 	CHECK( layout.getCustomColor( 0 ) == Util::Color::Rgba( 1, 2, 3 ) );
@@ -315,7 +317,7 @@ TEST_CASE( "VTX_APP - Preset - Read-only", "[preset]" )
 	CHECK_THROWS_AS( Util::ActionManager::run( changeRepresentation, sticks, radius + 1.f ), VTXException );
 	CHECK( REG().get<App::Preset::Representation>( sticks ).radiusCylinder == radius );
 
-	const Entity jmol = *Helper::Preset::getByName<App::Preset::ColorLayout>( "JMol" );
+	const Entity				   jmol = *Helper::Preset::getByName<App::Preset::ColorLayout>( "JMol" );
 	Action::ColorLayout::Randomize randomize;
 	CHECK_THROWS_AS( Util::ActionManager::run( randomize, jmol ), VTXException );
 
