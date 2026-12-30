@@ -12,4 +12,5 @@
 **/CMakeCache.txt
 *.code-workspace
 AGENTS.md
+/note/
 __pycache__/
