@@ -1,25 +1,5 @@
-import packed_data;
 import shading.common;
-
-struct ToonLighting : ILighting
-{
-	static float compute( const UnpackedData p_data, const float3 p_lightDirection )
-	{
-		const float intensity = dot( p_data.normal, p_lightDirection );
-		float		lighting  = 1.f;
-
-		for ( uint i = 0; i < uniforms.toonSteps; ++i )
-		{
-			const float range = float( i + 1 ) / float( uniforms.toonSteps );
-			if ( intensity < range )
-			{
-				lighting = range;
-				break;
-			}
-		}
-		return lighting;
-	}
-};
+import shading.toon_lighting;
 
 [shader( "vertex" )]
 ShadingVertex vertexMain( const uint p_vertexId : SV_VertexID ) { return shadingVertex( p_vertexId ); }

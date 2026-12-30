@@ -1,0 +1,24 @@
+import shading.diffuse_lighting;
+import shading.flat_lighting;
+import shading.glossy_lighting;
+import shading.toon_lighting;
+
+[shader( "fragment" )]
+TransparentOutput fragmentTransparentDiffuse( const VertexOutput p_input )
+{ return transparentFragment<BasicSurface<DiffuseLighting>>( p_input ); }
+
+[shader( "fragment" )]
+TransparentOutput fragmentTransparentGlossy( const VertexOutput p_input )
+{ return transparentFragment<BasicSurface<GlossyLighting>>( p_input ); }
+
+[shader( "fragment" )]
+TransparentOutput fragmentTransparentToon( const VertexOutput p_input )
+{ return transparentFragment<BasicSurface<ToonLighting>>( p_input ); }
+
+[shader( "fragment" )]
+TransparentOutput fragmentTransparentFlat( const VertexOutput p_input )
+{ return transparentFragment<BasicSurface<FlatLighting>>( p_input ); }
+
+[shader( "fragment" )]
+TransparentOutput fragmentTransparentPBR( const VertexOutput p_input )
+{ return transparentFragment<PBRSurface>( p_input ); }

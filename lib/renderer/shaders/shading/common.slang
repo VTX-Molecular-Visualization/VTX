@@ -3,6 +3,9 @@ module common;
 import camera;
 import fullscreen;
 import packed_data;
+import shading.config;
+import shading.environment;
+import shading.lighting;
 import texture_size;
 
 // In.
@@ -10,51 +13,11 @@ public Sampler2D<uint4> packedData;
 public Sampler2D		color;
 public Sampler2D		ambientOcclusion;
 public Sampler2D		depth;
-public SamplerCube		environment;
-public Sampler2D		materialAlbedo;
-public Sampler2D		materialNormal;
-public Sampler2D		materialMetallic;
-public Sampler2D		materialRoughness;
-public Sampler2D		materialAmbientOcclusion;
-public Sampler2D		materialEmissive;
-
-public struct Uniforms
-{
-	public float4 colorBackground;
-	public float4 colorLight;
-	public float4 colorFog;
-	public float  specularFactor;
-	public float  shininess;
-	public uint	  toonSteps;
-	public float  fogNear;
-	public float  fogFar;
-	public float  fogDensity;
-	public float  ssaoScale;
-	public uint	  environmentEnabled;
-	public float  skyboxIntensity;
-	public float  iblIntensity;
-	public float  environmentRotation;
-	public float  lightIntensity;
-	public float  ambientIntensity;
-	public uint	  materialTextureMask;
-	public float4 materialEmissive;
-	public float  materialMetallic;
-	public float  materialRoughness;
-	public float  materialOpacity;
-	public float  materialTextureScale;
-};
-
-public ConstantBuffer<Uniforms> uniforms;
 
 public struct ShadingVertex
 {
 	public float4 position		 : SV_Position;
 	public float3 worldDirection : WORLD_DIRECTION;
-};
-
-public interface ILighting
-{
-	static float compute( const UnpackedData p_data, const float3 p_lightDirection );
 };
 
 public ShadingVertex shadingVertex( const uint p_vertexId )
@@ -75,13 +38,13 @@ public float sampleAmbientOcclusion( const int2 p_texCoord, const float p_viewDe
 {
 	const int2 aoTextureSize = textureSize( ambientOcclusion );
 	// No reconstruction is needed when AO and shading have the same resolution.
-	if ( uniforms.ssaoScale <= 1.f )
+	if ( shading.ssaoScale <= 1.f )
 	{
 		return ambientOcclusion.Load( int3( clamp( p_texCoord, int2( 0 ), aoTextureSize - 1 ), 0 ) ).x;
 	}
 
 	// Locate the full-resolution pixel within the four surrounding low-resolution AO texels.
-	const float2 aoPosition		  = ( float2( p_texCoord ) + 0.5f ) / uniforms.ssaoScale - 0.5f;
+	const float2 aoPosition		  = ( float2( p_texCoord ) + 0.5f ) / shading.ssaoScale - 0.5f;
 	const int2	 aoBase			  = int2( floor( aoPosition ) );
 	const float2 fraction		  = frac( aoPosition );
 	const int2	 depthTextureSize = textureSize( depth );
@@ -101,7 +64,7 @@ public float sampleAmbientOcclusion( const int2 p_texCoord, const float p_viewDe
 
 			// Match the representative full-resolution depth used to compute this AO texel.
 			const int2 depthCoord
-				= clamp( int2( ( float2( aoCoord ) + 0.5f ) * uniforms.ssaoScale ), int2( 0 ), depthTextureSize - 1 );
+				= clamp( int2( ( float2( aoCoord ) + 0.5f ) * shading.ssaoScale ), int2( 0 ), depthTextureSize - 1 );
 			const float sampleViewDepth = -depth.Load( int3( depthCoord, 0 ) ).x;
 			// Reject AO from another surface while smoothly blending nearby depths.
 			const float depthWeight = exp2( -abs( sampleViewDepth - p_viewDepth ) * sharpness );
@@ -122,22 +85,6 @@ public float sampleAmbientOcclusion( const int2 p_texCoord, const float p_viewDe
 	return ambientOcclusion.Load( int3( nearestCoord, 0 ) ).x;
 }
 
-// Rotate env.
-public float3 rotateEnvironmentDirection( float3 p_direction )
-{
-	const float cosine = cos( uniforms.environmentRotation );
-	const float sine   = sin( uniforms.environmentRotation );
-	p_direction.xz	   = mul( p_direction.xz, float2x2( cosine, -sine, sine, cosine ) );
-
-	return p_direction;
-}
-
-public float computeFogFactor( const float p_viewDepth )
-{
-	const float fogFar = max( uniforms.fogFar, uniforms.fogNear + 0.0001f );
-	return smoothstep( uniforms.fogNear, fogFar, p_viewDepth ) * uniforms.fogDensity;
-}
-
 // Shade the background with either the environment map, fog, or a solid color.
 public bool shadeBackground( const UnpackedData p_data, const float3 p_worldDirection, out float4 p_color )
 {
@@ -150,24 +97,24 @@ public bool shadeBackground( const UnpackedData p_data, const float3 p_worldDire
 	}
 
 	// Cubemap.
-	if ( uniforms.environmentEnabled != 0u )
+	if ( shading.environmentEnabled != 0u )
 	{
 		const float3 direction = rotateEnvironmentDirection( normalize( p_worldDirection ) );
-		p_color				   = float4( environment.Sample( direction ).rgb * uniforms.skyboxIntensity, 1.f );
+		p_color				   = float4( environment.Sample( direction ).rgb * shading.skyboxIntensity, 1.f );
 	}
 
 	// Fog.
-	else if ( uniforms.fogDensity != 0.f )
+	else if ( shading.fogDensity != 0.f )
 	{
 		p_color = float4(
-			lerp( uniforms.colorBackground.rgb, uniforms.colorFog.rgb, uniforms.fogDensity ), uniforms.colorBackground.a
+			lerp( shading.colorBackground.rgb, shading.colorFog.rgb, shading.fogDensity ), shading.colorBackground.a
 		);
 	}
 
 	// Background.
 	else
 	{
-		p_color = uniforms.colorBackground;
+		p_color = shading.colorBackground;
 	}
 
 	return true;
@@ -190,7 +137,7 @@ public float4 shade<L : ILighting>( const ShadingVertex p_input )
 	const float	 ao		  = sampleAmbientOcclusion( texCoord, data.viewPosition.z );
 	const float	 fogFactor = computeFogFactor( -data.viewPosition.z );
 	const float3 result
-		= color.Load( int3( texCoord, 0 ) ).rgb * ao * lighting * uniforms.colorLight.rgb;
+		= color.Load( int3( texCoord, 0 ) ).rgb * ao * lighting * shading.colorLight.rgb;
 
-	return float4( lerp( result, uniforms.colorFog.rgb, fogFactor ), 1.f );
+	return float4( lerp( result, shading.colorFog.rgb, fogFactor ), 1.f );
 }

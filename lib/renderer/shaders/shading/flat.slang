@@ -1,10 +1,5 @@
-import packed_data;
 import shading.common;
-
-struct FlatLighting : ILighting
-{
-	static float compute( const UnpackedData p_data, const float3 p_lightDirection ) { return 1.f; }
-};
+import shading.flat_lighting;
 
 [shader( "vertex" )]
 ShadingVertex vertexMain( const uint p_vertexId : SV_VertexID ) { return shadingVertex( p_vertexId ); }
