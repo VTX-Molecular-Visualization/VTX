@@ -47,6 +47,7 @@ namespace VTX::UI::QT::ToolBar
 			addRegisteredAction( Action::Selection::SET_GRANULARITY_CHAIN );
 			addRegisteredAction( Action::Selection::SET_GRANULARITY_RESIDUE );
 			addRegisteredAction( Action::Selection::SET_GRANULARITY_ATOM );
+			addRegisteredAction( Action::Selection::SET_GRANULARITY_MOLECULE );
 
 			_granularityButton->setMenu( menu );
 			addWidget( _granularityButton );
@@ -90,6 +91,7 @@ namespace VTX::UI::QT::ToolBar
 			syncAction( Action::Selection::SET_GRANULARITY_CHAIN, Granularity::CHAIN );
 			syncAction( Action::Selection::SET_GRANULARITY_RESIDUE, Granularity::RESIDUE );
 			syncAction( Action::Selection::SET_GRANULARITY_ATOM, Granularity::ATOM );
+			syncAction( Action::Selection::SET_GRANULARITY_MOLECULE, Granularity::MOLECULE );
 		}
 
 		VTX::Util::EventHub::ScopedConnection _granularityChangedConnection;

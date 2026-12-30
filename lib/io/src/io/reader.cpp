@@ -733,7 +733,7 @@ namespace VTX::IO
 			p_topology.atomResidueIndexes[ p_targetAtomIndex ] = p_targetResidueIndex;
 			p_topology.atomNameIds[ p_targetAtomIndex ]
 				= _getNameId( p_topology.atomNameDictionary, p_atomNameIdMap, _currentAtom->name() );
-			p_topology.atomSymbols[ p_targetAtomIndex ]		   = atomSymbol;
+			p_topology.atomSymbols[ p_targetAtomIndex ] = atomSymbol;
 		}
 
 		void _fillBonds( Topology & p_topology, const std::span<const Index> p_oldAtomToNewAtom = {} )

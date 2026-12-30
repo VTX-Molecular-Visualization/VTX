@@ -177,3 +177,18 @@ TEST_CASE( "Util::Math::RangeList - FillVector", "[unit]" )
 	CHECK( generatedRangeList == expectedRangeList );
 	*/
 }
+
+TEST_CASE( "Util::Math::RangeList - intersects with rangelist", "[unit]" )
+{
+	VTX::Util::Math::RangeList<uint32_t> rangeList1, rangeList2, rangeList3;
+	rangeList1.addRange( { 3003, 3026 } );
+	rangeList2.addRange( { 2999, 3003 } );
+	rangeList2.addValue( 3006 );
+	CHECK( rangeList1.intersects( rangeList2 ) );
+	CHECK( rangeList1.intersects( rangeList1 ) );
+	CHECK( rangeList2.intersects( rangeList2 ) );
+	CHECK( rangeList2.intersects( rangeList1 ) );
+	rangeList3.addRange( { 0, 1900 } );
+	CHECK( not rangeList1.intersects( rangeList3 ) );
+	CHECK( not rangeList3.intersects( rangeList1 ) );
+}

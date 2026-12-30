@@ -1,0 +1,4 @@
+HETATM    1 NA    NA A   1       0.000   0.000   0.000  1.00  0.00          NA
+HETATM    2 CL    CL A   2      10.000   0.000   0.000  1.00  0.00          CL
+HETATM    3 MG    MG A   3      20.000   0.000   0.000  1.00  0.00          MG
+END

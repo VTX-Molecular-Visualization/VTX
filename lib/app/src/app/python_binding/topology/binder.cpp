@@ -31,5 +31,6 @@ namespace VTX::App::PythonBinding
 		Topology::bindAtom( module );
 		Topology::bindBond( module );
 		Topology::bindCategory( module );
+		Topology::bindMolecule( module );
 	}
 } // namespace VTX::App::PythonBinding

@@ -12,4 +12,5 @@ namespace VTX::App::PythonBinding::Topology
 	void bindAtom( pybind11::module_ & p_module );
 	void bindBond( pybind11::module_ & p_module );
 	void bindCategory( pybind11::module_ & p_module );
+	void bindMolecule( pybind11::module_ & p_module );
 } // namespace VTX::App::PythonBinding::Topology

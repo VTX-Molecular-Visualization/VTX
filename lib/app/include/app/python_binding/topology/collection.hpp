@@ -55,6 +55,22 @@ namespace VTX::App::PythonBinding::Topology
 	 */
 	inline RangeList sliceRanges( const RangeList & p_ranges, const pybind11::slice & p_slice )
 	{
+		{
+			pybind11::ssize_t start = 0;
+			pybind11::ssize_t stop	= 0;
+			pybind11::ssize_t step	= 0;
+			pybind11::ssize_t count = 0;
+
+			if ( not p_slice.compute( p_ranges.size(), &start, &stop, &step, &count ) )
+			{
+				throw pybind11::error_already_set();
+			}
+			if ( step < 0 )
+			{
+				throw pybind11::index_error( "Negative step indexing not supported" );
+			}
+		}
+
 		size_t start = 0;
 		size_t stop	 = 0;
 		size_t step	 = 0;

@@ -2,15 +2,18 @@
 #include "app/system/selection.hpp"
 #include <algorithm>
 #include <set>
-#include <utility>
 #include <unordered_set>
 #include <util/string.hpp>
+#include <utility>
 
 namespace VTX::App::Helper::Property
 {
 	using Core::Struct::E_VALUE_TYPE;
 
-	std::optional<E_VALUE_TYPE> detectType( const VTX::IO::Json::Document & p_document, const VTX::IO::Json::FieldPath & p_path )
+	std::optional<E_VALUE_TYPE> detectType(
+		const VTX::IO::Json::Document &	 p_document,
+		const VTX::IO::Json::FieldPath & p_path
+	)
 	{
 		const VTX::IO::Json::FieldAnalysis analysis = VTX::IO::Json::analyzeField( p_document, p_path );
 
@@ -52,7 +55,8 @@ namespace VTX::App::Helper::Property
 		std::vector<std::string> names( p_paths.size() );
 
 		std::unordered_set<std::string> taken;
-		const auto exists = [ &taken ]( const std::string_view p_name ) { return taken.contains( std::string( p_name ) ); };
+		const auto						exists
+			= [ &taken ]( const std::string_view p_name ) { return taken.contains( std::string( p_name ) ); };
 		const auto assign = [ & ]( const size_t p_index, const std::string & p_name )
 		{
 			names[ p_index ] = Util::String::generateUniqueName( p_name, exists );
@@ -83,7 +87,8 @@ namespace VTX::App::Helper::Property
 	Core::Struct::PropertyValue getValue( const Core::Struct::PropertyValues & p_values, const size_t p_index )
 	{
 		return std::visit(
-			[ p_index ]( const auto & p_vector ) -> Core::Struct::PropertyValue { return p_vector[ p_index ]; }, p_values
+			[ p_index ]( const auto & p_vector ) -> Core::Struct::PropertyValue { return p_vector[ p_index ]; },
+			p_values
 		);
 	}
 
@@ -101,7 +106,7 @@ namespace VTX::App::Helper::Property
 			return values;
 		}
 
-		const auto & properties = p_scope == Core::Struct::E_SYSTEM_ITEM::ATOM ? property->atoms : property->residues;
+		const auto & properties = Core::Struct::selectProperty( p_scope, *property );
 		for ( const auto & [ name, propertyValues ] : properties )
 		{
 			if ( p_index < std::visit( []( const auto & p_vector ) { return p_vector.size(); }, propertyValues ) )
@@ -126,7 +131,7 @@ namespace VTX::App::Helper::Property
 			return std::nullopt;
 		}
 
-		const auto & properties = p_scope == Core::Struct::E_SYSTEM_ITEM::ATOM ? property->atoms : property->residues;
+		const auto & properties = Core::Struct::selectProperty( p_scope, *property );
 		const auto	 it			= properties.find( std::string( p_name ) );
 		if ( it == properties.end()
 			 || p_index >= std::visit( []( const auto & p_vector ) { return p_vector.size(); }, it->second ) )
@@ -145,7 +150,7 @@ namespace VTX::App::Helper::Property
 			return false;
 		}
 
-		const auto & properties = p_scope == Core::Struct::E_SYSTEM_ITEM::ATOM ? property->atoms : property->residues;
+		const auto & properties = Core::Struct::selectProperty( p_scope, *property );
 		return properties.contains( std::string( p_name ) );
 	}
 
@@ -161,7 +166,7 @@ namespace VTX::App::Helper::Property
 			return false;
 		}
 
-		const auto & properties = p_scope == Core::Struct::E_SYSTEM_ITEM::ATOM ? property->atoms : property->residues;
+		const auto & properties = Core::Struct::selectProperty( p_scope, *property );
 		const auto	 it			= properties.find( std::string( p_name ) );
 		if ( it == properties.end() )
 		{
@@ -181,7 +186,7 @@ namespace VTX::App::Helper::Property
 			return names;
 		}
 
-		const auto & properties = p_scope == Core::Struct::E_SYSTEM_ITEM::ATOM ? property->atoms : property->residues;
+		const auto & properties = Core::Struct::selectProperty( p_scope, *property );
 		for ( const auto & [ name, values ] : properties )
 		{
 			if ( not std::holds_alternative<std::vector<std::string>>( values ) )
@@ -198,8 +203,9 @@ namespace VTX::App::Helper::Property
 	std::vector<PropertyName> getNumericProperties( const Entity p_system )
 	{
 		std::vector<PropertyName> properties;
-		for ( const Core::Struct::E_SYSTEM_ITEM scope :
-			  { Core::Struct::E_SYSTEM_ITEM::ATOM, Core::Struct::E_SYSTEM_ITEM::RESIDUE } )
+		for ( const Core::Struct::E_SYSTEM_ITEM scope : { Core::Struct::E_SYSTEM_ITEM::ATOM,
+														  Core::Struct::E_SYSTEM_ITEM::RESIDUE,
+														  Core::Struct::E_SYSTEM_ITEM::MOLECULE } )
 		{
 			for ( std::string & name : getNumericNames( p_system, scope ) )
 			{
@@ -230,4 +236,5 @@ namespace VTX::App::Helper::Property
 
 		return { properties.begin(), properties.end() };
 	}
+
 } // namespace VTX::App::Helper::Property

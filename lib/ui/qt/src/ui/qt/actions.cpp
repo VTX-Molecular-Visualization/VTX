@@ -165,7 +165,8 @@ namespace VTX::UI::QT::Action
 													 Selection::SELECT_ALL,
 													 Selection::INVERT,
 													 Selection::EXTEND,
-													 Selection::EXTEND_TO_RESIDUE } )
+													 Selection::EXTEND_TO_RESIDUE,
+													 Selection::EXTEND_TO_MOLECULE } )
 				{
 					if ( QAction * const action = UI_ACTIONS().getAction( key ) )
 					{
@@ -252,6 +253,20 @@ namespace VTX::UI::QT::Action
 			)
 		);
 		p_registry.registerAction(
+			Selection::extendToMoleculeAction(),
+			handler(
+				[]()
+				{
+					if ( UI_ACTIONS().isChecked( Selection::LOCK ) )
+					{
+						return;
+					}
+
+					App::ACTION().execute<App::Action::Selection::ExtendSelectionToMolecule>();
+				}
+			)
+		);
+		p_registry.registerAction(
 			Selection::invertAction(),
 			handler(
 				[]()
@@ -304,6 +319,17 @@ namespace VTX::UI::QT::Action
 				[]()
 				{
 					const int granularity = toUnderlying( App::Action::Selection::E_GRANULARITY::ATOM );
+					SETTINGS().setValue( SETTING_KEY_GRANULARITY, granularity );
+					App::HUB().trigger<Events::SelectionGranularityChanged>( granularity );
+				}
+			)
+		);
+		p_registry.registerAction(
+			Selection::setGranularityMoleculeAction(),
+			handler(
+				[]()
+				{
+					const int granularity = toUnderlying( App::Action::Selection::E_GRANULARITY::MOLECULE );
 					SETTINGS().setValue( SETTING_KEY_GRANULARITY, granularity );
 					App::HUB().trigger<Events::SelectionGranularityChanged>( granularity );
 				}

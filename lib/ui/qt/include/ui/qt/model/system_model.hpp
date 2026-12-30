@@ -2,10 +2,13 @@
 
 #include <QAbstractItemModel>
 #include <QString>
+#include <QStringList>
 #include <app/ecs.hpp>
 #include <app/events.hpp>
 #include <core/struct/topology.hpp>
 #include <io/metadata.hpp>
+#include <limits>
+#include <utility>
 #include <vector>
 
 namespace VTX::UI::QT::Model
@@ -19,7 +22,8 @@ namespace VTX::UI::QT::Model
 		enum struct ViewMode : uint8_t
 		{
 			ByChain,
-			ByCategory
+			ByCategory,
+			ByMolecule
 		};
 
 		/**
@@ -99,6 +103,34 @@ namespace VTX::UI::QT::Model
 
 		Index _categoryFromRow( int p_row ) const;
 		int	  _categoryRow( Index p_category ) const;
+
+		/**
+		 * @brief Precomputed hierarchy for ViewMode::ByMolecule.
+		 * Molecules are stored in a std::list: these vectors avoid walking it on every model query.
+		 * - A residue belongs to the molecule containing its first atom.
+		 * - Residues of unbonded atoms (ions, single oxygen waters...) belong to no molecule:
+		 *   they are shown directly under the system, like single residue molecules.
+		 */
+		struct MoleculeTree
+		{
+			static constexpr Index NO_MOLECULE = TypeMax<Index>;
+
+			// Rows under the system, sorted by first atom: MOLECULE or (orphan) RESIDUE items.
+			std::vector<std::pair<Core::Struct::E_SYSTEM_ITEM, Index>> systemRows;
+			std::vector<int>										   moleculeRow;		 // Molecule -> row in system.
+			std::vector<std::vector<Index>>							   moleculeResidues; // Molecule -> residues.
+			QStringList												   moleculeLabels;	 // Molecule -> label.
+			std::vector<Index> residueMolecule; // Residue -> molecule, or NO_MOLECULE.
+			std::vector<int>   residueRow;		// Residue -> row in its parent (molecule or system).
+		};
+
+		std::optional<MoleculeTree> _moleculeTree = std::nullopt;
+
+		/**
+		 * @brief Build the molecule tree. It needs to be called once to display molecules, but it's not built unless
+		 * needed.
+		 */
+		void _buildMoleculeTree();
 	};
 
 } // namespace VTX::UI::QT::Model

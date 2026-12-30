@@ -18,6 +18,7 @@
 #include <core/chemdb/atom.hpp>
 #include <core/chemdb/residue.hpp>
 #include <core/chemdb/secondary_structure.hpp>
+#include <core/struct/molecule.hpp>
 #include <core/struct/property.hpp>
 #include <optional>
 #include <renderer/color.hpp>
@@ -88,11 +89,34 @@ namespace VTX::App::Pass
 			);
 		}
 
+		class AtomIndexToMoleculeIndex
+		{
+		  public:
+			AtomIndexToMoleculeIndex( const Core::Struct::Molecules & p_mols ) : _mols( p_mols ) {}
+
+			size_t operator()( const Index p_atom )
+			{
+				for ( size_t it_molIdx = 0; it_molIdx < _mols.get().molecules.size(); it_molIdx++ )
+				{
+					const auto & mol = _mols.get().molecules[ it_molIdx ];
+					if ( mol.contains( p_atom ) )
+					{
+						return static_cast<size_t>( it_molIdx );
+					}
+				}
+				return TypeMax<size_t>;
+			}
+
+		  private:
+			std::reference_wrapper<const Core::Struct::Molecules> _mols;
+		};
+
 		size_t _applyPropertyColors(
 			const std::span<Renderer::PaletteIndex> p_atoms,
 			const Core::Struct::Topology &			p_topology,
 			const System::Color &					p_color,
-			const Core::Struct::Property * const	p_properties
+			const Core::Struct::Property * const	p_properties,
+			const Core::Struct::Molecules &			p_molecules
 		)
 		{
 			const Renderer::PaletteIndex unknown
@@ -103,9 +127,29 @@ namespace VTX::App::Pass
 			{
 				const System::PropertyColor &		 propertyColor = entry.first;
 				const Core::Struct::IndexRangeList & ranges		   = entry.second;
-				const bool isResidueScope = propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::RESIDUE;
+				std::function<size_t( const Index )> atomIndexToPropertyIndex
+					= []( const Index p_atom ) { return static_cast<size_t>( p_atom ); };
+				switch ( entry.first.scope )
+				{
+				case Core::Struct::E_SYSTEM_ITEM::ATOM: break;
+				case Core::Struct::E_SYSTEM_ITEM::RESIDUE:
+					atomIndexToPropertyIndex = [ & ]( const Index p_atom )
+					{ return static_cast<size_t>( p_topology.atomResidueIndexes[ p_atom ] ); };
+					break;
+				case Core::Struct::E_SYSTEM_ITEM::MOLECULE:
+					if ( not p_molecules.noBonds )
+					{
+						atomIndexToPropertyIndex = AtomIndexToMoleculeIndex( p_molecules );
+					}
+					break;
+				default: break;
+				}
 
-				assert( isResidueScope || propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::ATOM );
+				assert(
+					propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::RESIDUE
+					|| propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::ATOM
+					|| propertyColor.scope == Core::Struct::E_SYSTEM_ITEM::MOLECULE
+				);
 
 				count += ranges.count();
 				for ( const Index atom : ranges )
@@ -117,9 +161,9 @@ namespace VTX::App::Pass
 				{
 					continue;
 				}
-
-				const auto & propertyValues = isResidueScope ? p_properties->residues : p_properties->atoms;
-				const auto	 it				= propertyValues.find( propertyColor.property );
+				const std::unordered_map<std::string, Core::Struct::PropertyValues> & propertyValues
+					= Core::Struct::selectProperty( propertyColor.scope, *p_properties );
+				const auto it = propertyValues.find( propertyColor.property );
 				if ( it == propertyValues.end() )
 				{
 					continue;
@@ -134,7 +178,7 @@ namespace VTX::App::Pass
 						{
 							const auto getValue = [ & ]( const Index p_atom ) -> std::optional<double>
 							{
-								const size_t index = isResidueScope ? p_topology.atomResidueIndexes[ p_atom ] : p_atom;
+								const size_t index = atomIndexToPropertyIndex( p_atom );
 								if ( index >= p_values.size() )
 								{
 									return std::nullopt;
@@ -286,10 +330,11 @@ namespace VTX::App::Pass
 		const std::span<Renderer::PaletteIndex> p_colors
 	) const
 	{
-		const Entity				   entity = Helper::Source::toEntity( p_system );
-		const Core::Struct::Topology & data	  = REG().get<Core::Struct::Topology>( entity );
-		const App::System::Color &	   color  = REG().get<App::System::Color>( entity );
-		[[maybe_unused]] size_t		   count  = 0;
+		const Entity					entity	  = Helper::Source::toEntity( p_system );
+		const Core::Struct::Topology &	data	  = REG().get<Core::Struct::Topology>( entity );
+		const Core::Struct::Molecules & molecules = REG().get<Core::Struct::Molecules>( entity );
+		const App::System::Color &		color	  = REG().get<App::System::Color>( entity );
+		[[maybe_unused]] size_t			count	  = 0;
 
 		assert( p_colors.size() == data.getAtomCount() );
 
@@ -349,7 +394,9 @@ namespace VTX::App::Pass
 			}
 			count += ranges.count();
 		}
-		count += _applyPropertyColors( p_colors, data, color, REG().try_get<Core::Struct::Property>( entity ) );
+		count += _applyPropertyColors(
+			p_colors, data, color, REG().try_get<Core::Struct::Property>( entity ), molecules
+		);
 
 		assert( count == data.getAtomCount() );
 	}

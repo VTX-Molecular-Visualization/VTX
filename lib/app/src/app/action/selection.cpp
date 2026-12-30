@@ -11,6 +11,7 @@
 #include "util/math/transform.hpp"
 #include <cassert>
 #include <cmath>
+#include <core/struct/molecule.hpp>
 #include <optional>
 #include <renderer/renderer.hpp>
 #include <util/action_manager.hpp>
@@ -192,6 +193,31 @@ namespace VTX::App::Action::Selection
 				break;
 			}
 			case E_GRANULARITY::SYSTEM: item = Core::Struct::E_SYSTEM_ITEM::SYSTEM; break;
+			case E_GRANULARITY::MOLECULE:
+			{
+				item				   = Core::Struct::E_SYSTEM_ITEM::ATOM;
+				const auto & molecules = REG().get<Core::Struct::Molecules>( firstEnt );
+				if ( molecules.noBonds )
+				{
+					toSelect.addRange( firstAtomIndex );
+					break;
+				}
+				bool moleculeFound = false;
+				for ( const auto & it_molecule : molecules.molecules )
+				{
+					if ( it_molecule.contains( firstAtomIndex ) )
+					{
+						toSelect	  = it_molecule;
+						moleculeFound = true;
+						break;
+					}
+				}
+				if ( not moleculeFound )
+				{
+					toSelect.addValue( firstAtomIndex );
+				}
+				break;
+			}
 
 			default: assert( false ); return;
 			}
@@ -231,7 +257,27 @@ namespace VTX::App::Action::Selection
 				toSelect.addRange( system.getResidueChainIndex( residueIndex ) );
 				break;
 			case E_GRANULARITY::SYSTEM: item = Core::Struct::E_SYSTEM_ITEM::SYSTEM; break;
-
+			case E_GRANULARITY::MOLECULE:
+			{
+				const auto & molecules = REG().get<Core::Struct::Molecules>( firstEnt );
+				if ( molecules.noBonds )
+				{
+					item = Core::Struct::E_SYSTEM_ITEM::CHAIN;
+					toSelect.addRange( system.getResidueChainIndex( residueIndex ) );
+					break;
+				}
+				item										= Core::Struct::E_SYSTEM_ITEM::ATOM;
+				const Core::Struct::IndexRange residueAtoms = system.getResidueAtomRange( residueIndex );
+				for ( const auto & it_mol : molecules.molecules )
+				{
+					if ( it_mol.intersects( residueAtoms ) )
+					{
+						toSelect.mergeInPlace( it_mol );
+						break;
+					}
+				}
+				break;
+			}
 			default: assert( false ); return;
 			}
 		}
@@ -408,9 +454,9 @@ namespace VTX::App::Action::Selection
 					for ( size_t k = 0; k < systems.size(); ++k )
 					{
 						SystemData & testingSystem = systems[ k ];
-						const Vec3f	 q1			   = &testingSystem == &testedSystem
-														 ? testedSystem.positions[ i ]
-														 : transformPoint( toTestingLocal[ k ], testedSystem.positions[ i ] );
+						const Vec3f	 q1 = &testingSystem == &testedSystem
+											  ? testedSystem.positions[ i ]
+											  : transformPoint( toTestingLocal[ k ], testedSystem.positions[ i ] );
 						// atom i voxel
 						const Util::Math::Grid<Index>::CellPosition cell = testingSystem.grid.gridPosition( q1 );
 						// neighbor voxels loop
@@ -485,9 +531,9 @@ namespace VTX::App::Action::Selection
 					for ( size_t k = 0; k < systems.size(); ++k )
 					{
 						SystemData & testedSystem = systems[ k ];
-						const Vec3f	 q1			  = &testedSystem == &testingSystem
-														? testingSystem.positions[ i ]
-														: transformPoint( toTestedLocal[ k ], testingSystem.positions[ i ] );
+						const Vec3f	 q1 = &testedSystem == &testingSystem
+											  ? testingSystem.positions[ i ]
+											  : transformPoint( toTestedLocal[ k ], testingSystem.positions[ i ] );
 						// atom i voxel
 						const Util::Math::Grid<Index>::CellPosition cell = testedSystem.grid.gridPosition( q1 );
 						// neighbor voxels loop
@@ -595,6 +641,37 @@ namespace VTX::App::Action::Selection
 			}
 			ACTION().execute<SetSelected>( system, Core::Struct::E_SYSTEM_ITEM::ATOM, toSelect, true, true );
 		}
+	}
+
+	void ExtendSelectionToMolecule::execute()
+	{
+		unselectMaskedItems();
+
+		for ( const Entity system : REG().view<Core::Struct::Topology>() )
+		{
+			auto &						 currentSelection = REG().get<App::System::Selection>( system );
+			auto &						 molecules		  = REG().get<Core::Struct::Molecules>( system );
+			Core::Struct::IndexRangeList toSelect;
+			if ( molecules.noBonds )
+			{
+				continue;
+			}
+
+			for ( const auto & it_molecule : molecules.molecules )
+			{
+				for ( const size_t selectedAtom : currentSelection.atoms )
+				{
+					if ( it_molecule.contains( static_cast<Index>( selectedAtom ) ) )
+					{
+						toSelect.mergeInPlace( it_molecule );
+						break;
+					}
+				}
+			}
+			ACTION().execute<SetSelected>( system, Core::Struct::E_SYSTEM_ITEM::ATOM, toSelect, true, true );
+		}
+		unselectMaskedItems(); // This avoid another loop over every single molecule atoms to check if they are visible.
+							   // We select every atoms from molecule then we deselect hidden ones.
 	}
 
 	void InvertSelection::execute()
