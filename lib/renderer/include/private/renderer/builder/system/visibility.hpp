@@ -40,8 +40,7 @@ namespace VTX::Renderer::Builder::System
 			Geometries &			  p_geometries,
 			const Desc::Handle		  p_handle,
 			const float				  p_probeRadius,
-			const E_SES_COMPUTE_MODE  p_computeMode,
-			const RepresentationIndex p_representation
+			const E_SES_COMPUTE_MODE  p_computeMode
 		);
 	};
 } // namespace VTX::Renderer::Builder::System

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "renderer/cache/transparency.hpp"
 #include "renderer/context/context_wrapper.hpp"
 #include "renderer/geometry/geometries.hpp"
 #include "renderer/graph_builder.hpp"
@@ -26,7 +27,8 @@ namespace VTX::Renderer::Builder
 		bool				  enablePixelize			= false;
 		bool				  enableCRT					= false;
 		bool				  enableEnvironment			= false;
-		uint				  environmentFaceSize		= 1;
+		uint32_t			  environmentFaceSize		= 1;
+		Cache::Transparency	  transparency;
 
 		bool operator==( const PipelineConfig & ) const = default;
 	};
@@ -38,17 +40,24 @@ namespace VTX::Renderer::Builder
 
 	struct RenderGraphRuntime
 	{
-		static PipelineConfig pipelineConfig( const GraphicsConfig & );
+		static PipelineConfig pipelineConfig( const GraphicsConfig &, const Cache::Transparency & );
 
-		static bool refreshGraph( const GraphicsConfig &,
-								  std::optional<PipelineConfig> &,
-								  RenderGraph &,
-								  Desc::RenderQueue &,
-								  const Layouts &,
-								  const Geometries & );
+		static bool refreshGraph(
+			const GraphicsConfig &,
+			const Cache::Transparency &,
+			std::optional<PipelineConfig> &,
+			RenderGraph &,
+			Desc::RenderQueue &,
+			const Layouts &,
+			const Geometries &
+		);
 
-		static void rebuildCommandBuffer( Context::ContextWrapper &,
-										  const Desc::RenderQueue &,
-										  const Desc::Resources & );
+		static void compileTransparency( Context::ContextWrapper & );
+
+		static void rebuildCommandBuffer(
+			Context::ContextWrapper &,
+			const Desc::RenderQueue &,
+			const Desc::Resources &
+		);
 	};
 } // namespace VTX::Renderer::Builder

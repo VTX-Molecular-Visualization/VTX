@@ -25,11 +25,13 @@ namespace VTX::Renderer::Builder::PostProcess
 				.out( Desc::Key { PASS } )
 				.program( Desc::Key { PASS } )
 				.shader( "pixelize.slang" )
-				.uniform( "size",
-						  Config::PIXELIZE_SIZE_DEFAULT,
-						  std::pair { static_cast<double>( Config::PIXELIZE_SIZE_MIN ),
-									  static_cast<double>( Config::PIXELIZE_SIZE_MAX ) } )
-				.uniform( "background", static_cast<unsigned int>( Config::PIXELIZE_BACKGROUND_DEFAULT ) )
+				.uniform(
+					"size",
+					Config::PIXELIZE_SIZE_DEFAULT,
+					std::pair { static_cast<double>( Config::PIXELIZE_SIZE_MIN ),
+								static_cast<double>( Config::PIXELIZE_SIZE_MAX ) }
+				)
+				.uniform( "background", static_cast<uint32_t>( Config::PIXELIZE_BACKGROUND_DEFAULT ) )
 				.endProgram()
 				.endPass();
 

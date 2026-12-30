@@ -174,12 +174,23 @@ namespace VTX::Renderer::Desc
 	enum struct E_SETTING : uint8_t
 	{
 		VTX_ENUM_ENABLE_BITMASK,
-		CLEAR_COLOR	   = 1u << 0,
-		CLEAR_DEPTH	   = 1u << 1,
-		ENABLE_DEPTH   = 1u << 2,
-		SRGB		   = 1u << 3,
-		BLEND_ADDITIVE = 1u << 4
+		CLEAR_COLOR	 = 1u << 0,
+		CLEAR_DEPTH	 = 1u << 1,
+		ENABLE_DEPTH = 1u << 2,
+		SRGB		 = 1u << 3
 	};
+
+	/**
+	 * @brief All blending modes.
+	 */
+	enum struct E_BLEND : uint8_t
+	{
+		NONE,
+		ADDITIVE,
+		MAX
+	};
+
+	inline constexpr size_t MAX_COLOR_OUTPUTS = 8;
 
 	/**
 	 * @brief Memory barriers required after a compute dispatch.
@@ -351,7 +362,7 @@ namespace VTX::Renderer::Desc
 		E_BUFFER_ACCESS			  access	 = E_BUFFER_ACCESS::NONE;
 		E_UPDATE_FREQUENCY		  frequency	 = E_UPDATE_FREQUENCY::STATIC;
 		std::vector<UniformValue> values;
-		std::optional<Key>		  parameter	 = std::nullopt;
+		std::optional<Key>		  parameter = std::nullopt;
 	};
 
 	/**
@@ -363,6 +374,7 @@ namespace VTX::Renderer::Desc
 		Key				   primary;
 		std::optional<Key> secondary;
 		std::optional<Key> parameter = std::nullopt;
+		E_BLEND			   blend	 = E_BLEND::NONE;
 	};
 
 	/**
@@ -485,6 +497,7 @@ namespace VTX::Renderer::Desc
 	{
 		Key								name;
 		FilePath						shader;
+		std::vector<Key>				entryPoints;
 		std::vector<UniformValue>		uniforms;
 		std::optional<DrawCall>			drawCall;
 		std::optional<Dispatch>			dispatch;
@@ -557,6 +570,17 @@ namespace VTX::Renderer::Desc
 		default: assert( false ); return 0;
 		}
 	}
+
+	/**
+	 * @brief Check if a format is a depth format.
+	 */
+	constexpr bool isDepth( const E_FORMAT p_format ) noexcept { return p_format == E_FORMAT::DEPTH_COMPONENT32F; }
+
+	/**
+	 * @brief Check if a format is an integer format.
+	 */
+	constexpr bool isInteger( const E_FORMAT p_format ) noexcept
+	{ return p_format == E_FORMAT::RG32UI || p_format == E_FORMAT::RGBA32UI; }
 
 	/**
 	 * @brief Descriptor hash functions.

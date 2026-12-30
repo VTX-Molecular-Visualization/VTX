@@ -70,7 +70,7 @@ namespace VTX::Renderer
 	constexpr float SES_PROBE_RADIUS_MAX	 = 2.f;
 
 	constexpr float OPACITY_DEFAULT = 1.f;
-	constexpr float OPACITY_MIN		= 0.f;
+	constexpr float OPACITY_MIN		= 0.1f;
 	constexpr float OPACITY_MAX		= 1.f;
 
 	using RepresentationIndex = uint8_t;

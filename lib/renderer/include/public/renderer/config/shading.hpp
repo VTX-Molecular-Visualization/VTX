@@ -37,9 +37,9 @@ namespace VTX::Renderer::Config
 	constexpr float				SHININESS_DEFAULT			 = 32.f;
 	constexpr float				SHININESS_MIN				 = 0.f;
 	constexpr float				SHININESS_MAX				 = 128.f;
-	constexpr uint				TOON_STEPS_DEFAULT			 = 4;
-	constexpr uint				TOON_STEPS_MIN				 = 1;
-	constexpr uint				TOON_STEPS_MAX				 = 15;
+	constexpr uint32_t			TOON_STEPS_DEFAULT			 = 4;
+	constexpr uint32_t			TOON_STEPS_MIN				 = 1;
+	constexpr uint32_t			TOON_STEPS_MAX				 = 15;
 	constexpr float				LIGHT_INTENSITY_DEFAULT		 = 2.f;
 	constexpr float				LIGHT_INTENSITY_MIN			 = 0.f;
 	constexpr float				LIGHT_INTENSITY_MAX			 = 10.f;
@@ -62,17 +62,17 @@ namespace VTX::Renderer::Config
 
 	struct Shading
 	{
-		E_SHADING				mode = SHADING_MODE_DEFAULT;
-		Util::Color::Rgba		colorLight = COLOR_LIGHT_DEFAULT;
-		Util::Color::Rgba		colorBackground = COLOR_BACKGROUND_DEFAULT;
+		E_SHADING				mode			 = SHADING_MODE_DEFAULT;
+		Util::Color::Rgba		colorLight		 = COLOR_LIGHT_DEFAULT;
+		Util::Color::Rgba		colorBackground	 = COLOR_BACKGROUND_DEFAULT;
 		float					specularFactor	 = SPECULAR_FACTOR_DEFAULT;
 		float					shininess		 = SHININESS_DEFAULT;
-		uint					toonSteps		 = TOON_STEPS_DEFAULT;
+		uint32_t				toonSteps		 = TOON_STEPS_DEFAULT;
 		float					lightIntensity	 = LIGHT_INTENSITY_DEFAULT;
 		float					ambientIntensity = AMBIENT_INTENSITY_DEFAULT;
 		E_BACKGROUND_MODE		backgroundMode	 = BACKGROUND_MODE_DEFAULT;
 		std::optional<FilePath> environmentPath;
-		uint					environmentFaceSize = 1024;
+		uint32_t				environmentFaceSize = 1024;
 		float					skyboxIntensity		= SKYBOX_INTENSITY_DEFAULT;
 		float					iblIntensity		= IBL_INTENSITY_DEFAULT;
 		float					environmentRotation = ENVIRONMENT_ROTATION_DEFAULT;
@@ -80,14 +80,15 @@ namespace VTX::Renderer::Config
 
 		void clamp()
 		{
-			specularFactor		= Util::Math::clamp( specularFactor, SPECULAR_FACTOR_MIN, SPECULAR_FACTOR_MAX );
-			shininess			= Util::Math::clamp( shininess, SHININESS_MIN, SHININESS_MAX );
-			toonSteps			= Util::Math::clamp( toonSteps, TOON_STEPS_MIN, TOON_STEPS_MAX );
-			lightIntensity		= Util::Math::clamp( lightIntensity, LIGHT_INTENSITY_MIN, LIGHT_INTENSITY_MAX );
-			ambientIntensity	= Util::Math::clamp( ambientIntensity, AMBIENT_INTENSITY_MIN, AMBIENT_INTENSITY_MAX );
-			skyboxIntensity		= Util::Math::clamp( skyboxIntensity, SKYBOX_INTENSITY_MIN, SKYBOX_INTENSITY_MAX );
-			iblIntensity		= Util::Math::clamp( iblIntensity, IBL_INTENSITY_MIN, IBL_INTENSITY_MAX );
-			environmentRotation = Util::Math::clamp( environmentRotation, ENVIRONMENT_ROTATION_MIN, ENVIRONMENT_ROTATION_MAX );
+			specularFactor	 = Util::Math::clamp( specularFactor, SPECULAR_FACTOR_MIN, SPECULAR_FACTOR_MAX );
+			shininess		 = Util::Math::clamp( shininess, SHININESS_MIN, SHININESS_MAX );
+			toonSteps		 = Util::Math::clamp( toonSteps, TOON_STEPS_MIN, TOON_STEPS_MAX );
+			lightIntensity	 = Util::Math::clamp( lightIntensity, LIGHT_INTENSITY_MIN, LIGHT_INTENSITY_MAX );
+			ambientIntensity = Util::Math::clamp( ambientIntensity, AMBIENT_INTENSITY_MIN, AMBIENT_INTENSITY_MAX );
+			skyboxIntensity	 = Util::Math::clamp( skyboxIntensity, SKYBOX_INTENSITY_MIN, SKYBOX_INTENSITY_MAX );
+			iblIntensity	 = Util::Math::clamp( iblIntensity, IBL_INTENSITY_MIN, IBL_INTENSITY_MAX );
+			environmentRotation
+				= Util::Math::clamp( environmentRotation, ENVIRONMENT_ROTATION_MIN, ENVIRONMENT_ROTATION_MAX );
 		}
 	};
 } // namespace VTX::Renderer::Config

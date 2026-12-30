@@ -16,7 +16,7 @@ namespace VTX::Renderer::Baker
 	namespace
 	{
 		constexpr ktx_uint32_t VK_FORMAT_R16G16B16A16_SFLOAT = 97;
-		constexpr uint		   KTX_ZSTD_COMPRESSION_LEVEL	 = 10;
+		constexpr uint32_t	   KTX_ZSTD_COMPRESSION_LEVEL	 = 10;
 		constexpr size_t	   THUMBNAIL_WIDTH				 = 256;
 		constexpr size_t	   THUMBNAIL_HEIGHT				 = 128;
 		constexpr size_t	   ENVIRONMENT_FACE_COUNT		 = 6;
@@ -76,7 +76,10 @@ namespace VTX::Renderer::Baker
 			}
 		}
 
-		std::vector<EnvironmentTexel> _buildCubemap( const Util::Image::FloatImage & p_image, const uint p_faceSize )
+		std::vector<EnvironmentTexel> _buildCubemap(
+			const Util::Image::FloatImage & p_image,
+			const uint32_t					p_faceSize
+		)
 		{
 			if ( p_image.width != p_image.height * 2 )
 			{
@@ -93,9 +96,9 @@ namespace VTX::Renderer::Baker
 			);
 			for ( size_t face = 0; face < ENVIRONMENT_FACE_COUNT; ++face )
 			{
-				for ( uint y = 0; y < p_faceSize; ++y )
+				for ( uint32_t y = 0; y < p_faceSize; ++y )
 				{
-					for ( uint x = 0; x < p_faceSize; ++x )
+					for ( uint32_t x = 0; x < p_faceSize; ++x )
 					{
 						const float u
 							= 2.f * ( static_cast<float>( x ) + 0.5f ) / static_cast<float>( p_faceSize ) - 1.f;
@@ -166,7 +169,7 @@ namespace VTX::Renderer::Baker
 		bool _writeCubemapToKtx(
 			const FilePath &					  p_outputPath,
 			const std::vector<EnvironmentTexel> & p_cubemap,
-			const uint							  p_faceSize
+			const uint32_t						  p_faceSize
 		)
 		{
 			ktxTextureCreateInfo textureInfo = {};
@@ -230,7 +233,7 @@ namespace VTX::Renderer::Baker
 			return true;
 		}
 
-		std::vector<EnvironmentTexel> _loadCubemapKtx( const FilePath & p_path, const uint p_faceSize )
+		std::vector<EnvironmentTexel> _loadCubemapKtx( const FilePath & p_path, const uint32_t p_faceSize )
 		{
 			ktxTexture2 *	 texture = nullptr;
 			ktx_error_code_e result	 = ktxTexture2_CreateFromNamedFile(
@@ -290,13 +293,13 @@ namespace VTX::Renderer::Baker
 		return extension == ".hdr" || extension == ".exr";
 	}
 
-	std::vector<EnvironmentTexel> buildEnvironmentCubemap( const FilePath & p_path, const uint p_faceSize )
+	std::vector<EnvironmentTexel> buildEnvironmentCubemap( const FilePath & p_path, const uint32_t p_faceSize )
 	{ return _buildCubemap( Util::Image::readFloatImage( p_path ), p_faceSize ); }
 
-	std::vector<EnvironmentTexel> loadEnvironmentCubemapKtx( const FilePath & p_path, const uint p_faceSize )
+	std::vector<EnvironmentTexel> loadEnvironmentCubemapKtx( const FilePath & p_path, const uint32_t p_faceSize )
 	{ return _loadCubemapKtx( p_path, p_faceSize ); }
 
-	bool bakeEnvironmentMapToKtx( const FilePath & p_path, const FilePath & p_outputPath, const uint p_faceSize )
+	bool bakeEnvironmentMapToKtx( const FilePath & p_path, const FilePath & p_outputPath, const uint32_t p_faceSize )
 	{
 		Util::Image::FloatImage		  image;
 		std::vector<EnvironmentTexel> cubemap;

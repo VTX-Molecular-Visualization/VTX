@@ -1,12 +1,13 @@
 #pragma once
 
 #include "renderer/binary_buffer.hpp"
+#include "renderer/builder/transparency.hpp"
 #include "renderer/config/outline.hpp"
 #include "renderer/context/context_wrapper.hpp"
 #include "renderer/graph_builder.hpp"
 #include <string_view>
-#include <util/math.hpp>
 #include <util/constants.hpp>
+#include <util/math.hpp>
 #include <utility>
 
 namespace VTX::Renderer::Builder::PostProcess
@@ -22,16 +23,22 @@ namespace VTX::Renderer::Builder::PostProcess
 				.as( "color" )
 				.in( "Depth" )
 				.as( "depth" )
+				.in( Desc::Key { Transparency::FRONT_DISTANCE } )
+				.as( "frontDepth" )
 				.out( Desc::Key { PASS } )
 				.program( Desc::Key { PASS } )
 				.shader( "outline.slang" )
 				.uniform( "color", COLOR_WHITE.toLinear() )
-				.uniform( "sensitivity",
-						  Config::OUTLINE_SENSITIVITY_DEFAULT,
-						  std::pair { Config::OUTLINE_SENSITIVITY_MIN, Config::OUTLINE_SENSITIVITY_MAX } )
-				.uniform( "thickness",
-						  Config::OUTLINE_THICKNESS_DEFAULT,
-						  std::pair { Config::OUTLINE_THICKNESS_MIN, Config::OUTLINE_THICKNESS_MAX } )
+				.uniform(
+					"sensitivity",
+					Config::OUTLINE_SENSITIVITY_DEFAULT,
+					std::pair { Config::OUTLINE_SENSITIVITY_MIN, Config::OUTLINE_SENSITIVITY_MAX }
+				)
+				.uniform(
+					"thickness",
+					Config::OUTLINE_THICKNESS_DEFAULT,
+					std::pair { Config::OUTLINE_THICKNESS_MIN, Config::OUTLINE_THICKNESS_MAX }
+				)
 				.endProgram()
 				.endPass();
 

@@ -15,7 +15,7 @@ namespace VTX::Renderer::Builder::State
 		buffer.write( p_data.clipInfos );
 		buffer.write( p_data.resolution );
 		buffer.write( Vec2i() );
-		buffer.write( static_cast<uint>( p_data.isPerspective ) );
+		buffer.write( static_cast<uint32_t>( p_data.isPerspective ) );
 		buffer.write( p_data.tanHalfFov );
 		buffer.close();
 

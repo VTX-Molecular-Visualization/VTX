@@ -11,15 +11,15 @@ namespace VTX::Renderer::Config
 	constexpr float			OUTLINE_SENSITIVITY_DEFAULT = 0.5f;
 	constexpr float			OUTLINE_SENSITIVITY_MIN		= 0.f;
 	constexpr float			OUTLINE_SENSITIVITY_MAX		= 1.f;
-	constexpr uint			OUTLINE_THICKNESS_DEFAULT	= 1;
-	constexpr uint			OUTLINE_THICKNESS_MIN		= 1;
-	constexpr uint			OUTLINE_THICKNESS_MAX		= 5;
+	constexpr uint32_t		OUTLINE_THICKNESS_DEFAULT	= 1;
+	constexpr uint32_t		OUTLINE_THICKNESS_MIN		= 1;
+	constexpr uint32_t		OUTLINE_THICKNESS_MAX		= 5;
 
 	struct Outline
 	{
-		Util::Color::Rgba color = COLOR_OUTLINE_DEFAULT;
+		Util::Color::Rgba color		  = COLOR_OUTLINE_DEFAULT;
 		float			  sensitivity = OUTLINE_SENSITIVITY_DEFAULT;
-		uint			  thickness = OUTLINE_THICKNESS_DEFAULT;
+		uint32_t		  thickness	  = OUTLINE_THICKNESS_DEFAULT;
 
 		void clamp()
 		{

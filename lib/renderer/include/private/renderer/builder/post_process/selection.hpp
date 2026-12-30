@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer/binary_buffer.hpp"
+#include "renderer/builder/transparency.hpp"
 #include "renderer/config/selection.hpp"
 #include "renderer/context/context_wrapper.hpp"
 #include "renderer/graph_builder.hpp"
@@ -22,6 +23,8 @@ namespace VTX::Renderer::Builder::PostProcess
 				.as( "color" )
 				.in( "Depth" )
 				.as( "depth" )
+				.in( Desc::Key { Transparency::SELECTION } )
+				.as( "transparentSelection" )
 				.out( Desc::Key { PASS } )
 				.program( Desc::Key { PASS } )
 				.shader( "selection.slang" )

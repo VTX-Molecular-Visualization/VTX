@@ -23,7 +23,7 @@ namespace VTX::Renderer
 	{ return Desc::E_TYPE::FLOAT; }
 
 	template<>
-	constexpr Desc::E_TYPE uniformTypeOf<unsigned int>()
+	constexpr Desc::E_TYPE uniformTypeOf<uint32_t>()
 	{ return Desc::E_TYPE::UINT; }
 
 	template<>
@@ -225,6 +225,11 @@ namespace VTX::Renderer
 		ProgramBuilder & shader( const FilePath & );
 
 		/**
+		 * @brief entryPoints().
+		 */
+		ProgramBuilder & entryPoints( std::initializer_list<Desc::Key> );
+
+		/**
 		 * @brief uniform().
 		 */
 		ProgramBuilder & uniform( const Desc::UniformValue & );
@@ -314,6 +319,11 @@ namespace VTX::Renderer
 		 * @brief as().
 		 */
 		PassBuilder & as( const Desc::Key & );
+
+		/**
+		 * @brief clear().
+		 */
+		PassBuilder & blend( Desc::E_BLEND );
 
 		/**
 		 * @brief settings().
