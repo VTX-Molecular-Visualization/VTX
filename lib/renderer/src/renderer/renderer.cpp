@@ -64,7 +64,6 @@ namespace VTX::Renderer
 		try
 		{
 			_rebuildCommandBuffer();
-			Builder::RenderGraphRuntime::compileTransparency( _impl->context );
 			_markDirty( E_RENDERER_DIRTY::ENVIRONMENT );
 			_impl->context.fillInfos( _impl->infos );
 			if ( onReady )

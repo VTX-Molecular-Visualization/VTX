@@ -238,14 +238,29 @@ TEST_CASE( "RenderGraph: transparency passes and textures only exist when enable
 	CHECK( hasPass( queue, "TransparencyComposite" ) );
 	CHECK( graph.getResources().textures.contains( "TransparencyAccumulation" ) );
 
-	for ( const Pass * const pass : queue )
+	const auto checkProgram = [ & ]( const Key & p_pass, const Key & p_program, const Key & p_fragmentEntryPoint )
 	{
-		if ( pass->name == "TransparencyFront" || pass->name == "Transparency" )
-		{
-			REQUIRE( pass->programs.size() == 1 );
-			CHECK( pass->programs.front().name == pass->name + ".Sphere" );
-		}
-	}
+		const auto it
+			= std::ranges::find_if( queue, [ & ]( const Pass * const p_other ) { return p_other->name == p_pass; } );
+		REQUIRE( it != queue.end() );
+		REQUIRE( ( *it )->programs.size() == 1 );
+		CHECK( ( *it )->programs.front().name == p_program );
+		CHECK(
+			( *it )->programs.front().entryPoints == std::vector<Key> { "vertexTransparent", p_fragmentEntryPoint }
+		);
+	};
+
+	cfg.shadingMode = Config::E_SHADING::TOON;
+	graph.set( Builder::DefaultRenderGraph::build( cfg, Layouts {}, Geometries {} ) );
+	REQUIRE_NOTHROW( queue = graph.build() );
+	checkProgram( "TransparencyFront", "TransparencyFront.Sphere", "fragmentFront" );
+	checkProgram( "Transparency", "Transparency.Toon.Sphere", "fragmentTransparentToon" );
+
+	cfg.shadingMode = Config::E_SHADING::PBR;
+	graph.set( Builder::DefaultRenderGraph::build( cfg, Layouts {}, Geometries {} ) );
+	REQUIRE_NOTHROW( queue = graph.build() );
+	checkProgram( "TransparencyFront", "TransparencyFront.Sphere", "fragmentFront" );
+	checkProgram( "Transparency", "Transparency.PBR.Sphere", "fragmentTransparentPBR" );
 }
 
 TEST_CASE( "GraphBuilder: compute dispatch pass builds", "[renderer][graph]" )

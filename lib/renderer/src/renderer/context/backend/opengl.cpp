@@ -517,6 +517,9 @@ namespace VTX::Renderer::Context::Backend
 			return std::nullopt;
 		}
 
+		assert( _programs.descriptor( p_program.name ).shader == p_program.shader );
+		assert( _programs.descriptor( p_program.name ).entryPoints == p_program.entryPoints );
+
 		return _programs.handle( p_program.name );
 	}
 

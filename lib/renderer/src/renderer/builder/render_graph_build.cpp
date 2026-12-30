@@ -546,7 +546,7 @@ namespace VTX::Renderer::Builder
 		Desc::Key postTransparency { PostProcess::Shading::OUTPUT };
 		if ( p_config.transparency.any() )
 		{
-			postTransparency = Transparency::build( g, postTransparency, p_config.transparency );
+			postTransparency = Transparency::build( g, postTransparency, p_config.transparency, p_config.shadingMode );
 		}
 		else
 		{
@@ -652,17 +652,6 @@ namespace VTX::Renderer::Builder
 		p_currentConfig = config;
 
 		return true;
-	}
-
-	void RenderGraphRuntime::compileTransparency( Context::ContextWrapper & p_context )
-	{
-		GraphBuilder builder;
-		Transparency::build(
-			builder,
-			Desc::Key { PostProcess::Shading::OUTPUT },
-			Cache::Transparency { .sphere = true, .cylinder = true, .ribbon = true, .ses = true }
-		);
-		p_context.compilePrograms( builder.passes );
 	}
 
 	void RenderGraphRuntime::rebuildCommandBuffer(

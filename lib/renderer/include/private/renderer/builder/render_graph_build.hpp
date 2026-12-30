@@ -52,8 +52,6 @@ namespace VTX::Renderer::Builder
 			const Geometries &
 		);
 
-		static void compileTransparency( Context::ContextWrapper & );
-
 		static void rebuildCommandBuffer(
 			Context::ContextWrapper &,
 			const Desc::RenderQueue &,

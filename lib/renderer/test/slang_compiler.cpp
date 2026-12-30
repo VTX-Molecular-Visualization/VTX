@@ -99,12 +99,25 @@ TEST_CASE( "SlangCompiler: selected entry points only expose the parameters they
 	SECTION( "Transparent" )
 	{
 		CompiledProgram program;
-		REQUIRE_NOTHROW( program = compileSphere( { "vertexTransparent", "fragmentTransparent" } ) );
+		REQUIRE_NOTHROW( program = compileSphere( { "vertexTransparent", "fragmentTransparentDiffuse" } ) );
 
 		const std::set<std::string> names = parameterNames( program );
 		CHECK( names.contains( "depth" ) );
 		CHECK( names.contains( "frontDepth" ) );
 		CHECK( names.contains( "shading" ) );
+		CHECK_FALSE( names.contains( "environment" ) );
+		CHECK_FALSE( names.contains( "materialAlbedo" ) );
+	}
+
+	SECTION( "Transparent PBR" )
+	{
+		CompiledProgram program;
+		REQUIRE_NOTHROW( program = compileSphere( { "vertexTransparent", "fragmentTransparentPBR" } ) );
+
+		const std::set<std::string> names = parameterNames( program );
+		CHECK( names.contains( "shading" ) );
+		CHECK( names.contains( "environment" ) );
+		CHECK( names.contains( "materialAlbedo" ) );
 	}
 
 	SECTION( "Unknown entry point" )

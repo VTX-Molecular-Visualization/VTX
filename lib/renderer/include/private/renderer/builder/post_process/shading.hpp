@@ -33,18 +33,21 @@ namespace VTX::Renderer::Builder::PostProcess
 		static constexpr std::string_view MATERIAL_EMISSIVE_TEXTURE	 = "MaterialEmissiveMap";
 		static constexpr std::string_view MATERIAL_TEXTURE_SAMPLER	 = "MaterialMapSampler";
 
-		static Desc::Key programName( const Config::E_SHADING p_mode )
+		static Desc::Key modeName( const Config::E_SHADING p_mode )
 		{
 			switch ( p_mode )
 			{
-			case Config::E_SHADING::DIFFUSE: return "Shading.Diffuse";
-			case Config::E_SHADING::GLOSSY: return "Shading.Glossy";
-			case Config::E_SHADING::TOON: return "Shading.Toon";
-			case Config::E_SHADING::FLAT: return "Shading.Flat";
-			case Config::E_SHADING::PBR: return "Shading.PBR";
-			default: assert( false ); return "Shading.Invalid";
+			case Config::E_SHADING::DIFFUSE: return "Diffuse";
+			case Config::E_SHADING::GLOSSY: return "Glossy";
+			case Config::E_SHADING::TOON: return "Toon";
+			case Config::E_SHADING::FLAT: return "Flat";
+			case Config::E_SHADING::PBR: return "PBR";
+			default: assert( false ); return "Invalid";
 			}
 		}
+
+		static Desc::Key programName( const Config::E_SHADING p_mode )
+		{ return Desc::Key { PASS } + "." + modeName( p_mode ); }
 
 		static FilePath fragmentShader( const Config::E_SHADING p_mode )
 		{
@@ -154,8 +157,7 @@ namespace VTX::Renderer::Builder::PostProcess
 					  "materialTextureScale",
 					  MATERIAL_TEXTURE_SCALE_DEFAULT,
 					  std::pair { MATERIAL_TEXTURE_SCALE_MIN, MATERIAL_TEXTURE_SCALE_MAX }
-				  ),
-				  makeUniform( "lightingMode", static_cast<uint32_t>( 0 ) ) },
+				  ) },
 				Desc::Key { CONFIG_PARAMETER }
 			);
 
@@ -221,17 +223,6 @@ namespace VTX::Renderer::Builder::PostProcess
 			buffer.write( p_config.material.roughness );
 			buffer.write( p_config.material.opacity );
 			buffer.write( p_config.material.textureScale );
-
-			static_assert(
-				static_cast<uint32_t>( Config::E_SHADING::DIFFUSE ) == 0
-					&& static_cast<uint32_t>( Config::E_SHADING::GLOSSY ) == 1
-					&& static_cast<uint32_t>( Config::E_SHADING::TOON ) == 2
-					&& static_cast<uint32_t>( Config::E_SHADING::FLAT ) == 3
-					&& static_cast<uint32_t>( Config::E_SHADING::PBR ) == 4
-					&& static_cast<uint32_t>( Config::E_SHADING::COUNT ) == 5,
-				"E_SHADING must match the LIGHTING_MODE_* constants of shading/lighting.slang."
-			);
-			buffer.write( static_cast<uint32_t>( p_config.mode ) );
 			buffer.close();
 
 			p_context.setBuffer( Desc::Key { CONFIG_BUFFER }, buffer.bytes() );

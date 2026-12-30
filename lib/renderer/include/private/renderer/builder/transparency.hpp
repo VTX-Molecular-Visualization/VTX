@@ -27,7 +27,8 @@ namespace VTX::Renderer::Builder
 		static Desc::Key build(
 			GraphBuilder &				p_graph,
 			const Desc::Key &			p_input,
-			const Cache::Transparency & p_transparency
+			const Cache::Transparency & p_transparency,
+			const Config::E_SHADING		p_mode
 		)
 		{
 			using namespace Desc;
@@ -68,7 +69,10 @@ namespace VTX::Renderer::Builder
 				.blend( E_BLEND::ADDITIVE )
 				.out( Key { SELECTION } )
 				.blend( E_BLEND::MAX );
-			_addPrimitives( transparentPass, PASS, "fragmentTransparent", p_transparency );
+			const Key modeName = PostProcess::Shading::modeName( p_mode );
+			_addPrimitives(
+				transparentPass, Key { PASS } + "." + modeName, "fragmentTransparent" + modeName, p_transparency
+			);
 			transparentPass.endPass();
 
 			p_graph.pass( Key { COMPOSITE } )
