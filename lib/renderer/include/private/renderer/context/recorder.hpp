@@ -326,6 +326,9 @@ namespace VTX::Renderer::Context
 			return { _backend.width(), _backend.height() };
 		}
 
+		/**
+		 * @brief Set the color outputs of a pass.
+		 */
 		static void _setColorOutputs(
 			const Desc::Pass &		p_pass,
 			const Desc::Resources & p_resources,

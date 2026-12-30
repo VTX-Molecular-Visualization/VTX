@@ -379,8 +379,8 @@ namespace VTX::Renderer::Desc
 		DrawIndirectCommand command {};
 		uint32_t			idModel		 = 0;
 		uint32_t			vertexOffset = 0;
-		uint32_t			padding1	 = 0;
-		uint32_t			padding2	 = 0;
+		uint32_t			data0		 = 0;
+		uint32_t			data1		 = 0;
 	};
 
 	/**
@@ -401,9 +401,9 @@ namespace VTX::Renderer::Desc
 	struct DrawIndexedIndirectRecord
 	{
 		DrawIndexedIndirectCommand command {};
-		uint32_t				   idModel	= 0;
-		uint32_t				   padding0 = 0;
-		uint32_t				   padding1 = 0;
+		uint32_t				   idModel = 0;
+		uint32_t				   data0   = 0;
+		uint32_t				   data1   = 0;
 	};
 
 	/**

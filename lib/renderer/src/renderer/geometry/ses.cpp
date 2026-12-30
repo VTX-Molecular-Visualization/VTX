@@ -135,7 +135,7 @@ namespace VTX::Renderer::Geometry
 			{
 				try
 				{
-					p_context.unregisterInteropBuffer( Desc::E_INTEROP_API::CUDA, buffer );
+					p_context.unregisterInteropBuffer( Context::E_INTEROP_API::CUDA, buffer );
 				}
 				catch ( const std::exception & p_e )
 				{
@@ -147,15 +147,15 @@ namespace VTX::Renderer::Geometry
 		}
 
 		SESDetail::CudaBufferView _view(
-			const Desc::InteropBufferMapping & p_mapping,
-			const size_t					   p_offset,
-			const size_t					   p_elementSize
+			const Context::InteropBufferMapping & p_mapping,
+			const size_t						  p_offset,
+			const size_t						  p_elementSize
 		)
 		{ return SESDetail::CudaBufferView { p_mapping.devicePtr, p_mapping.size, p_offset * p_elementSize }; }
 
 		SESDetail::SesdfOutputBuffers _outputBuffers(
-			std::span<const Desc::InteropBufferMapping> p_mappings,
-			const SES::PoolSizes &						p_offsets
+			std::span<const Context::InteropBufferMapping> p_mappings,
+			const SES::PoolSizes &						   p_offsets
 		)
 		{
 			assert( p_mappings.size() == SURFACE_BUFFERS.size() );
@@ -226,18 +226,15 @@ namespace VTX::Renderer::Geometry
 	} // namespace
 
 	void SES::PatchGeometry::construct(
-		const SurfaceID			  p_surface,
-		const Desc::Handle		  p_system,
-		const uint32_t			  p_offset,
-		const uint32_t			  p_count,
-		const RepresentationIndex p_representation
+		const SurfaceID	   p_surface,
+		const Desc::Handle p_system,
+		const uint32_t	   p_offset,
+		const uint32_t	   p_count
 	)
 	{
 		std::vector<Indice> indices( p_count );
 		std::iota( indices.begin(), indices.end(), 0 );
-		_data.insert_or_assign(
-			p_surface, Data { p_system, p_representation, p_offset, p_count, std::move( indices ) }
-		);
+		_data.insert_or_assign( p_surface, Data { p_system, 0, 0, p_offset, p_count, std::move( indices ) } );
 	}
 
 	void SES::PatchGeometry::remove( const SurfaceID p_surface ) { _data.erase( p_surface ); }
@@ -268,6 +265,18 @@ namespace VTX::Renderer::Geometry
 		const auto it = _data.find( p_surface );
 		assert( it != _data.end() );
 		it->second.indices = std::move( p_indices );
+	}
+
+	void SES::PatchGeometry::setRepresentation(
+		const SurfaceID			  p_surface,
+		const RepresentationIndex p_representation,
+		const RepresentationIndex p_opacityRepresentation
+	)
+	{
+		const auto it = _data.find( p_surface );
+		assert( it != _data.end() );
+		it->second.representation		 = p_representation;
+		it->second.opacityRepresentation = p_opacityRepresentation;
 	}
 
 	void SES::PatchGeometry::resize( Context::ContextWrapper & p_context, const uint32_t p_capacity ) const
@@ -319,11 +328,14 @@ namespace VTX::Renderer::Geometry
 
 			const uint32_t vertexCount	= static_cast<uint32_t>( data.indices.size() ) * verticesPerIndex;
 			const uint32_t baseInstance = static_cast<uint32_t>( records.size() );
-			records.emplace_back( Desc::DrawIndirectRecord {
-				Desc::DrawIndirectCommand { vertexCount, 1, data.offset * verticesPerIndex, baseInstance },
-				static_cast<uint32_t>( data.system ),
-				0,
-				static_cast<uint32_t>( data.representation ) } );
+			records.emplace_back(
+				Desc::DrawIndirectRecord {
+					Desc::DrawIndirectCommand { vertexCount, 1, data.offset * verticesPerIndex, baseInstance },
+					static_cast<uint32_t>( data.system ),
+					0,
+					static_cast<uint32_t>( data.representation ),
+					static_cast<uint32_t>( data.opacityRepresentation ) }
+			);
 		}
 
 		return records;
@@ -357,8 +369,7 @@ namespace VTX::Renderer::Geometry
 		std::span<const Vec3f>		   p_positions,
 		const uint32_t				   p_inputAtomOffset,
 		const float					   p_probeRadius,
-		const E_SES_COMPUTE_MODE	   p_computeMode,
-		const RepresentationIndex	   p_representation
+		const E_SES_COMPUTE_MODE	   p_computeMode
 	)
 	{
 		std::array<std::vector<Index>, SES_CATEGORY_FLAGS.size()> atomsByCategory;
@@ -419,15 +430,7 @@ namespace VTX::Renderer::Geometry
 
 			const Surface surface = _getOrCreateSurface( SurfaceKey { p_handle, p_computeMode, 0 } );
 			_constructSurface(
-				p_context,
-				p_topology,
-				p_positions,
-				p_inputAtomOffset,
-				p_probeRadius,
-				p_computeMode,
-				p_representation,
-				surface,
-				mixedAtoms
+				p_context, p_topology, p_positions, p_inputAtomOffset, p_probeRadius, p_computeMode, surface, mixedAtoms
 			);
 			return;
 		}
@@ -456,7 +459,6 @@ namespace VTX::Renderer::Geometry
 				p_inputAtomOffset,
 				p_probeRadius,
 				p_computeMode,
-				p_representation,
 				surface,
 				atomsByCategory[ category ]
 			);
@@ -470,7 +472,6 @@ namespace VTX::Renderer::Geometry
 		const uint32_t				   p_inputAtomOffset,
 		const float					   p_probeRadius,
 		const E_SES_COMPUTE_MODE	   p_computeMode,
-		const RepresentationIndex	   p_representation,
 		const Surface &				   p_surface,
 		std::span<const Index>		   p_atomIndices
 	)
@@ -507,14 +508,14 @@ namespace VTX::Renderer::Geometry
 		else if ( atomCount != 0 )
 		{
 #ifdef VTX_CUDA_ENABLED
-			if ( not p_context.isInteropAvailable( Desc::E_INTEROP_API::CUDA ) )
+			if ( not p_context.isInteropAvailable( Context::E_INTEROP_API::CUDA ) )
 			{
 				construction->markIncalculable();
 				VTX_WARNING( "Can not build SES: CUDA graphics interop is not available." );
 			}
 			else
 			{
-				std::vector<Desc::InteropBufferMapping> mappings;
+				std::vector<Context::InteropBufferMapping> mappings;
 
 				try
 				{
@@ -522,7 +523,7 @@ namespace VTX::Renderer::Geometry
 						Desc::Key { Layout::Atoms::ATOMS_POSITIONS },
 						Desc::Key { Layout::Atoms::ATOMS_SYMBOLS },
 					} );
-					mappings = p_context.mapInteropBuffers( Desc::E_INTEROP_API::CUDA, inputBuffers );
+					mappings				= p_context.mapInteropBuffers( Context::E_INTEROP_API::CUDA, inputBuffers );
 					assert( mappings.size() == inputBuffers.size() );
 
 					SESDetail::SesdfInputBuffers inputs;
@@ -535,9 +536,8 @@ namespace VTX::Renderer::Geometry
 					SESDetail::CudaBuildResult result;
 					if ( p_atomIndices.empty() )
 					{
-						result = SESDetail::buildCudaConstructionFromRendererBuffers(
-							inputs, p_positions, p_probeRadius
-						);
+						result
+							= SESDetail::buildCudaConstructionFromRendererBuffers( inputs, p_positions, p_probeRadius );
 					}
 					else
 					{
@@ -546,7 +546,7 @@ namespace VTX::Renderer::Geometry
 						);
 					}
 
-					p_context.unmapInteropBuffers( Desc::E_INTEROP_API::CUDA, mappings );
+					p_context.unmapInteropBuffers( Context::E_INTEROP_API::CUDA, mappings );
 					mappings.clear();
 
 					if ( result.construction == nullptr )
@@ -591,9 +591,9 @@ namespace VTX::Renderer::Geometry
 						offsets						= allocation.offsets;
 
 						const auto surfaceBuffers = _surfaceBufferKeys();
-						mappings = p_context.mapInteropBuffers( Desc::E_INTEROP_API::CUDA, surfaceBuffers );
+						mappings = p_context.mapInteropBuffers( Context::E_INTEROP_API::CUDA, surfaceBuffers );
 						SESDetail::writeCudaConstruction( *result.construction, _outputBuffers( mappings, offsets ) );
-						p_context.unmapInteropBuffers( Desc::E_INTEROP_API::CUDA, mappings );
+						p_context.unmapInteropBuffers( Context::E_INTEROP_API::CUDA, mappings );
 						mappings.clear();
 
 						allocation.written	= true;
@@ -616,7 +616,7 @@ namespace VTX::Renderer::Geometry
 				{
 					try
 					{
-						p_context.unmapInteropBuffers( Desc::E_INTEROP_API::CUDA, mappings );
+						p_context.unmapInteropBuffers( Context::E_INTEROP_API::CUDA, mappings );
 					}
 					catch ( const std::exception & p_e )
 					{
@@ -643,32 +643,16 @@ namespace VTX::Renderer::Geometry
 		{
 			const Surface & surface = construction->surface;
 			convexPatches.construct(
-				surface.id,
-				surface.system,
-				offsets[ _pool( E_POOL::ATOM ) ],
-				construction->convexPatchNb,
-				p_representation
+				surface.id, surface.system, offsets[ _pool( E_POOL::ATOM ) ], construction->convexPatchNb
 			);
 			circlePatches.construct(
-				surface.id,
-				surface.system,
-				offsets[ _pool( E_POOL::CIRCLE ) ],
-				construction->circlePatchNb,
-				p_representation
+				surface.id, surface.system, offsets[ _pool( E_POOL::CIRCLE ) ], construction->circlePatchNb
 			);
 			segmentPatches.construct(
-				surface.id,
-				surface.system,
-				offsets[ _pool( E_POOL::SEGMENT ) ],
-				construction->segmentPatchNb,
-				p_representation
+				surface.id, surface.system, offsets[ _pool( E_POOL::SEGMENT ) ], construction->segmentPatchNb
 			);
 			concavePatches.construct(
-				surface.id,
-				surface.system,
-				offsets[ _pool( E_POOL::PROBE ) ],
-				construction->concavePatchNb,
-				p_representation
+				surface.id, surface.system, offsets[ _pool( E_POOL::PROBE ) ], construction->concavePatchNb
 			);
 		}
 		else
@@ -830,9 +814,8 @@ namespace VTX::Renderer::Geometry
 	void SES::remove( const Desc::Handle p_handle )
 	{
 		_removeSurfaces( p_handle );
-		const size_t released = std::erase_if(
-			_allocations, [ & ]( const auto & p_entry ) { return p_entry.first.system == p_handle; }
-		);
+		const size_t released
+			= std::erase_if( _allocations, [ & ]( const auto & p_entry ) { return p_entry.first.system == p_handle; } );
 		std::erase( _lostSystems, p_handle );
 		std::erase( _rejectedSystems, p_handle );
 
@@ -897,8 +880,7 @@ namespace VTX::Renderer::Geometry
 
 		for ( const SurfaceID surface : it->second )
 		{
-			if ( not convexPatches.contains( surface ) || not circlePatches.contains( surface )
-				 || not segmentPatches.contains( surface ) || not concavePatches.contains( surface ) )
+			if ( not _hasPatches( surface ) )
 			{
 				continue;
 			}
@@ -971,8 +953,7 @@ namespace VTX::Renderer::Geometry
 
 		for ( const SurfaceID surface : it->second )
 		{
-			if ( not convexPatches.contains( surface ) || not circlePatches.contains( surface )
-				 || not segmentPatches.contains( surface ) || not concavePatches.contains( surface ) )
+			if ( not _hasPatches( surface ) )
 			{
 				continue;
 			}
@@ -994,8 +975,7 @@ namespace VTX::Renderer::Geometry
 
 		for ( const SurfaceID surface : it->second )
 		{
-			if ( not convexPatches.contains( surface ) || not circlePatches.contains( surface )
-				 || not segmentPatches.contains( surface ) || not concavePatches.contains( surface ) )
+			if ( not _hasPatches( surface ) )
 			{
 				continue;
 			}
@@ -1102,6 +1082,32 @@ namespace VTX::Renderer::Geometry
 		}
 	}
 
+	void SES::setRepresentation(
+		const Desc::Handle		  p_handle,
+		const RepresentationIndex p_representation,
+		const RepresentationIndex p_opacityRepresentation
+	)
+	{
+		const auto it = _surfaces.bySystem.find( p_handle );
+		if ( it == _surfaces.bySystem.end() )
+		{
+			return;
+		}
+
+		for ( const SurfaceID surface : it->second )
+		{
+			if ( not _hasPatches( surface ) )
+			{
+				continue;
+			}
+
+			convexPatches.setRepresentation( surface, p_representation, p_opacityRepresentation );
+			circlePatches.setRepresentation( surface, p_representation, p_opacityRepresentation );
+			segmentPatches.setRepresentation( surface, p_representation, p_opacityRepresentation );
+			concavePatches.setRepresentation( surface, p_representation, p_opacityRepresentation );
+		}
+	}
+
 	SES::Surface SES::_createSurface( const SurfaceKey & p_key )
 	{
 		[[maybe_unused]] const auto existing = _surfaces.ids.find( p_key );
@@ -1151,12 +1157,18 @@ namespace VTX::Renderer::Geometry
 #endif
 	}
 
+	bool SES::_hasPatches( const SurfaceID p_surface ) const
+	{
+		return convexPatches.contains( p_surface ) && circlePatches.contains( p_surface )
+			   && segmentPatches.contains( p_surface ) && concavePatches.contains( p_surface );
+	}
+
 	void SES::_constructEmptyRanges( const Surface & p_surface )
 	{
-		convexPatches.construct( p_surface.id, p_surface.system, 0, 0, 0 );
-		circlePatches.construct( p_surface.id, p_surface.system, 0, 0, 0 );
-		segmentPatches.construct( p_surface.id, p_surface.system, 0, 0, 0 );
-		concavePatches.construct( p_surface.id, p_surface.system, 0, 0, 0 );
+		convexPatches.construct( p_surface.id, p_surface.system, 0, 0 );
+		circlePatches.construct( p_surface.id, p_surface.system, 0, 0 );
+		segmentPatches.construct( p_surface.id, p_surface.system, 0, 0 );
+		concavePatches.construct( p_surface.id, p_surface.system, 0, 0 );
 	}
 
 } // namespace VTX::Renderer::Geometry

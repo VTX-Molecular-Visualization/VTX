@@ -3,17 +3,19 @@
 #include "renderer/builder/post_process/shading.hpp"
 #include "renderer/builder/render_graph_build.hpp"
 #include "renderer/builder/state/camera.hpp"
-#include "renderer/builder/state/palette.hpp"
-#include "renderer/builder/state/palette_attribute.hpp"
 #include "renderer/builder/state/graphics_config.hpp"
 #include "renderer/builder/state/model.hpp"
+#include "renderer/builder/state/palette.hpp"
+#include "renderer/builder/state/palette_attribute.hpp"
 #include "renderer/builder/state/representation.hpp"
-#include "renderer/builder/system/atom_layout.hpp"
 #include "renderer/builder/system/atom_attribute.hpp"
+#include "renderer/builder/system/atom_layout.hpp"
 #include "renderer/builder/system/registry.hpp"
 #include "renderer/builder/system/residue_attribute.hpp"
 #include "renderer/builder/system/residue_layout.hpp"
 #include "renderer/builder/system/visibility.hpp"
+#include <algorithm>
+#include <ranges>
 #include <util/enum.hpp>
 #include <util/exceptions.hpp>
 #include <util/logger.hpp>
@@ -28,9 +30,7 @@ namespace VTX::Renderer
 
 		template<typename E>
 		bool _hasDirty( const E p_flags, const E p_bit )
-		{
-			return Util::Enum::hasAnyBit( p_flags, p_bit );
-		}
+		{ return Util::Enum::hasAnyBit( p_flags, p_bit ); }
 	} // namespace
 
 	void Renderer::_flushDirty() { Flush( *this ).run(); }
@@ -150,16 +150,17 @@ namespace VTX::Renderer
 	{
 		const RendererDirty & dirty = _impl.dirtyRenderer;
 
-		if ( _fullRefresh || _hasDirty( dirty, RendererDirty::GRAPH ) )
+		const bool transparencyDirty
+			= _hasDirty( dirty, RendererDirty::REPRESENTATIONS )
+			  || std::ranges::any_of(
+				  _dirtySystems | std::views::values,
+				  []( const SystemDirty p_flags )
+				  { return _hasDirty( p_flags, SystemDirty::REPRESENTATION | SystemDirty::VISIBILITY ); }
+			  );
+
+		if ( _fullRefresh || transparencyDirty || _hasDirty( dirty, RendererDirty::GRAPH ) )
 		{
-			_graphChanged = Builder::RenderGraphRuntime::refreshGraph(
-				_impl.graphicsConfig,
-				_impl.config,
-				_impl.graph,
-				_impl.queue,
-				_impl.layouts,
-				_impl.geometries
-			);
+			_graphChanged = _refreshRenderGraph();
 			if ( _graphChanged )
 			{
 				_renderer._rebuildCommandBuffer();
@@ -235,8 +236,7 @@ namespace VTX::Renderer
 		}
 
 		Builder::State::Camera::upload(
-			_impl.context,
-			Builder::State::CameraAttribute::build( _impl.camera, _impl.width, _impl.height )
+			_impl.context, Builder::State::CameraAttribute::build( _impl.camera, _impl.width, _impl.height )
 		);
 		_updateModels = true;
 	}
@@ -503,6 +503,29 @@ namespace VTX::Renderer
 		}
 
 		return *_impl.meshSource;
+	}
+
+	bool Renderer::Flush::_refreshRenderGraph()
+	{
+		Cache::Transparency transparency;
+		for ( const auto & [ key, system ] : _impl.systems )
+		{
+			const Util::Math::BitSet & visibility = _systemSource().visibility( key );
+			_systemSource().forEachRepresentationRange(
+				key,
+				[ & ]( const Source::Key p_preset, const Core::Struct::IndexRangeList & p_ranges )
+				{
+					if ( visibility.any( p_ranges ) )
+					{
+						transparency |= _impl.representations.get( p_preset ).transparency;
+					}
+				}
+			);
+		}
+
+		return Builder::RenderGraphRuntime::refreshGraph(
+			_impl.graphicsConfig, transparency, _impl.config, _impl.graph, _impl.queue, _impl.layouts, _impl.geometries
+		);
 	}
 
 	void Renderer::Flush::_refreshDrawCommands()
