@@ -1,6 +1,8 @@
 import shading.diffuse_lighting;
 import shading.flat_lighting;
 import shading.glossy_lighting;
+import shading.pbr_lighting;
+import shading.surface;
 import shading.toon_lighting;
 
 [shader( "fragment" )]

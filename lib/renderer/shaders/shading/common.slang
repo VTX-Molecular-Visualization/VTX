@@ -5,7 +5,7 @@ import fullscreen;
 import packed_data;
 import shading.config;
 import shading.environment;
-import shading.lighting;
+import shading.surface;
 import texture_size;
 
 // In.
@@ -120,7 +120,7 @@ public bool shadeBackground( const UnpackedData p_data, const float3 p_worldDire
 	return true;
 }
 
-public float4 shade<L : ILighting>( const ShadingVertex p_input )
+public float4 shade<S : ISurface>( const ShadingVertex p_input )
 {
 	const int2 texCoord = int2( p_input.position.xy );
 
@@ -131,13 +131,9 @@ public float4 shade<L : ILighting>( const ShadingVertex p_input )
 		return background;
 	}
 
-	const float3 lightDirection
-		= camera.isPerspective == 1 ? normalize( -data.viewPosition ) : float3( 0.f, 0.f, 1.f );
-	const float	 lighting = L.compute( data, lightDirection );
-	const float	 ao		  = sampleAmbientOcclusion( texCoord, data.viewPosition.z );
-	const float	 fogFactor = computeFogFactor( -data.viewPosition.z );
-	const float3 result
-		= color.Load( int3( texCoord, 0 ) ).rgb * ao * lighting * shading.colorLight.rgb;
+	const float3		  baseColor = color.Load( int3( texCoord, 0 ) ).rgb;
+	const float			  ao		= sampleAmbientOcclusion( texCoord, data.viewPosition.z );
+	const SurfaceLighting lighting	= surfaceLighting<S>( data, baseColor, ao );
 
-	return float4( lerp( result, shading.colorFog.rgb, fogFactor ), 1.f );
+	return float4( lighting.base + lighting.reflection, 1.f );
 }

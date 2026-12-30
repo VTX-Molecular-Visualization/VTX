@@ -6,13 +6,7 @@ import packed_data;
 import shading.config;
 import shading.environment;
 import shading.material;
-
-public struct PBRLighting
-{
-	public float3 base;
-	public float3 reflection;
-	public float  metallic;
-};
+import shading.surface;
 
 // Distribution function based on GGX.
 float distributionGGX( const float3 p_normal, const float3 p_halfway, const float p_roughness )
@@ -48,7 +42,7 @@ float3 fresnelSchlick( const float p_cosTheta, const float3 p_f0 )
 }
 
 // Compute PBR lighting using the Cook-Torrance model.
-PBRLighting computeDirectLighting(
+SurfaceLighting computeDirectLighting(
 	const float3		  p_viewPosition,
 	const float3		  p_lightDirection,
 	const SampledMaterial p_material
@@ -74,7 +68,7 @@ PBRLighting computeDirectLighting(
 	const float3 diffuseWeight = ( float3( 1.f ) - fresnel ) * ( 1.f - metallic );
 	const float3 radiance	   = shading.colorLight.rgb * shading.lightIntensity * nDotL;
 
-	PBRLighting lighting;
+	SurfaceLighting lighting;
 	lighting.base		= diffuseWeight * p_material.albedo / PI * radiance;
 	lighting.reflection = specular * radiance;
 	lighting.metallic	= metallic;
@@ -82,9 +76,9 @@ PBRLighting computeDirectLighting(
 }
 
 // Compute environment lighting using IBL.
-PBRLighting computeEnvironmentLighting( const float3 p_viewPosition, const SampledMaterial p_material )
+SurfaceLighting computeEnvironmentLighting( const float3 p_viewPosition, const SampledMaterial p_material )
 {
-	PBRLighting lighting;
+	SurfaceLighting lighting;
 	lighting.base		= float3( 0.f );
 	lighting.reflection = float3( 0.f );
 	lighting.metallic	= p_material.metallic;
@@ -116,21 +110,24 @@ PBRLighting computeEnvironmentLighting( const float3 p_viewPosition, const Sampl
 	return lighting;
 }
 
-public PBRLighting computePBRLighting(
-	const UnpackedData p_data,
-	const float3	   p_baseAlbedo,
-	const float3	   p_lightDirection,
-	const float		   p_ambientOcclusion
-)
+public struct PBRSurface : ISurface
 {
-	const SampledMaterial material = sampleMaterial( p_data, p_baseAlbedo );
-	const float			  ao		 = p_ambientOcclusion * material.ambientOcclusion;
-	const PBRLighting	  direct	 = computeDirectLighting( p_data.viewPosition, p_lightDirection, material );
-	const PBRLighting	  indirect = computeEnvironmentLighting( p_data.viewPosition, material );
+	public static SurfaceLighting compute(
+		const UnpackedData p_data,
+		const float3	   p_color,
+		const float3	   p_lightDirection,
+		const float		   p_ambientOcclusion
+	)
+	{
+		const SampledMaterial material = sampleMaterial( p_data, p_color );
+		const float			  ao	   = p_ambientOcclusion * material.ambientOcclusion;
+		const SurfaceLighting direct   = computeDirectLighting( p_data.viewPosition, p_lightDirection, material );
+		const SurfaceLighting indirect = computeEnvironmentLighting( p_data.viewPosition, material );
 
-	PBRLighting lighting;
-	lighting.base		= direct.base + indirect.base * ao + material.emissive;
-	lighting.reflection = direct.reflection + indirect.reflection * ao;
-	lighting.metallic	= material.metallic;
-	return lighting;
-}
+		SurfaceLighting lighting;
+		lighting.base		= direct.base + indirect.base * ao + material.emissive;
+		lighting.reflection = direct.reflection + indirect.reflection * ao;
+		lighting.metallic	= material.metallic;
+		return lighting;
+	}
+};
