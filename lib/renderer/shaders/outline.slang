@@ -5,6 +5,7 @@ import texture_size;
 // In.
 Sampler2D color;
 Sampler2D depth;
+Sampler2D frontDepth;
 
 struct Uniforms
 {
@@ -21,14 +22,22 @@ float4 vertexMain( const uint p_vertexId : SV_VertexID ) : SV_Position
 	return fullscreenPosition( p_vertexId );
 }
 
+float surfaceDepth( const int2 p_texCoord )
+{
+	const int3	texel			 = int3( clamp( p_texCoord, int2( 0 ), textureSize( depth ) - 1 ), 0 );
+	const int2	frontTexel		 = min( texel.xy, textureSize( frontDepth ) - 1 );
+	const float transparentDepth = frontDepth.Load( int3( frontTexel, 0 ) ).x;
+	return transparentDepth > 0.f ? transparentDepth : depth.Load( texel ).x;
+}
+
 [shader( "fragment" )]
 float4 fragmentMain( float4 p_fragCoord : SV_Position ) : SV_Target0
 {
-	const float2 textSize = float2( textureSize( depth ) );
-	const float2 texCoord = p_fragCoord.xy / textSize;
+	const int2	 pixel	  = int2( p_fragCoord.xy );
+	const float2 texCoord = p_fragCoord.xy / float2( textureSize( depth ) );
 
 	// Get current pixel depth.
-	const float depthCenter = depth.SampleBias( texCoord, 0.f ).x;
+	const float depthCenter = surfaceDepth( pixel );
 
 	//
 	float halfThicknessFloor = floor( float( uniforms.thickness ) * 0.5f );
@@ -40,10 +49,10 @@ float4 fragmentMain( float4 p_fragCoord : SV_Position ) : SV_Target0
 								int2( int( halfThicknessCeil ), int( halfThicknessCeil ) ),
 								int2( int( halfThicknessCeil ), int( -halfThicknessFloor ) ) };
 
-	const float4 depthNeighbours = float4( depth.Sample( texCoord + float2( offsets[ 0 ] ) / textSize ).x,
-										   depth.Sample( texCoord + float2( offsets[ 1 ] ) / textSize ).x,
-										   depth.Sample( texCoord + float2( offsets[ 2 ] ) / textSize ).x,
-										   depth.Sample( texCoord + float2( offsets[ 3 ] ) / textSize ).x );
+	const float4 depthNeighbours = float4( surfaceDepth( pixel + offsets[ 0 ] ),
+										   surfaceDepth( pixel + offsets[ 1 ] ),
+										   surfaceDepth( pixel + offsets[ 2 ] ),
+										   surfaceDepth( pixel + offsets[ 3 ] ) );
 
 	// Roberts cross operator for edge detection.
 	const float edgeDepth = robertsCross( depthNeighbours ) * 100.f;
