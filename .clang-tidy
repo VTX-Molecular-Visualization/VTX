@@ -58,6 +58,7 @@ Checks:
   - '-modernize-use-nodiscard'                                       # Suggests [[nodiscard]].
   - '-modernize-use-trailing-return-type'                            # Suggests trailing return types.
   - '-performance-no-int-to-ptr'                                     # Integer to pointer casts.
+  - '-portability-avoid-pragma-once'                                 # Pragma once.
   - '-portability-template-virtual-member-function'                  # Virtual members in class templates.
   - '-readability-avoid-nested-conditional-operator'                 # Nested ternary operators.
   - '-readability-convert-member-functions-to-static'                # Suggests static member functions.

@@ -382,8 +382,6 @@ TEST_CASE( "Residue representations follow each residue CA atom", "[renderer][re
 	CHECK( residueRepresentations[ 2 ] == 9 );
 }
 
-static bool bytesEqual( const void * p_a, const void * p_b, size_t p_n ) { return std::memcmp( p_a, p_b, p_n ) == 0; }
-
 TEST_CASE( "CommandBuffer: push command without payload sets NO_PAYLOAD" )
 {
 	/*
