@@ -27,28 +27,11 @@ namespace
 		g.texture( "B_out", E_FORMAT::RGBA16F );
 		g.texture( "C_out", E_FORMAT::RGBA16F );
 
-		g.pass( "A" )
-			.out( "A_out" )
-			.program( "ProgA" )
-			.shader( "a.slang" )
-			.endProgram()
-			.endPass();
+		g.pass( "A" ).out( "A_out" ).program( "ProgA" ).shader( "a.slang" ).endProgram().endPass();
 
-		g.pass( "B" )
-			.in( "A_out" )
-			.out( "B_out" )
-			.program( "ProgB" )
-			.shader( "b.slang" )
-			.endProgram()
-			.endPass();
+		g.pass( "B" ).in( "A_out" ).out( "B_out" ).program( "ProgB" ).shader( "b.slang" ).endProgram().endPass();
 
-		g.pass( "C" )
-			.in( "B_out" )
-			.out( "C_out" )
-			.program( "ProgC" )
-			.shader( "c.slang" )
-			.endProgram()
-			.endPass();
+		g.pass( "C" ).in( "B_out" ).out( "C_out" ).program( "ProgC" ).shader( "c.slang" ).endProgram().endPass();
 
 		return g;
 	}
@@ -101,13 +84,7 @@ TEST_CASE( "RenderGraph: external texture with data is accepted", "[renderer][gr
 
 	g.texture( "SSAO", E_FORMAT::R8UI );
 
-	g.pass( "SSAO" )
-		.in( "Noise" )
-		.out( "SSAO" )
-		.program( "ProgSSAO" )
-		.shader( "ssao.slang" )
-		.endProgram()
-		.endPass();
+	g.pass( "SSAO" ).in( "Noise" ).out( "SSAO" ).program( "ProgSSAO" ).shader( "ssao.slang" ).endProgram().endPass();
 
 	RenderGraph graph;
 	graph.set( std::move( g ) );
@@ -124,24 +101,13 @@ TEST_CASE( "RenderGraph: add() merges builders and build() still works", "[rende
 	GraphBuilder g1;
 	g1.texture( "A_out", E_FORMAT::RGBA16F );
 
-	g1.pass( "A" )
-		.out( "A_out" )
-		.program( "ProgA" )
-		.shader( "a.slang" )
-		.endProgram()
-		.endPass();
+	g1.pass( "A" ).out( "A_out" ).program( "ProgA" ).shader( "a.slang" ).endProgram().endPass();
 
 	GraphBuilder g2;
 
 	g2.texture( "B_out", E_FORMAT::RGBA16F );
 
-	g2.pass( "B" )
-		.in( "A_out" )
-		.out( "B_out" )
-		.program( "ProgB" )
-		.shader( "b.slang" )
-		.endProgram()
-		.endPass();
+	g2.pass( "B" ).in( "A_out" ).out( "B_out" ).program( "ProgB" ).shader( "b.slang" ).endProgram().endPass();
 
 	RenderGraph graph;
 
@@ -360,8 +326,6 @@ TEST_CASE( "Residue representations follow each residue CA atom", "[renderer][re
 	CHECK( residueRepresentations[ 1 ] == 7 );
 	CHECK( residueRepresentations[ 2 ] == 9 );
 }
-
-static bool bytesEqual( const void * p_a, const void * p_b, size_t p_n ) { return std::memcmp( p_a, p_b, p_n ) == 0; }
 
 TEST_CASE( "CommandBuffer: push command without payload sets NO_PAYLOAD" )
 {
@@ -607,7 +571,7 @@ TEST_CASE( "ResourceHandler: validate(key / desc) matches by hash and clears inv
 
 	h.emplace( k1, d_ok, 10 );
 	h.emplace( k2, d_ok, 20 );
-	
+
 	// Invalidate all existing resources
 	h.invalidate();
 
