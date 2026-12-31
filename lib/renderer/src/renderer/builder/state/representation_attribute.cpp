@@ -9,6 +9,7 @@ namespace VTX::Renderer::Builder::State
 			bool		isSphereRadiusFixed = p_representation.isRadiusSphereFixed;
 			const float cylinderRadius		= p_representation.radiusCylinder;
 			float		sphereRadiusFixed	= p_representation.radiusSphereFixed;
+			float		sphereOpacity		= p_representation.sphereOpacity;
 
 			if ( p_representation.hasSphere && p_representation.hasCylinder )
 			{
@@ -21,6 +22,7 @@ namespace VTX::Renderer::Builder::State
 			{
 				isSphereRadiusFixed = true;
 				sphereRadiusFixed	= cylinderRadius;
+				sphereOpacity		= p_representation.cylinderOpacity;
 			}
 
 			return RepresentationAttribute::Data {
@@ -31,36 +33,32 @@ namespace VTX::Renderer::Builder::State
 				p_representation.cylinderColorBlending,
 				p_representation.ribbonColorBlending,
 				p_representation.sesProbeRadius,
+				sphereOpacity,
+				p_representation.cylinderOpacity,
+				p_representation.ribbonOpacity,
+				p_representation.sesOpacity,
 			};
 		}
+
+		bool _isTransparent( const float p_opacity ) { return p_opacity < OPACITY_MAX; }
 	} // namespace
 
 	Cache::Representation RepresentationAttribute::buildCache( const VTX::Renderer::Representation & p_representation )
 	{
-		bool	   showSphere	= p_representation.hasSphere;
-		bool	   showCylinder = p_representation.hasCylinder;
-		bool	   showRibbon	= p_representation.hasRibbon;
-		const bool showSes		= p_representation.hasSes;
+		const Data data		  = _build( p_representation );
+		const bool showSphere = p_representation.hasSphere || p_representation.hasCylinder;
 
-		const bool isSphereRadiusFixed = p_representation.isRadiusSphereFixed;
-
-		if ( showSes )
-		{
-			showSphere	 = false;
-			showCylinder = false;
-			showRibbon	 = false;
-		}
-		else if ( showSphere && not isSphereRadiusFixed )
-		{
-			showCylinder = false;
-			showRibbon	 = false;
-		}
-		else if ( not showSphere && showCylinder )
-		{
-			showSphere = true;
-		}
-
-		return Cache::Representation { p_representation, showSphere, showCylinder, showRibbon, showSes };
+		return Cache::Representation {
+			.data		  = p_representation,
+			.showSphere	  = showSphere,
+			.showCylinder = p_representation.hasCylinder,
+			.showRibbon	  = p_representation.hasRibbon,
+			.showSes	  = p_representation.hasSes,
+			.transparency = { .sphere	= showSphere && _isTransparent( data.sphereOpacity ),
+							  .cylinder = p_representation.hasCylinder && _isTransparent( data.cylinderOpacity ),
+							  .ribbon	= p_representation.hasRibbon && _isTransparent( data.ribbonOpacity ),
+							  .ses		= p_representation.hasSes && _isTransparent( data.sesOpacity ) },
+		};
 	}
 
 	std::vector<RepresentationAttribute::Data> RepresentationAttribute::build(

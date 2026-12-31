@@ -3,6 +3,9 @@
 #include "renderer/binary_buffer.hpp"
 #include "renderer/context/command_buffer.hpp"
 #include "renderer/context/context_info.hpp"
+#include "renderer/context/interop.hpp"
+#include "renderer/context/option.hpp"
+#include "renderer/context/render_target.hpp"
 #include "renderer/descriptors.hpp"
 #include "renderer/struct_infos.hpp"
 #include <functional>
@@ -44,6 +47,11 @@ namespace VTX::Renderer::Context
 		 * @brief Build the command buffer from the render queue and resources.
 		 */
 		void build( const Desc::RenderQueue &, const Desc::Resources & );
+
+		/**
+		 * @brief Compile all programs in the given passes.
+		 */
+		void compilePrograms( const Desc::PassList & );
 
 		/**
 		 * @brief Resize backend resources.
@@ -120,7 +128,7 @@ namespace VTX::Renderer::Context
 		/**
 		 * @brief Set the render target.
 		 */
-		void setRenderTarget( Desc::E_RENDER_TARGET p_target );
+		void setRenderTarget( E_RENDER_TARGET p_target );
 
 		/**
 		 * @brief Set the default framebuffer id.
@@ -130,7 +138,7 @@ namespace VTX::Renderer::Context
 		/**
 		 * @brief Set options.
 		 */
-		void setOption( Desc::E_OPTION p_option, bool p_value );
+		void setOption( E_OPTION p_option, bool p_value );
 
 		/**
 		 * @brief Fill renderer infos.
@@ -140,18 +148,15 @@ namespace VTX::Renderer::Context
 		/**
 		 * @brief Map graphics buffers to an external compute backend pointer.
 		 */
-		[[nodiscard]] std::vector<Desc::InteropBufferMapping> mapInteropBuffers(
-			Desc::E_INTEROP_API,
-			std::span<const Desc::Key>
-		);
-		void unmapInteropBuffers( Desc::E_INTEROP_API, std::span<const Desc::InteropBufferMapping> );
-		void unregisterInteropBuffer( Desc::E_INTEROP_API, const Desc::Key & );
+		[[nodiscard]] std::vector<InteropBufferMapping> mapInteropBuffers( E_INTEROP_API, std::span<const Desc::Key> );
+		void unmapInteropBuffers( E_INTEROP_API, std::span<const InteropBufferMapping> );
+		void unregisterInteropBuffer( E_INTEROP_API, const Desc::Key & );
 
 		/**
 		 * @brief Query whether a backend interop API can access renderer-owned graphics resources.
 		 */
-		Desc::InteropAvailability interopAvailability( Desc::E_INTEROP_API ) const;
-		bool					  isInteropAvailable( Desc::E_INTEROP_API ) const;
+		InteropAvailability interopAvailability( E_INTEROP_API ) const;
+		bool				isInteropAvailable( E_INTEROP_API ) const;
 
 		/**
 		 * @brief Getters.

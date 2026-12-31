@@ -21,8 +21,6 @@ namespace
 		GLenum	uploadFormat   = 0; // glTextureSubImage2D / glClearTexImage
 		GLenum	uploadType	   = 0; // glTextureSubImage2D / glClearTexImage
 		uint8_t bytesPerPixel  = 0;
-		bool	isInteger	   = false;
-		bool	isDepth		   = false;
 	};
 
 	/**
@@ -34,18 +32,17 @@ namespace
 
 		switch ( p_format )
 		{
-		case E_FORMAT::RGBA8UI: return { GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 4, false, false };
-		case E_FORMAT::SRGB8_ALPHA8: return { GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, 4, false, false };
-		case E_FORMAT::RGB16F: return { GL_RGB16F, GL_RGB, GL_HALF_FLOAT, 6, false, false };
-		case E_FORMAT::RGBA16F: return { GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, 8, false, false };
-		case E_FORMAT::RGBA32F: return { GL_RGBA32F, GL_RGBA, GL_FLOAT, 16, false, false };
-		case E_FORMAT::R16F: return { GL_R16F, GL_RED, GL_HALF_FLOAT, 2, false, false };
-		case E_FORMAT::R32F: return { GL_R32F, GL_RED, GL_FLOAT, 4, false, false };
-		case E_FORMAT::R8UI: return { GL_R8, GL_RED, GL_UNSIGNED_BYTE, 1, false, false };
-		case E_FORMAT::RG32UI: return { GL_RG32UI, GL_RG_INTEGER, GL_UNSIGNED_INT, 8, true, false };
-		case E_FORMAT::RGBA32UI: return { GL_RGBA32UI, GL_RGBA_INTEGER, GL_UNSIGNED_INT, 16, true, false };
-		case E_FORMAT::DEPTH_COMPONENT32F:
-			return { GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT, 4, false, true };
+		case E_FORMAT::RGBA8UI: return { GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 4 };
+		case E_FORMAT::SRGB8_ALPHA8: return { GL_SRGB8_ALPHA8, GL_RGBA, GL_UNSIGNED_BYTE, 4 };
+		case E_FORMAT::RGB16F: return { GL_RGB16F, GL_RGB, GL_HALF_FLOAT, 6 };
+		case E_FORMAT::RGBA16F: return { GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, 8 };
+		case E_FORMAT::RGBA32F: return { GL_RGBA32F, GL_RGBA, GL_FLOAT, 16 };
+		case E_FORMAT::R16F: return { GL_R16F, GL_RED, GL_HALF_FLOAT, 2 };
+		case E_FORMAT::R32F: return { GL_R32F, GL_RED, GL_FLOAT, 4 };
+		case E_FORMAT::R8UI: return { GL_R8, GL_RED, GL_UNSIGNED_BYTE, 1 };
+		case E_FORMAT::RG32UI: return { GL_RG32UI, GL_RG_INTEGER, GL_UNSIGNED_INT, 8 };
+		case E_FORMAT::RGBA32UI: return { GL_RGBA32UI, GL_RGBA_INTEGER, GL_UNSIGNED_INT, 16 };
+		case E_FORMAT::DEPTH_COMPONENT32F: return { GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT, 4 };
 		default: assert( false ); return {};
 		}
 	}
@@ -310,7 +307,6 @@ namespace VTX::Renderer::Context::Backend
 		_framebuffers.invalidate();
 		_textures.invalidate();
 		_samplers.invalidate();
-		_programs.invalidate();
 		_buffers.invalidate();
 	}
 
@@ -320,7 +316,6 @@ namespace VTX::Renderer::Context::Backend
 		_framebuffers.purge();
 		_textures.purge();
 		_samplers.purge();
-		_programs.purge();
 		_buffers.purge();
 
 		GL::Debug::dumpGLError();
@@ -522,6 +517,9 @@ namespace VTX::Renderer::Context::Backend
 			return std::nullopt;
 		}
 
+		assert( _programs.descriptor( p_program.name ).shader == p_program.shader );
+		assert( _programs.descriptor( p_program.name ).entryPoints == p_program.entryPoints );
+
 		return _programs.handle( p_program.name );
 	}
 
@@ -574,7 +572,7 @@ namespace VTX::Renderer::Context::Backend
 		const GL::Framebuffer & fbo = _framebuffers.get( key );
 
 		// Attach.
-		uint colorAttach = 0;
+		uint32_t colorAttach = 0;
 		for ( const auto & output : p_pass.outputs )
 		{
 			if ( output.type != E_RESOURCE_TYPE::TEXTURE )
@@ -586,10 +584,7 @@ namespace VTX::Renderer::Context::Backend
 
 			const auto it = p_textures.find( output.primary );
 			assert( it != p_textures.end() );
-			const E_FORMAT format  = it->second.format;
-			const bool	   isDepth = _toGL( format ).isDepth;
-
-			if ( isDepth )
+			if ( isDepth( it->second.format ) )
 			{
 				fbo.attachTexture( texture, GL_DEPTH_ATTACHMENT );
 			}
@@ -651,8 +646,8 @@ namespace VTX::Renderer::Context::Backend
 		);
 	}
 
-	std::vector<Desc::InteropBufferMapping> OpenGL::mapInteropBuffers(
-		const Desc::E_INTEROP_API  p_api,
+	std::vector<InteropBufferMapping> OpenGL::mapInteropBuffers(
+		const E_INTEROP_API		   p_api,
 		std::span<const Desc::Key> p_keys
 	)
 	{
@@ -709,25 +704,22 @@ namespace VTX::Renderer::Context::Backend
 		return result;
 	}
 
-	void OpenGL::unmapInteropBuffers(
-		const Desc::E_INTEROP_API					p_api,
-		std::span<const Desc::InteropBufferMapping> p_mappings
-	)
+	void OpenGL::unmapInteropBuffers( const E_INTEROP_API p_api, std::span<const InteropBufferMapping> p_mappings )
 	{
-		if ( p_api != Desc::E_INTEROP_API::CUDA )
+		if ( p_api != E_INTEROP_API::CUDA )
 		{
 			return;
 		}
 
-		for ( const Desc::InteropBufferMapping & mapping : p_mappings )
+		for ( const InteropBufferMapping & mapping : p_mappings )
 		{
 			_cudaInterop.unmapBuffer( mapping.key );
 		}
 	}
 
-	void OpenGL::unregisterInteropBuffer( const Desc::E_INTEROP_API p_api, const Desc::Key & p_key )
+	void OpenGL::unregisterInteropBuffer( const E_INTEROP_API p_api, const Desc::Key & p_key )
 	{
-		if ( p_api != Desc::E_INTEROP_API::CUDA )
+		if ( p_api != E_INTEROP_API::CUDA )
 		{
 			return;
 		}
@@ -735,12 +727,12 @@ namespace VTX::Renderer::Context::Backend
 		_cudaInterop.unregisterBuffer( p_key );
 	}
 
-	Desc::InteropAvailability OpenGL::interopAvailability( const Desc::E_INTEROP_API p_api ) const
+	InteropAvailability OpenGL::interopAvailability( const E_INTEROP_API p_api ) const
 	{
 		switch ( p_api )
 		{
-		case Desc::E_INTEROP_API::CUDA: return _cudaInterop.availability();
-		case Desc::E_INTEROP_API::OPTIX: return {};
+		case E_INTEROP_API::CUDA: return _cudaInterop.availability();
+		case E_INTEROP_API::OPTIX: return {};
 		default: return {};
 		}
 	}
@@ -827,21 +819,21 @@ namespace VTX::Renderer::Context::Backend
 		}
 	}
 
-	void OpenGL::setRenderTarget( const Desc::E_RENDER_TARGET p_target )
+	void OpenGL::setRenderTarget( const E_RENDER_TARGET p_target )
 	{
 		if ( _default == Desc::NO_HANDLE || _offscreen == Desc::NO_HANDLE )
 		{
 			return;
 		}
 
-		_target = p_target == Desc::E_RENDER_TARGET::SCREEN ? _default : _offscreen;
+		_target = p_target == E_RENDER_TARGET::SCREEN ? _default : _offscreen;
 	}
 
-	void OpenGL::setOption( const Desc::E_OPTION p_option, const bool p_value )
+	void OpenGL::setOption( const E_OPTION p_option, const bool p_value )
 	{
 		switch ( p_option )
 		{
-		case Desc::E_OPTION::VSYNC:
+		case E_OPTION::VSYNC:
 			if ( _glContext.has_value() )
 			{
 				_glContext->setSwapInterval( p_value ? 1 : 0 );
@@ -851,7 +843,7 @@ namespace VTX::Renderer::Context::Backend
 				_externalContext.setSwapInterval( p_value ? 1 : 0 );
 			}
 			break;
-		case Desc::E_OPTION::GPU_TIMING: _gpuTiming = p_value; break;
+		case E_OPTION::GPU_TIMING: _gpuTiming = p_value; break;
 		default: break;
 		}
 	}

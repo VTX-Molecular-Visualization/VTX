@@ -23,7 +23,7 @@ namespace VTX::Renderer
 	{ return Desc::E_TYPE::FLOAT; }
 
 	template<>
-	constexpr Desc::E_TYPE uniformTypeOf<unsigned int>()
+	constexpr Desc::E_TYPE uniformTypeOf<uint32_t>()
 	{ return Desc::E_TYPE::UINT; }
 
 	template<>
@@ -193,6 +193,9 @@ namespace VTX::Renderer
 		 */
 		PassBuilder pass( const Desc::Key &, Desc::E_PASS_TYPE = Desc::E_PASS_TYPE::GRAPHICS );
 
+		/**
+		 * @brief computePass().
+		 */
 		PassBuilder computePass( const Desc::Key & );
 	};
 
@@ -220,6 +223,11 @@ namespace VTX::Renderer
 		 * @brief shader().
 		 */
 		ProgramBuilder & shader( const FilePath & );
+
+		/**
+		 * @brief entryPoints().
+		 */
+		ProgramBuilder & entryPoints( std::initializer_list<Desc::Key> );
 
 		/**
 		 * @brief uniform().
@@ -313,9 +321,19 @@ namespace VTX::Renderer
 		PassBuilder & as( const Desc::Key & );
 
 		/**
+		 * @brief clear().
+		 */
+		PassBuilder & blend( Desc::E_BLEND );
+
+		/**
 		 * @brief settings().
 		 */
 		PassBuilder & settings( std::initializer_list<Desc::E_SETTING> );
+
+		/**
+		 * @brief clearColor().
+		 */
+		PassBuilder & clearColor( const Vec4f & );
 
 		/**
 		 * @brief program().

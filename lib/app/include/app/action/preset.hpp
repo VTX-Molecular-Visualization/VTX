@@ -52,7 +52,8 @@ namespace VTX::App::Action::Preset
 		)
 		{
 			auto &		reg	 = REG();
-			const std::string name = std::string { p_name.has_value() ? p_name.value() : DEFAULT_PRESET_NAME };
+			const std::string name
+				= Helper::Preset::generateUniqueName<T>( p_name.has_value() ? p_name.value() : DEFAULT_PRESET_NAME );
 
 			auto e = reg.create();
 			reg.emplace<App::Generic::Name>( e, name );
@@ -82,16 +83,14 @@ namespace VTX::App::Action::Preset
 		{
 			Helper::Preset::checkEditable( p_e );
 
-			const std::string name { p_dest };
-
 			auto & src = REG().get<App::Generic::Name>( p_e );
 			if ( src.name == p_dest )
 			{
 				return;
 			}
 
-			auto & nameComponent = REG().get<App::Generic::Name>( p_e );
-			nameComponent.name	 = name;
+			const std::string name = Helper::Preset::generateUniqueName<T>( p_dest, p_e );
+			REG().patch<App::Generic::Name>( p_e, [ &name ]( App::Generic::Name & p_name ) { p_name.name = name; } );
 			HUB().trigger<App::Events::PresetRename<T>>( p_e, name );
 		}
 	};
@@ -107,7 +106,9 @@ namespace VTX::App::Action::Preset
 			auto & reg = REG();
 			auto & src = reg.get<App::Generic::Name>( p_e );
 
-			const std::string name = std::string { p_dest.has_value() ? p_dest.value() : src.name + " (copy)" };
+			const std::string name = Helper::Preset::generateUniqueName<T>(
+				p_dest.has_value() ? std::string( p_dest.value() ) : src.name + " (copy)"
+			);
 
 			const T data = reg.get<T>( p_e );
 			const Entity e	 = reg.create();

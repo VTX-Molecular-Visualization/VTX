@@ -1,12 +1,14 @@
 #include "renderer/renderer.hpp"
-#include "renderer/renderer_impl.hpp"
 #include "renderer/builder/render_graph_build.hpp"
 #include "renderer/builder/state/representation_attribute.hpp"
+#include "renderer/builder/transparency.hpp"
+#include "renderer/renderer_impl.hpp"
 #include <algorithm>
 #include <cassert>
 #include <util/chrono.hpp>
 #include <util/constants.hpp>
 #include <util/exceptions.hpp>
+#include <util/math.hpp>
 #include <vector>
 
 namespace VTX::Renderer
@@ -106,10 +108,7 @@ namespace VTX::Renderer
 			_impl->graph.getPasses(),
 			_impl->graph.getResources().textures
 		);
-		_markDirty(
-			E_RENDERER_DIRTY::COMMAND_BUFFER | E_RENDERER_DIRTY::CAMERA
-			| E_RENDERER_DIRTY::NEED_UPDATE
-		);
+		_markDirty( E_RENDERER_DIRTY::COMMAND_BUFFER | E_RENDERER_DIRTY::CAMERA | E_RENDERER_DIRTY::NEED_UPDATE );
 	}
 
 	void Renderer::clear()
@@ -123,7 +122,7 @@ namespace VTX::Renderer
 	bool Renderer::render( const float p_deltaTime, const float p_elapsedTime ) noexcept
 	try
 	{
-		const bool hasDirty = not _isClean();
+		const bool hasDirty				   = not _isClean();
 		const auto recoverFromFlushFailure = [ this ]()
 		{
 			if ( not _impl->flushRetried )
@@ -192,7 +191,7 @@ namespace VTX::Renderer
 
 		const auto snapshotOffscreen = [ this ]()
 		{
-			_impl->context.setRenderTarget( Desc::E_RENDER_TARGET::OFFSCREEN );
+			_impl->context.setRenderTarget( Context::E_RENDER_TARGET::OFFSCREEN );
 			_markDirty( E_RENDERER_DIRTY::COMMAND_BUFFER );
 			_flushDirty();
 			_render( 0.f, 0.f );
@@ -203,7 +202,7 @@ namespace VTX::Renderer
 
 		const auto restoreScreenRenderTarget = [ this ]()
 		{
-			_impl->context.setRenderTarget( Desc::E_RENDER_TARGET::SCREEN );
+			_impl->context.setRenderTarget( Context::E_RENDER_TARGET::SCREEN );
 			_markDirty( E_RENDERER_DIRTY::COMMAND_BUFFER );
 			_flushDirty();
 			_render( 0.f, 0.f );
@@ -288,14 +287,31 @@ namespace VTX::Renderer
 
 	Vec2i Renderer::getPickedIds( const size_t p_x, const size_t p_y ) const
 	{
-		std::vector<std::byte> data = _impl->context.getTextureData( "Picking", {}, p_x, _impl->height - p_y );
+		const size_t lastRow = _impl->height - 1;
+		const size_t y		 = lastRow - Util::Math::min( p_y, lastRow );
 
-		assert( data.size() == sizeof( Vec2i ) );
+		const auto readIds = [ & ]( const Desc::Key & p_texture )
+		{
+			const std::vector<std::byte> data = _impl->context.getTextureData( p_texture, {}, p_x, y );
 
-		Vec2i v;
-		std::memcpy( &v, data.data(), sizeof( Vec2i ) );
+			assert( data.size() == sizeof( Vec2i ) );
 
-		return v;
+			Vec2i v;
+			std::memcpy( &v, data.data(), sizeof( Vec2i ) );
+
+			return v;
+		};
+
+		if ( _impl->config && _impl->config->transparency.any() )
+		{
+			const Vec2i transparentIds = readIds( Desc::Key { Builder::Transparency::FRONT_PICKING } );
+			if ( transparentIds.x != INVALID_UID )
+			{
+				return transparentIds;
+			}
+		}
+
+		return readIds( "Picking" );
 	}
 
 	const StructInfos & Renderer::getInfos( const bool p_refresh )
@@ -311,9 +327,7 @@ namespace VTX::Renderer
 	}
 
 	void Renderer::_rebuildCommandBuffer()
-	{
-		Builder::RenderGraphRuntime::rebuildCommandBuffer( _impl->context, _impl->queue, _impl->graph.getResources() );
-	}
+	{ Builder::RenderGraphRuntime::rebuildCommandBuffer( _impl->context, _impl->queue, _impl->graph.getResources() ); }
 
 	void Renderer::setCamera(
 		const Camera & p_camera,
@@ -341,9 +355,11 @@ namespace VTX::Renderer
 			  || currentMaterial.roughnessTexture != material.roughnessTexture
 			  || currentMaterial.ambientOcclusionTexture != material.ambientOcclusionTexture
 			  || currentMaterial.emissiveTexture != material.emissiveTexture;
-		const Builder::PipelineConfig pipelineConfig = Builder::RenderGraphRuntime::pipelineConfig( p_config );
 		const bool					  graphReady	 = _impl->config.has_value();
-		const bool					  graphChanged	 = not graphReady || *_impl->config != pipelineConfig;
+		const Builder::PipelineConfig pipelineConfig = Builder::RenderGraphRuntime::pipelineConfig(
+			p_config, graphReady ? _impl->config->transparency : Cache::Transparency {}
+		);
+		const bool graphChanged = not graphReady || *_impl->config != pipelineConfig;
 
 		_impl->graphicsConfig = p_config;
 		_markDirty( E_RENDERER_DIRTY::GRAPHICS_CONFIG );
@@ -525,7 +541,6 @@ namespace VTX::Renderer
 		}
 	}
 
-
 	void Renderer::setNeedUpdate() noexcept { _markDirty( E_RENDERER_DIRTY::NEED_UPDATE ); }
 
 	void Renderer::setForceUpdate( const bool p_value ) noexcept
@@ -537,17 +552,13 @@ namespace VTX::Renderer
 		}
 	}
 
-	void Renderer::setVSync( const bool p_value ) { _impl->context.setOption( Desc::E_OPTION::VSYNC, p_value ); }
+	void Renderer::setVSync( const bool p_value ) { _impl->context.setOption( Context::E_OPTION::VSYNC, p_value ); }
 
 	void Renderer::setGPUTiming( const bool p_value )
-	{
-		_impl->context.setOption( Desc::E_OPTION::GPU_TIMING, p_value );
-	}
+	{ _impl->context.setOption( Context::E_OPTION::GPU_TIMING, p_value ); }
 
 	void Renderer::setOnPending( const Util::AtomicCallback::Function p_function, void * const p_context ) noexcept
-	{
-		_impl->onPending.set( p_function, p_context );
-	}
+	{ _impl->onPending.set( p_function, p_context ); }
 
 	void Renderer::_render( const float, const float ) const noexcept { _impl->context.execute(); }
 } // namespace VTX::Renderer

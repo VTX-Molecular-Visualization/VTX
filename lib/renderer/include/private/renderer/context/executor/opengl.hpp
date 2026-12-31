@@ -3,7 +3,9 @@
 #include "renderer/context/backend/gl/debug.hpp"
 #include "renderer/context/backend/opengl.hpp"
 #include "renderer/context/command_buffer.hpp"
+#include <array>
 #include <util/constants.hpp>
+#include <util/enum.hpp>
 #include <util/hashing.hpp>
 #include <utility>
 
@@ -63,36 +65,56 @@ namespace VTX::Renderer::Context::Executor
 			_backend.vertexArray().bind();
 			glViewport( 0, 0, static_cast<GLsizei>( p_payload.width ), static_cast<GLsizei>( p_payload.height ) );
 
+			for ( uint32_t i = 0; i < p_payload.colorOutputCount; ++i )
+			{
+				const E_BLEND blend = p_payload.colorOutputs[ i ].blend;
+				if ( blend == E_BLEND::NONE )
+				{
+					continue;
+				}
+
+				glEnablei( GL_BLEND, i );
+				glBlendFunci( i, GL_ONE, GL_ONE );
+				glBlendEquationi( i, _toGL( blend ) );
+			}
+
 			// Setting flags.
-			const uint32_t flags = p_payload.flags;
-			if ( not flags )
+			const E_SETTING flags = p_payload.flags;
+			if ( flags == E_SETTING {} )
 			{
 				return;
 			}
 
 			// Enable states.
-			if ( flags & toUnderlying( E_SETTING::ENABLE_DEPTH ) )
+			if ( Util::Enum::hasAnyBit( flags, E_SETTING::ENABLE_DEPTH ) )
 			{
 				glEnable( GL_DEPTH_TEST );
 			}
-			if ( flags & toUnderlying( E_SETTING::SRGB ) )
+			if ( Util::Enum::hasAnyBit( flags, E_SETTING::SRGB ) )
 			{
 				glEnable( GL_FRAMEBUFFER_SRGB );
 			}
 
 			// Clear buffers.
-			GLbitfield clearMask = 0;
-			if ( flags & toUnderlying( E_SETTING::CLEAR_COLOR ) )
+			if ( Util::Enum::hasAnyBit( flags, E_SETTING::CLEAR_COLOR ) )
 			{
-				clearMask |= GL_COLOR_BUFFER_BIT;
+				constexpr std::array<GLuint, 4> integerZero {};
+				for ( uint32_t i = 0; i < p_payload.colorOutputCount; ++i )
+				{
+					const GLint output = static_cast<GLint>( i );
+					if ( p_payload.colorOutputs[ i ].isInteger )
+					{
+						glClearBufferuiv( GL_COLOR, output, integerZero.data() );
+					}
+					else
+					{
+						glClearBufferfv( GL_COLOR, output, &p_payload.clearColor.x );
+					}
+				}
 			}
-			if ( flags & toUnderlying( E_SETTING::CLEAR_DEPTH ) )
+			if ( Util::Enum::hasAnyBit( flags, E_SETTING::CLEAR_DEPTH ) )
 			{
-				clearMask |= GL_DEPTH_BUFFER_BIT;
-			}
-			if ( clearMask )
-			{
-				glClear( clearMask );
+				glClear( GL_DEPTH_BUFFER_BIT );
 			}
 
 			_dumpGLError();
@@ -235,14 +257,15 @@ namespace VTX::Renderer::Context::Executor
 			using namespace Desc;
 
 			// Disable states.
-			if ( p_payload.flags & toUnderlying( E_SETTING::ENABLE_DEPTH ) )
+			if ( Util::Enum::hasAnyBit( p_payload.flags, E_SETTING::ENABLE_DEPTH ) )
 			{
 				glDisable( GL_DEPTH_TEST );
 			}
-			if ( p_payload.flags & toUnderlying( E_SETTING::SRGB ) )
+			if ( Util::Enum::hasAnyBit( p_payload.flags, E_SETTING::SRGB ) )
 			{
 				glDisable( GL_FRAMEBUFFER_SRGB );
 			}
+			glDisable( GL_BLEND );
 
 			_dumpGLError();
 		}
@@ -256,7 +279,7 @@ namespace VTX::Renderer::Context::Executor
 		}
 
 	  private:
-		static void _applyMemoryBarrier( const uint32_t p_barriers ) noexcept
+		static void _applyMemoryBarrier( const Desc::E_MEMORY_BARRIER p_barriers ) noexcept
 		{
 			const GLbitfield barriers = _toGLMemoryBarrier( p_barriers );
 			if ( barriers != 0 )
@@ -265,77 +288,77 @@ namespace VTX::Renderer::Context::Executor
 			}
 		}
 
-		static constexpr GLbitfield _toGLMemoryBarrier( const uint32_t p_barriers ) noexcept
+		static constexpr GLbitfield _toGLMemoryBarrier( const Desc::E_MEMORY_BARRIER p_barriers ) noexcept
 		{
 			using namespace Desc;
 
-			if ( p_barriers == toUnderlying( E_MEMORY_BARRIER::NONE ) )
+			if ( p_barriers == E_MEMORY_BARRIER::NONE )
 			{
 				return 0;
 			}
-			if ( p_barriers == toUnderlying( E_MEMORY_BARRIER::ALL ) )
+			if ( p_barriers == E_MEMORY_BARRIER::ALL )
 			{
 				return GL_ALL_BARRIER_BITS;
 			}
 
 			GLbitfield result = 0;
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::VERTEX_ATTRIB_ARRAY ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::VERTEX_ATTRIB_ARRAY ) )
 			{
 				result |= GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::ELEMENT_ARRAY ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::ELEMENT_ARRAY ) )
 			{
 				result |= GL_ELEMENT_ARRAY_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::UNIFORM ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::UNIFORM ) )
 			{
 				result |= GL_UNIFORM_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::TEXTURE_FETCH ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::TEXTURE_FETCH ) )
 			{
 				result |= GL_TEXTURE_FETCH_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::SHADER_IMAGE_ACCESS ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::SHADER_IMAGE_ACCESS ) )
 			{
 				result |= GL_SHADER_IMAGE_ACCESS_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::COMMAND ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::COMMAND ) )
 			{
 				result |= GL_COMMAND_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::PIXEL_BUFFER ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::PIXEL_BUFFER ) )
 			{
 				result |= GL_PIXEL_BUFFER_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::TEXTURE_UPDATE ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::TEXTURE_UPDATE ) )
 			{
 				result |= GL_TEXTURE_UPDATE_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::BUFFER_UPDATE ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::BUFFER_UPDATE ) )
 			{
 				result |= GL_BUFFER_UPDATE_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::FRAMEBUFFER ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::FRAMEBUFFER ) )
 			{
 				result |= GL_FRAMEBUFFER_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::TRANSFORM_FEEDBACK ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::TRANSFORM_FEEDBACK ) )
 			{
 				result |= GL_TRANSFORM_FEEDBACK_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::ATOMIC_COUNTER ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::ATOMIC_COUNTER ) )
 			{
 				result |= GL_ATOMIC_COUNTER_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::SHADER_STORAGE ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::SHADER_STORAGE ) )
 			{
 				result |= GL_SHADER_STORAGE_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::QUERY ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::QUERY ) )
 			{
 				result |= GL_QUERY_BUFFER_BARRIER_BIT;
 			}
-			if ( p_barriers & toUnderlying( E_MEMORY_BARRIER::CLIENT_MAPPED_BUFFER ) )
+			if ( Util::Enum::hasAnyBit( p_barriers, E_MEMORY_BARRIER::CLIENT_MAPPED_BUFFER ) )
 			{
 				result |= GL_CLIENT_MAPPED_BUFFER_BARRIER_BIT;
 			}
@@ -343,18 +366,28 @@ namespace VTX::Renderer::Context::Executor
 			return result;
 		}
 
-		static constexpr GLenum _toGL( const uint32_t p_primitive ) noexcept
+		static constexpr GLenum _toGL( const Desc::E_PRIMITIVE p_primitive ) noexcept
 		{
 			using namespace Desc;
 
-			const E_PRIMITIVE p = static_cast<E_PRIMITIVE>( p_primitive );
-
-			switch ( p )
+			switch ( p_primitive )
 			{
 			case E_PRIMITIVE::POINTS: return GL_POINTS;
 			case E_PRIMITIVE::LINES: return GL_LINES;
 			case E_PRIMITIVE::TRIANGLES: return GL_TRIANGLES;
 			case E_PRIMITIVE::TRIANGLE_STRIP: return GL_TRIANGLE_STRIP;
+			default: assert( false ); return GL_INVALID_INDEX;
+			}
+		}
+
+		static constexpr GLenum _toGL( const Desc::E_BLEND p_blend ) noexcept
+		{
+			using namespace Desc;
+
+			switch ( p_blend )
+			{
+			case E_BLEND::ADDITIVE: return GL_FUNC_ADD;
+			case E_BLEND::MAX: return GL_MAX;
 			default: assert( false ); return GL_INVALID_INDEX;
 			}
 		}

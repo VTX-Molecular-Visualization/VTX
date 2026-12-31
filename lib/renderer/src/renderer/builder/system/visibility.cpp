@@ -19,17 +19,17 @@ namespace VTX::Renderer::Builder::System
 	{
 		const Util::Math::BitSet & visibility = p_source.visibility( p_system );
 
-		auto				visibleSpheres	  = visibility;
-		auto				visibleCylinders  = visibility;
-		auto				visibleRibbons	  = visibility;
-		auto				visibleSesAtoms	  = visibility;
-		bool				requestedRibbon	  = false;
-		bool				requestedSes	  = false;
-		bool				hasSesProbeRadius = false;
-		bool				hasSesComputeMode = false;
-		float				sesProbeRadius	  = SES_PROBE_RADIUS_DEFAULT;
-		E_SES_COMPUTE_MODE	sesComputeMode	  = SES_COMPUTE_MODE_DEFAULT;
-		RepresentationIndex sesRepresentation = 0;
+		auto				visibleSpheres			 = visibility;
+		auto				visibleCylinders		 = visibility;
+		auto				visibleRibbons			 = visibility;
+		auto				visibleSesAtoms			 = visibility;
+		bool				requestedRibbon			 = false;
+		bool				requestedSes			 = false;
+		bool				hasVisibleSes			 = false;
+		float				sesProbeRadius			 = SES_PROBE_RADIUS_DEFAULT;
+		E_SES_COMPUTE_MODE	sesComputeMode			 = SES_COMPUTE_MODE_DEFAULT;
+		RepresentationIndex sesRepresentation		 = 0;
+		RepresentationIndex sesOpacityRepresentation = 0;
 
 		p_source.forEachRepresentationRange(
 			p_system,
@@ -59,16 +59,16 @@ namespace VTX::Renderer::Builder::System
 					= representationComputeMode & ~E_SES_COMPUTE_MODE::MIXED;
 				if ( representation.showSes && representationCategories != E_SES_COMPUTE_MODE::NONE )
 				{
-					requestedSes = true;
-
 					const float representationProbeRadius = representation.data.sesProbeRadius;
-					if ( not hasSesProbeRadius )
+					if ( not requestedSes )
 					{
-						sesProbeRadius	  = representationProbeRadius;
-						sesRepresentation = representationIndex;
-						hasSesProbeRadius = true;
+						requestedSes			 = true;
+						sesProbeRadius			 = representationProbeRadius;
+						sesComputeMode			 = representationComputeMode;
+						sesRepresentation		 = representationIndex;
+						sesOpacityRepresentation = representationIndex;
 					}
-					else if ( Util::Math::abs( sesProbeRadius - representationProbeRadius ) > EPSILON )
+					if ( Util::Math::abs( sesProbeRadius - representationProbeRadius ) > EPSILON )
 					{
 						VTX_WARNING(
 							"Multiple visible SES probe radii on the same system. Using {} and ignoring {}.",
@@ -76,14 +76,14 @@ namespace VTX::Renderer::Builder::System
 							representationProbeRadius
 						);
 					}
-					if ( not hasSesComputeMode )
-					{
-						sesComputeMode	  = representationComputeMode;
-						hasSesComputeMode = true;
-					}
-					else if ( sesComputeMode != representationComputeMode )
+					if ( sesComputeMode != representationComputeMode )
 					{
 						VTX_WARNING( "Multiple visible SES modes on the same system. Using first one." );
+					}
+					if ( not hasVisibleSes && visibility.any( p_ranges ) )
+					{
+						sesOpacityRepresentation = representationIndex;
+						hasVisibleSes			 = true;
 					}
 				}
 				else
@@ -97,43 +97,27 @@ namespace VTX::Renderer::Builder::System
 		{
 			_constructRibbon( p_source.topology( p_system ), p_layouts, p_geometries, p_handle );
 		}
+
+		const bool sesBuilt = p_geometries.ses.built( p_handle );
+		const bool sesChanged
+			= sesBuilt
+			  && ( Util::Math::abs( p_geometries.ses.probeRadius( p_handle ) - sesProbeRadius ) > EPSILON
+				   || p_geometries.ses.computeMode( p_handle ) != sesComputeMode );
 		if ( not requestedSes )
 		{
 			p_geometries.ses.remove( p_handle );
 		}
-		else if (
-			p_geometries.ses.built( p_handle )
-			&& ( Util::Math::abs( p_geometries.ses.probeRadius( p_handle ) - sesProbeRadius ) > EPSILON
-				 || p_geometries.ses.computeMode( p_handle ) != sesComputeMode )
-		)
+		else if ( not sesBuilt || sesChanged )
 		{
-			p_geometries.ses.invalidateForRecompute( p_handle );
+			if ( sesChanged )
+			{
+				p_geometries.ses.invalidateForRecompute( p_handle );
+			}
 			_constructSES(
-				p_context,
-				p_source,
-				p_system,
-				p_layouts,
-				p_geometries,
-				p_handle,
-				sesProbeRadius,
-				sesComputeMode,
-				sesRepresentation
+				p_context, p_source, p_system, p_layouts, p_geometries, p_handle, sesProbeRadius, sesComputeMode
 			);
 		}
-		else if ( not p_geometries.ses.built( p_handle ) )
-		{
-			_constructSES(
-				p_context,
-				p_source,
-				p_system,
-				p_layouts,
-				p_geometries,
-				p_handle,
-				sesProbeRadius,
-				sesComputeMode,
-				sesRepresentation
-			);
-		}
+		p_geometries.ses.setRepresentation( p_handle, sesRepresentation, sesOpacityRepresentation );
 
 		p_geometries.spheres.setVisibility( p_handle, visibleSpheres );
 		p_geometries.cylinders.setVisibility( p_handle, visibleCylinders );
@@ -165,8 +149,7 @@ namespace VTX::Renderer::Builder::System
 		Geometries &			  p_geometries,
 		const Desc::Handle		  p_handle,
 		const float				  p_probeRadius,
-		const E_SES_COMPUTE_MODE  p_computeMode,
-		const RepresentationIndex p_representation
+		const E_SES_COMPUTE_MODE  p_computeMode
 	)
 	{
 		const Core::Struct::Topology & topology = p_source.topology( p_system );
@@ -181,8 +164,7 @@ namespace VTX::Renderer::Builder::System
 					p_positions,
 					p_layouts.atoms.offset( p_handle ),
 					p_probeRadius,
-					p_computeMode,
-					p_representation
+					p_computeMode
 				);
 			}
 		);

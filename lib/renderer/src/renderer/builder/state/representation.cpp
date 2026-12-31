@@ -14,12 +14,16 @@ namespace VTX::Renderer::Builder::State
 		{
 			buffer.write( representation.sphereRadiusFixed );
 			buffer.write( representation.radiusSphereAdd );
-			buffer.write( static_cast<uint>( representation.isSphereRadiusFixed ) );
+			buffer.write( static_cast<uint32_t>( representation.isSphereRadiusFixed ) );
 			buffer.write( representation.radiusCylinder );
-			buffer.write( static_cast<uint>( representation.cylinderColorBlending ) );
-			buffer.write( static_cast<uint>( representation.ribbonColorBlending ) );
+			buffer.write( static_cast<uint32_t>( representation.cylinderColorBlending ) );
+			buffer.write( static_cast<uint32_t>( representation.ribbonColorBlending ) );
 			buffer.write( representation.sesProbeRadius );
 			buffer.write( Geometry::SES::MAX_PROBE_NEIGHBOR_NB );
+			buffer.write( representation.sphereOpacity );
+			buffer.write( representation.cylinderOpacity );
+			buffer.write( representation.ribbonOpacity );
+			buffer.write( representation.sesOpacity );
 		}
 
 		buffer.close();

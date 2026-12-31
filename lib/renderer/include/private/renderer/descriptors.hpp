@@ -181,6 +181,18 @@ namespace VTX::Renderer::Desc
 	};
 
 	/**
+	 * @brief All blending modes.
+	 */
+	enum struct E_BLEND : uint8_t
+	{
+		NONE,
+		ADDITIVE,
+		MAX
+	};
+
+	inline constexpr size_t MAX_COLOR_OUTPUTS = 8;
+
+	/**
 	 * @brief Memory barriers required after a compute dispatch.
 	 */
 	enum struct E_MEMORY_BARRIER : uint32_t
@@ -206,15 +218,6 @@ namespace VTX::Renderer::Desc
 	};
 
 	/**
-	 * @brief External compute APIs that can interop with renderer-owned resources.
-	 */
-	enum struct E_INTEROP_API : uint8_t
-	{
-		CUDA,
-		OPTIX
-	};
-
-	/**
 	 * @brief All pass types.
 	 */
 	enum struct E_PASS_TYPE : uint8_t
@@ -223,24 +226,6 @@ namespace VTX::Renderer::Desc
 		GRAPHICS,
 		// Produces dispatch commands for compute pipelines.
 		COMPUTE
-	};
-
-	/**
-	 * @brief Set render target for the graphics pipeline.
-	 */
-	enum struct E_RENDER_TARGET : uint8_t
-	{
-		SCREEN,
-		OFFSCREEN
-	};
-
-	/**
-	 * @brief All options.
-	 */
-	enum struct E_OPTION : uint8_t
-	{
-		VSYNC,
-		GPU_TIMING
 	};
 
 	/**
@@ -350,7 +335,7 @@ namespace VTX::Renderer::Desc
 		E_BUFFER_ACCESS			  access	 = E_BUFFER_ACCESS::NONE;
 		E_UPDATE_FREQUENCY		  frequency	 = E_UPDATE_FREQUENCY::STATIC;
 		std::vector<UniformValue> values;
-		std::optional<Key>		  parameter	 = std::nullopt;
+		std::optional<Key>		  parameter = std::nullopt;
 	};
 
 	/**
@@ -362,6 +347,7 @@ namespace VTX::Renderer::Desc
 		Key				   primary;
 		std::optional<Key> secondary;
 		std::optional<Key> parameter = std::nullopt;
+		E_BLEND			   blend	 = E_BLEND::NONE;
 	};
 
 	/**
@@ -393,8 +379,8 @@ namespace VTX::Renderer::Desc
 		DrawIndirectCommand command {};
 		uint32_t			idModel		 = 0;
 		uint32_t			vertexOffset = 0;
-		uint32_t			padding1	 = 0;
-		uint32_t			padding2	 = 0;
+		uint32_t			data0		 = 0;
+		uint32_t			data1		 = 0;
 	};
 
 	/**
@@ -415,9 +401,9 @@ namespace VTX::Renderer::Desc
 	struct DrawIndexedIndirectRecord
 	{
 		DrawIndexedIndirectCommand command {};
-		uint32_t				   idModel	= 0;
-		uint32_t				   padding0 = 0;
-		uint32_t				   padding1 = 0;
+		uint32_t				   idModel = 0;
+		uint32_t				   data0   = 0;
+		uint32_t				   data1   = 0;
 	};
 
 	/**
@@ -484,6 +470,7 @@ namespace VTX::Renderer::Desc
 	{
 		Key								name;
 		FilePath						shader;
+		std::vector<Key>				entryPoints;
 		std::vector<UniformValue>		uniforms;
 		std::optional<DrawCall>			drawCall;
 		std::optional<Dispatch>			dispatch;
@@ -501,6 +488,7 @@ namespace VTX::Renderer::Desc
 		std::vector<ResourceBinding> outputs;
 		std::vector<Program>		 programs;
 		std::vector<E_SETTING>		 settings;
+		Vec4f						 clearColor = Vec4f( 0.f, 0.f, 0.f, 1.f );
 	};
 
 	/**
@@ -557,6 +545,17 @@ namespace VTX::Renderer::Desc
 	}
 
 	/**
+	 * @brief Check if a format is a depth format.
+	 */
+	constexpr bool isDepth( const E_FORMAT p_format ) noexcept { return p_format == E_FORMAT::DEPTH_COMPONENT32F; }
+
+	/**
+	 * @brief Check if a format is an integer format.
+	 */
+	constexpr bool isInteger( const E_FORMAT p_format ) noexcept
+	{ return p_format == E_FORMAT::RG32UI || p_format == E_FORMAT::RGBA32UI; }
+
+	/**
 	 * @brief Descriptor hash functions.
 	 */
 	template<typename T>
@@ -585,45 +584,5 @@ namespace VTX::Renderer::Desc
 
 		return hash;
 	}
-
-	/**
-	 * @brief Information about the availability of interop with other backends.
-	 */
-	struct InteropAvailability
-	{
-		/**
-		 * @brief Shipped with this build.
-		 */
-		bool compiled = false;
-		/**
-		 * @brief Initlialized at runtime.
-		 */
-		bool runtime = false;
-
-		/**
-		 * @brief Availability.
-		 */
-		bool available() const noexcept { return compiled && runtime; }
-	};
-
-	/**
-	 * @brief Buffer mapping for interop with external compute backends.
-	 */
-	struct InteropBufferMapping
-	{
-		/**
-		 * @brief Key of the mapped buffer.
-		 */
-		Key key;
-		/**
-		 * @brief Generic device pointer.
-		 */
-		void * devicePtr = nullptr;
-
-		/**
-		 * @brief Size of the mapped buffer.
-		 */
-		size_t size = 0;
-	};
 
 } // namespace VTX::Renderer::Desc

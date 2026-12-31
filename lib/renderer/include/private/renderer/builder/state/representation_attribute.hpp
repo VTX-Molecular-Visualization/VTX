@@ -19,6 +19,10 @@ namespace VTX::Renderer::Builder::State
 			bool  cylinderColorBlending;
 			bool  ribbonColorBlending;
 			float sesProbeRadius;
+			float sphereOpacity;
+			float cylinderOpacity;
+			float ribbonOpacity;
+			float sesOpacity;
 		};
 
 		static Cache::Representation buildCache( const VTX::Renderer::Representation & p_representation );

@@ -33,15 +33,18 @@ namespace VTX::UI::QT::Widget::Library
 		QPointer<EditableSlider>   _sliderSphereRadiusAdd;
 		QPointer<QLabel>		   _labelSphereRadiusFixed;
 		QPointer<EditableSlider>   _sliderSphereRadiusFixed;
+		QPointer<EditableSlider>   _sliderSphereOpacity;
 
 		// Cylinder.
 		QPointer<HideableGroupBox> _groupboxCylinder;
 		QPointer<EditableSlider>   _sliderCylinderRadius;
 		QPointer<QCheckBox>		   _checkBoxCylinderColorBlending;
+		QPointer<EditableSlider>   _sliderCylinderOpacity;
 
 		// Ribbon.
 		QPointer<HideableGroupBox> _groupboxRibbon;
 		QPointer<QCheckBox>		   _checkBoxRibbonColorBlending;
+		QPointer<EditableSlider>   _sliderRibbonOpacity;
 
 		// SES.
 		QPointer<HideableGroupBox> _groupboxSes;
@@ -51,6 +54,7 @@ namespace VTX::UI::QT::Widget::Library
 		QPointer<QCheckBox>		   _checkBoxSesLigand;
 		QPointer<QCheckBox>		   _checkBoxSesOthers;
 		QPointer<EditableSlider>   _sliderSesProbeRadius;
+		QPointer<EditableSlider>   _sliderSesOpacity;
 
 		VTX::Util::EventHub::ScopedConnection _rendererReadyConnection;
 

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "renderer/context/context_wrapper.hpp"
-#include "renderer/geometry/base_geometry.hpp"
 #include "renderer/descriptors.hpp"
+#include "renderer/geometry/base_geometry.hpp"
 #include "renderer/representation.hpp"
 #include "util/math/bitset.hpp"
 #include "util/types.hpp"
@@ -70,11 +70,7 @@ namespace VTX::Renderer::Geometry
 		class PatchGeometry : public Desc::Geometry
 		{
 		  public:
-			void construct( SurfaceID			p_surface,
-							Desc::Handle		p_system,
-							uint32_t			p_offset,
-							uint32_t			p_count,
-							RepresentationIndex p_representation );
+			void construct( SurfaceID p_surface, Desc::Handle p_system, uint32_t p_offset, uint32_t p_count );
 			void remove( SurfaceID p_surface );
 			void clear();
 
@@ -82,6 +78,11 @@ namespace VTX::Renderer::Geometry
 
 			void setVisibility( SurfaceID p_surface, bool p_visible );
 			void setIndices( SurfaceID p_surface, std::vector<Indice> p_indices );
+			void setRepresentation(
+				SurfaceID			p_surface,
+				RepresentationIndex p_representation,
+				RepresentationIndex p_opacityRepresentation
+			);
 
 			void resize( Context::ContextWrapper & p_context, uint32_t p_capacity ) const;
 			void uploadIndexes( Context::ContextWrapper & p_context, SurfaceID p_surface ) const;
@@ -93,6 +94,7 @@ namespace VTX::Renderer::Geometry
 			{
 				Desc::Handle		system;
 				RepresentationIndex representation;
+				RepresentationIndex opacityRepresentation;
 				uint32_t			offset;
 				uint32_t			count;
 				std::vector<Indice> indices;
@@ -149,14 +151,15 @@ namespace VTX::Renderer::Geometry
 
 		struct SurfaceConstruction;
 
-		void construct( Context::ContextWrapper &	   p_context,
-						Desc::Handle				   p_handle,
-						const Core::Struct::Topology & p_topology,
-						std::span<const Vec3f>		   p_positions,
-						uint32_t					   p_inputAtomOffset,
-						float						   p_probeRadius,
-						E_SES_COMPUTE_MODE			   p_computeMode,
-						RepresentationIndex			   p_representation );
+		void construct(
+			Context::ContextWrapper &	   p_context,
+			Desc::Handle				   p_handle,
+			const Core::Struct::Topology & p_topology,
+			std::span<const Vec3f>		   p_positions,
+			uint32_t					   p_inputAtomOffset,
+			float						   p_probeRadius,
+			E_SES_COMPUTE_MODE			   p_computeMode
+		);
 
 		void resize( Context::ContextWrapper & p_context );
 
@@ -174,6 +177,11 @@ namespace VTX::Renderer::Geometry
 
 		void setVisibility( Desc::Handle p_handle, bool p_visible );
 		void setVisibility( Desc::Handle p_handle, const Util::Math::BitSet & p_visibility );
+		void setRepresentation(
+			Desc::Handle		p_handle,
+			RepresentationIndex p_representation,
+			RepresentationIndex p_opacityRepresentation
+		);
 
 	  protected:
 		std::map<SurfaceID, std::unique_ptr<SurfaceConstruction>> _constructions;
@@ -187,19 +195,21 @@ namespace VTX::Renderer::Geometry
 			bool	  written = false;
 		};
 
-		Surface		_createSurface( const SurfaceKey & );
-		Surface		_getOrCreateSurface( const SurfaceKey & );
-		void		_constructSurface( Context::ContextWrapper &	  p_context,
-									   const Core::Struct::Topology & p_topology,
-									   std::span<const Vec3f>		  p_positions,
-									   uint32_t						  p_inputAtomOffset,
-									   float						  p_probeRadius,
-									   E_SES_COMPUTE_MODE			  p_computeMode,
-									   RepresentationIndex			  p_representation,
-									   const Surface &				  p_surface,
-									   std::span<const Index>		  p_atomIndices );
+		Surface _createSurface( const SurfaceKey & );
+		Surface _getOrCreateSurface( const SurfaceKey & );
+		void	_constructSurface(
+			Context::ContextWrapper &	   p_context,
+			const Core::Struct::Topology & p_topology,
+			std::span<const Vec3f>		   p_positions,
+			uint32_t					   p_inputAtomOffset,
+			float						   p_probeRadius,
+			E_SES_COMPUTE_MODE			   p_computeMode,
+			const Surface &				   p_surface,
+			std::span<const Index>		   p_atomIndices
+		);
 		static bool _unregisterCudaInputSourceBuffers( Context::ContextWrapper & );
 		static bool _unregisterCudaSurfaceBuffers( Context::ContextWrapper & );
+		bool		_hasPatches( SurfaceID ) const;
 		void		_constructEmptyRanges( const Surface & );
 		void		_removeSurfaces( Desc::Handle );
 

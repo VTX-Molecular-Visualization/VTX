@@ -58,23 +58,19 @@ namespace VTX::Renderer
 			cylinders.registerSystem( p_handle, p_topology );
 		}
 
-		void constructSES( Context::ContextWrapper &	  p_context,
-						   const Desc::Handle			  p_handle,
-						   const Core::Struct::Topology & p_topology,
-						   std::span<const Vec3f>		  p_positions,
-						   const uint32_t				  p_inputAtomOffset,
-						   const float					  p_probeRadius,
-						   const E_SES_COMPUTE_MODE		  p_computeMode,
-						   const RepresentationIndex	  p_representation )
+		void constructSES(
+			Context::ContextWrapper &	   p_context,
+			const Desc::Handle			   p_handle,
+			const Core::Struct::Topology & p_topology,
+			std::span<const Vec3f>		   p_positions,
+			const uint32_t				   p_inputAtomOffset,
+			const float					   p_probeRadius,
+			const E_SES_COMPUTE_MODE	   p_computeMode
+		)
 		{
-			ses.construct( p_context,
-						   p_handle,
-						   p_topology,
-						   p_positions,
-						   p_inputAtomOffset,
-						   p_probeRadius,
-						   p_computeMode,
-						   p_representation );
+			ses.construct(
+				p_context, p_handle, p_topology, p_positions, p_inputAtomOffset, p_probeRadius, p_computeMode
+			);
 		}
 
 		void uploadIndexes( Context::ContextWrapper & p_context, const Desc::Handle p_handle )
@@ -110,8 +106,9 @@ namespace VTX::Renderer
 
 			const auto cylinderDraws = cylinders.toIndexPullingDrawIndirectCommands();
 			_logDrawRanges( Desc::Key { Geometry::Cylinder::INDIRECT_CYLINDERS }, cylinderDraws );
-			p_context.setBuffer( Desc::Key { Geometry::Cylinder::INDIRECT_CYLINDERS },
-								 _toBuffer( cylinderDraws ).bytes() );
+			p_context.setBuffer(
+				Desc::Key { Geometry::Cylinder::INDIRECT_CYLINDERS }, _toBuffer( cylinderDraws ).bytes()
+			);
 
 			const auto ribbonDraws = ribbons.toIndexPullingDrawIndirectCommands();
 			_logDrawRanges( Desc::Key { Geometry::Ribbon::INDIRECT_RIBBONS }, ribbonDraws );
@@ -119,26 +116,33 @@ namespace VTX::Renderer
 
 			const auto triangleDraws = triangles.toDrawIndexedIndirectCommands();
 			_logDrawRanges( Desc::Key { Geometry::Triangle::INDIRECT_TRIANGLES }, triangleDraws );
-			p_context.setBuffer( Desc::Key { Geometry::Triangle::INDIRECT_TRIANGLES },
-								 _toBuffer( triangleDraws ).bytes() );
+			p_context.setBuffer(
+				Desc::Key { Geometry::Triangle::INDIRECT_TRIANGLES }, _toBuffer( triangleDraws ).bytes()
+			);
 
 			const auto gridDraws = grid.toDrawIndirectCommands();
 			_logDrawRanges( Desc::Key { Geometry::Grid::INDIRECT_GRID }, gridDraws );
 			p_context.setBuffer( Desc::Key { Geometry::Grid::INDIRECT_GRID }, _toBuffer( gridDraws ).bytes() );
 			_uploadPatchDrawCommands(
-				p_context, Desc::Key { Geometry::SES::INDIRECT_CONVEX_PATCHES }, ses.convexPatches );
+				p_context, Desc::Key { Geometry::SES::INDIRECT_CONVEX_PATCHES }, ses.convexPatches
+			);
 			_uploadPatchDrawCommands(
-				p_context, Desc::Key { Geometry::SES::INDIRECT_CIRCLE_PATCHES }, ses.circlePatches );
+				p_context, Desc::Key { Geometry::SES::INDIRECT_CIRCLE_PATCHES }, ses.circlePatches
+			);
 			_uploadPatchDrawCommands(
-				p_context, Desc::Key { Geometry::SES::INDIRECT_SEGMENT_PATCHES }, ses.segmentPatches );
+				p_context, Desc::Key { Geometry::SES::INDIRECT_SEGMENT_PATCHES }, ses.segmentPatches
+			);
 			_uploadPatchDrawCommands(
-				p_context, Desc::Key { Geometry::SES::INDIRECT_CONCAVE_PATCHES }, ses.concavePatches );
+				p_context, Desc::Key { Geometry::SES::INDIRECT_CONCAVE_PATCHES }, ses.concavePatches
+			);
 		}
 
 	  private:
-		void _uploadPatchDrawCommands( Context::ContextWrapper &			p_context,
-									   const Desc::Key &					p_indirectBuffer,
-									   const Geometry::SES::PatchGeometry & p_geometry )
+		void _uploadPatchDrawCommands(
+			Context::ContextWrapper &			 p_context,
+			const Desc::Key &					 p_indirectBuffer,
+			const Geometry::SES::PatchGeometry & p_geometry
+		)
 		{
 			const auto records = p_geometry.toIndexPullingDrawIndirectCommands();
 			_logDrawRanges( p_indirectBuffer, records );
@@ -183,7 +187,7 @@ namespace VTX::Renderer
 			// 		record.command.baseVertex,
 			// 		record.command.baseInstance,
 			// 		record.idModel,
-			// 		record.padding0
+			// 		record.data0
 			// 	);
 			// }
 		}
@@ -203,8 +207,8 @@ namespace VTX::Renderer
 				buffer.write( record.command.baseInstance );
 				buffer.write( record.idModel );
 				buffer.write( record.vertexOffset );
-				buffer.write( record.padding1 );
-				buffer.write( record.padding2 );
+				buffer.write( record.data0 );
+				buffer.write( record.data1 );
 			}
 			buffer.close();
 
@@ -226,8 +230,8 @@ namespace VTX::Renderer
 				buffer.write( record.command.baseVertex );
 				buffer.write( record.command.baseInstance );
 				buffer.write( record.idModel );
-				buffer.write( record.padding0 );
-				buffer.write( record.padding1 );
+				buffer.write( record.data0 );
+				buffer.write( record.data1 );
 			}
 			buffer.close();
 

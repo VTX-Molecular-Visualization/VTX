@@ -208,6 +208,61 @@ TEST_CASE( "RenderGraph: default pipeline builds with all features enabled", "[r
 	CHECK( queue.back()->name == "FXAA" );
 }
 
+TEST_CASE( "RenderGraph: transparency passes and textures only exist when enabled", "[renderer][graph]" )
+{
+	Builder::PipelineConfig cfg;
+	cfg.enableOutline	= true;
+	cfg.enableSelection = true;
+
+	const auto hasPass = []( const RenderQueue & p_queue, const Key & p_name )
+	{ return std::ranges::any_of( p_queue, [ & ]( const Pass * const p_pass ) { return p_pass->name == p_name; } ); };
+
+	RenderGraph graph;
+	RenderQueue queue;
+
+	graph.set( Builder::DefaultRenderGraph::build( cfg, Layouts {}, Geometries {} ) );
+	REQUIRE_NOTHROW( queue = graph.build() );
+
+	CHECK_FALSE( hasPass( queue, "TransparencyFront" ) );
+	CHECK_FALSE( hasPass( queue, "Transparency" ) );
+	CHECK_FALSE( hasPass( queue, "TransparencyComposite" ) );
+	CHECK_FALSE( graph.getResources().textures.contains( "TransparencyAccumulation" ) );
+	CHECK( std::holds_alternative<Size2DAbsolute>( graph.getResources().textures.at( "TransparencySelection" ).size ) );
+
+	cfg.transparency.sphere = true;
+	graph.set( Builder::DefaultRenderGraph::build( cfg, Layouts {}, Geometries {} ) );
+	REQUIRE_NOTHROW( queue = graph.build() );
+
+	CHECK( hasPass( queue, "TransparencyFront" ) );
+	CHECK( hasPass( queue, "Transparency" ) );
+	CHECK( hasPass( queue, "TransparencyComposite" ) );
+	CHECK( graph.getResources().textures.contains( "TransparencyAccumulation" ) );
+
+	const auto checkProgram = [ & ]( const Key & p_pass, const Key & p_program, const Key & p_fragmentEntryPoint )
+	{
+		const auto it
+			= std::ranges::find_if( queue, [ & ]( const Pass * const p_other ) { return p_other->name == p_pass; } );
+		REQUIRE( it != queue.end() );
+		REQUIRE( ( *it )->programs.size() == 1 );
+		CHECK( ( *it )->programs.front().name == p_program );
+		CHECK(
+			( *it )->programs.front().entryPoints == std::vector<Key> { "vertexTransparent", p_fragmentEntryPoint }
+		);
+	};
+
+	cfg.shadingMode = Config::E_SHADING::TOON;
+	graph.set( Builder::DefaultRenderGraph::build( cfg, Layouts {}, Geometries {} ) );
+	REQUIRE_NOTHROW( queue = graph.build() );
+	checkProgram( "TransparencyFront", "TransparencyFront.Sphere", "fragmentFront" );
+	checkProgram( "Transparency", "Transparency.Toon.Sphere", "fragmentTransparentToon" );
+
+	cfg.shadingMode = Config::E_SHADING::PBR;
+	graph.set( Builder::DefaultRenderGraph::build( cfg, Layouts {}, Geometries {} ) );
+	REQUIRE_NOTHROW( queue = graph.build() );
+	checkProgram( "TransparencyFront", "TransparencyFront.Sphere", "fragmentFront" );
+	checkProgram( "Transparency", "Transparency.PBR.Sphere", "fragmentTransparentPBR" );
+}
+
 TEST_CASE( "GraphBuilder: compute dispatch pass builds", "[renderer][graph]" )
 {
 	GraphBuilder g;
@@ -346,7 +401,12 @@ TEST_CASE( "CommandBuffer: push command with payload stores bytes and is readabl
 	CommandBuffer cb;
 
 	PayloadBeginPass bp {};
-	bp.flags = 1;
+	bp.framebuffer		 = 3;
+	bp.flags			 = E_SETTING::CLEAR_COLOR | E_SETTING::ENABLE_DEPTH;
+	bp.width			 = 640;
+	bp.height			 = 480;
+	bp.colorOutputCount	 = 2;
+	bp.colorOutputs[ 1 ] = PayloadBeginPass::ColorOutput { E_BLEND::MAX, true };
 	cb.push<E_COMMAND::BEGIN_PASS>( bp );
 
 	REQUIRE( cb.commands.size() == 1 );
@@ -358,11 +418,19 @@ TEST_CASE( "CommandBuffer: push command with payload stores bytes and is readabl
 	REQUIRE( off + sizeof( PayloadBeginPass ) <= cb.payload.size() );
 
 	const auto & back = cb.getPayload<PayloadBeginPass>( off );
-	REQUIRE( bytesEqual( &back, &bp, sizeof( PayloadBeginPass ) ) );
+	CHECK( back.framebuffer == bp.framebuffer );
+	CHECK( back.flags == bp.flags );
+	CHECK( back.width == bp.width );
+	CHECK( back.height == bp.height );
+	CHECK( back.colorOutputCount == bp.colorOutputCount );
+	CHECK( back.colorOutputs[ 1 ].blend == bp.colorOutputs[ 1 ].blend );
+	CHECK( back.colorOutputs[ 1 ].isInteger == bp.colorOutputs[ 1 ].isInteger );
 }
 
 struct alignas( 16 ) A16
-{ std::uint32_t a, b, c, d; };
+{
+	std::uint32_t a, b, c, d;
+};
 
 struct Pair
 {

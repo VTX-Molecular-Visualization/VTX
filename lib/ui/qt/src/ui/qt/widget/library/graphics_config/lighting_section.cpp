@@ -1,7 +1,6 @@
 #include "ui/qt/widget/library/graphics_config/lighting_section.hpp"
 #include "ui/qt/helper.hpp"
 #include <QSignalBlocker>
-#include <QStandardItemModel>
 #include <util/math.hpp>
 
 namespace VTX::UI::QT::Widget::Library::GraphicsConfig
@@ -34,11 +33,6 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 		for ( const QUtf8StringView shading : SHADING_STR )
 		{
 			_comboBoxShadingMode->addItem( shading.toString() );
-		}
-
-		if ( auto * const model = qobject_cast<QStandardItemModel *>( _comboBoxShadingMode->model() ) )
-		{
-			model->item( static_cast<int>( Config::E_SHADING::PBR ) )->setEnabled( false );
 		}
 
 		_colorPickerLight = Helper::makeQObject<ColorPicker>( this );

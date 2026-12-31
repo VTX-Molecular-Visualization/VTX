@@ -1,5 +1,6 @@
 #pragma once
 
+#include "renderer/cache/transparency.hpp"
 #include "renderer/representation.hpp"
 
 namespace VTX::Renderer::Cache
@@ -12,5 +13,7 @@ namespace VTX::Renderer::Cache
 		bool showCylinder = false;
 		bool showRibbon	  = false;
 		bool showSes	  = false;
+
+		Transparency transparency;
 	};
 } // namespace VTX::Renderer::Cache

@@ -13,7 +13,10 @@
 #include "renderer/context/backend/gl/texture.hpp"
 #include "renderer/context/backend/gl/vertex_array.hpp"
 #include "renderer/context/context_info.hpp"
+#include "renderer/context/interop.hpp"
+#include "renderer/context/option.hpp"
 #include "renderer/context/parameter_binding.hpp"
+#include "renderer/context/render_target.hpp"
 #include "renderer/descriptors.hpp"
 #include "renderer/resource_handler.hpp"
 #include "renderer/shader/compiled_program.hpp"
@@ -83,10 +86,11 @@ namespace VTX::Renderer::Context::Backend
 		 * @brief Output size.
 		 */
 		uint32_t width() const noexcept { return _width; }
+
 		uint32_t height() const noexcept { return _height; }
 
 		/**
-		 * @brief Start and end a build: resources not requested in between are purged.
+		 * @brief Start and end a build: resources not requested in between are purged, except programs.
 		 */
 		void beginBuild();
 		void endBuild();
@@ -115,6 +119,7 @@ namespace VTX::Renderer::Context::Backend
 		 * @brief Handles of existing resources.
 		 */
 		Desc::Handle bufferHandle( const Desc::Key & p_key ) const { return _buffers.handle( p_key ); }
+
 		Desc::Handle programHandle( const Desc::Key & p_key ) const { return _programs.handle( p_key ); }
 
 		/**
@@ -140,14 +145,14 @@ namespace VTX::Renderer::Context::Backend
 		/**
 		 * @brief Map graphics buffers to an external compute backend pointer.
 		 */
-		std::vector<Desc::InteropBufferMapping> mapInteropBuffers( Desc::E_INTEROP_API, std::span<const Desc::Key> );
-		void unmapInteropBuffers( Desc::E_INTEROP_API, std::span<const Desc::InteropBufferMapping> );
-		void unregisterInteropBuffer( Desc::E_INTEROP_API, const Desc::Key & );
+		std::vector<InteropBufferMapping> mapInteropBuffers( E_INTEROP_API, std::span<const Desc::Key> );
+		void							  unmapInteropBuffers( E_INTEROP_API, std::span<const InteropBufferMapping> );
+		void							  unregisterInteropBuffer( E_INTEROP_API, const Desc::Key & );
 
 		/**
 		 * @brief Query external API availability for graphics interop.
 		 */
-		Desc::InteropAvailability interopAvailability( Desc::E_INTEROP_API ) const;
+		InteropAvailability interopAvailability( E_INTEROP_API ) const;
 
 		/**
 		 * @brief Get texture data at a given pixel, or full texture.
@@ -172,7 +177,7 @@ namespace VTX::Renderer::Context::Backend
 		/**
 		 * @brief Set render target.
 		 */
-		void setRenderTarget( Desc::E_RENDER_TARGET );
+		void setRenderTarget( E_RENDER_TARGET );
 
 		/**
 		 * @brief Set default fbno id.
@@ -182,7 +187,7 @@ namespace VTX::Renderer::Context::Backend
 		/**
 		 * @brief Set options.
 		 */
-		void setOption( Desc::E_OPTION, bool );
+		void setOption( E_OPTION, bool );
 
 		/**
 		 * @brief Fill backend infos.
@@ -223,7 +228,7 @@ namespace VTX::Renderer::Context::Backend
 		/**
 		 * Timer controls.
 		 */
-		void			syncPassTimer() const;
+		void syncPassTimer() const;
 
 		GL::PassTimer * passTimer() const noexcept { return _passTimer.get(); }
 

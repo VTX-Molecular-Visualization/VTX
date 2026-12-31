@@ -33,7 +33,7 @@ namespace VTX::Renderer
 		/**
 		 * @brief Dirty data to flush.
 		 */
-		std::unordered_map<Source::Key, Source::E_SYSTEM_DIRTY>	_dirtySystems;
+		std::unordered_map<Source::Key, Source::E_SYSTEM_DIRTY> _dirtySystems;
 		std::unordered_set<Source::Key>							_geometryRefreshSystems;
 
 		/**
@@ -69,11 +69,12 @@ namespace VTX::Renderer
 		void _uploadResidues( const Source::Key p_system, const Desc::Handle p_model );
 		void _uploadResiduePositions( const Desc::Handle p_model, std::span<const Vec3f> p_positions );
 		const Geometry::Ribbon::Construction * _ribbonConstruction( const Desc::Handle p_model ) const;
-		Desc::Handle _model( const Source::Key p_system ) const;
-		const Source::System & _systemSource() const;
-		const Source::Mesh & _meshSource() const;
-		void _refreshDrawCommands();
-		void _loadTextures();
-		void _uploadStates();
+		Desc::Handle						   _model( const Source::Key p_system ) const;
+		const Source::System &				   _systemSource() const;
+		const Source::Mesh &				   _meshSource() const;
+		bool								   _refreshRenderGraph();
+		void								   _refreshDrawCommands();
+		void								   _loadTextures();
+		void								   _uploadStates();
 	};
 } // namespace VTX::Renderer

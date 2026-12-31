@@ -40,7 +40,7 @@ namespace VTX::Renderer
 	};
 
 	template<>
-	struct LayoutTraitsBase<uint>
+	struct LayoutTraitsBase<uint32_t>
 	{
 		static constexpr size_t align = 4, size = 4;
 	};
