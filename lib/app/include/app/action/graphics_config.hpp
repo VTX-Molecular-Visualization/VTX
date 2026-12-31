@@ -44,9 +44,7 @@ namespace VTX::App::Action::GraphicsConfig
 
 			const FilePath ktxPath
 				= SESSION().getHdrisDir() / FilePath( p_path.filename() ).replace_extension( ".ktx2" );
-			if ( ( not std::filesystem::exists( ktxPath )
-				   || std::filesystem::last_write_time( p_path ) > std::filesystem::last_write_time( ktxPath ) )
-				 && not Renderer::Baker::bakeEnvironmentMapToKtx( p_path, ktxPath, p_faceSize ) )
+			if ( not Renderer::Baker::bakeEnvironmentMapToKtx( p_path, ktxPath, p_faceSize ) )
 			{
 				return std::nullopt;
 			}

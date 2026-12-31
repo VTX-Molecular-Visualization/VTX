@@ -176,6 +176,7 @@ namespace VTX::UI::QT::Widget::Library::GraphicsConfig
 				);
 				if ( not selectedPath.isEmpty() )
 				{
+					_changeValue<E_GRAPHICS_CONFIG_VALUES::ENVIRONMENT_PATH, FilePath>( FilePath {} );
 					_changeValue<E_GRAPHICS_CONFIG_VALUES::ENVIRONMENT_PATH, FilePath>(
 						FilePath( selectedPath.toStdString() )
 					);
