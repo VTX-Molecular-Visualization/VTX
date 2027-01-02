@@ -1,3 +1,6 @@
+# Handle concurrent jobs that copy same data in output.
+set_property(GLOBAL PROPERTY JOB_POOLS "vtx_copy=1")
+
 # Append an existing path to a caller-owned list after resolving it to a stable real path.
 function(vtx_append_existing_realpath out_var candidate)
 	if(IS_DIRECTORY "${candidate}" OR EXISTS "${candidate}")
@@ -35,6 +38,7 @@ function(vtx_add_copy_directory_target target copy_name source_dir destination_d
 			"${destination_dir}"
 		COMMAND ${CMAKE_COMMAND} -E touch "${copy_stamp}"
 		DEPENDS "${source_dir}" ${copy_source_files}
+		JOB_POOL vtx_copy
 		COMMENT "${comment}"
 		VERBATIM
 	)
@@ -68,6 +72,7 @@ function(vtx_add_copy_files_target target copy_name destination_dir comment)
 		OUTPUT "${copy_stamp}"
 		${copy_commands}
 		DEPENDS ${ARGN}
+		JOB_POOL vtx_copy
 		COMMENT "${comment}"
 		VERBATIM
 	)
